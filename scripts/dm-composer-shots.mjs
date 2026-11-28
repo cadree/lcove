@@ -7,7 +7,7 @@ import { chatFixtures } from "./chat-features-shots.mjs";
 
 const root = process.env.ROOT || "http://127.0.0.1:8081";
 const out = process.env.OUT || "/workspace/ether-audit/dm-composer-nov28/screens";
-const label = process.env.LABEL || "before";
+const label = process.env.LABEL || "v2-after";
 mkdirSync(out, { recursive: true });
 
 const nativeBridge = () => {
@@ -121,9 +121,12 @@ try {
       const own = page.locator("[data-message-id]").filter({ hasText: "That second one is the cover" }).first();
       await own.scrollIntoViewIfNeeded();
       await own.getByRole("button", { name: "Message options" }).click();
-      await page.getByRole("menuitem", { name: "Unsend" }).waitFor();
-      await page.waitForTimeout(300);
-      await shot("menu");
+      const unsend = page.getByRole("menuitem", { name: "Unsend" });
+      if (await unsend.count()) {
+        await unsend.waitFor();
+        await page.waitForTimeout(300);
+        await shot("menu");
+      }
       await page.keyboard.press("Escape");
       await page.waitForTimeout(200);
       await page.getByTestId("chat-message-list").evaluate((el) => { el.scrollTop = el.scrollHeight; });
@@ -133,6 +136,12 @@ try {
       await page.waitForTimeout(1400);
       await page.evaluate(paintKeyboard, size.keyboard);
       await shot("keyboard");
+
+      await box.pressSequentially("on my way", { delay: 15 });
+      await page.waitForTimeout(200);
+      await shot("keyboard-typed");
+      await box.fill("");
+      await page.waitForTimeout(150);
 
       // Reply bar while the keyboard is up.
       const row = page.locator("[data-message-id]").filter({ hasText: "Here are the shots" }).first();

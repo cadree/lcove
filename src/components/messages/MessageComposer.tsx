@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { MAX_MESSAGE_PHOTOS, planAttachment, removePhoto, type Attachment } from '@/lib/messagePhotos';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Image, Mic, X, Loader2, Smile, Paperclip, Reply } from 'lucide-react';
+import { Send, Image, Camera, Mic, X, Loader2, Smile, Paperclip, Reply } from 'lucide-react';
 import { useNativeKeyboardInset } from '@/hooks/useNativeKeyboardInset';
 import { composerBottomPad } from '@/lib/liveKeyboard';
 import { Button } from '@/components/ui/button';
@@ -124,7 +124,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
   return (
     <div
       data-testid="message-composer"
-      className="shrink-0 bg-background px-3 pt-1.5"
+      className="shrink-0 bg-background px-2 pt-1"
       style={{ paddingBottom: composerBottomPad(keyboardInset) }}
     >
       {replyTo && (
@@ -210,28 +210,17 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
         )}
       </AnimatePresence>
 
-      {/* One slim pill: photo and attach sit inside, send appears when there is something to send. */}
+      {/* One full-width pill: pink camera on the left, Message... left-aligned, attach and emoji on the right. Send replaces those right icons. */}
       <div className="relative flex items-end">
-        <div className="flex min-h-11 min-w-0 flex-1 items-end rounded-full border border-border bg-input pl-0.5 pr-0.5">
+        <div className="flex min-h-11 min-w-0 flex-1 items-end rounded-full border-0 bg-muted py-0.5 pl-0.5 pr-0.5 shadow-none">
           <Button
             type="button"
-            variant="ghost"
             size="icon"
             aria-label="Send a photo"
             onClick={() => pickMedia("image/*")}
-            className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground"
+            className="m-0.5 h-9 w-9 shrink-0 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
-            <Image className="h-5 w-5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Attach a file"
-            onClick={() => pickMedia("image/*,video/*,audio/*")}
-            className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground"
-          >
-            <Paperclip className="h-5 w-5" />
+            <Camera className="h-4 w-4" />
           </Button>
           <Textarea
             ref={textareaRef}
@@ -239,31 +228,44 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
             value={content}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
-            className="min-h-11 max-h-32 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 shadow-none focus-visible:ring-0"
+            className="min-h-11 max-h-32 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-left shadow-none placeholder:text-left hover:border-transparent focus-visible:border-transparent focus-visible:ring-0"
             rows={1}
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Insert emoji"
-            aria-expanded={emojiOpen}
-            onClick={() => setEmojiOpen((open) => !open)}
-            className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground"
-          >
-            <Smile className="h-5 w-5" />
-          </Button>
-          {canSend && (
+          {canSend ? (
             <Button
               type="button"
               onClick={handleSend}
               disabled={isSending}
               size="icon"
               aria-label="Send"
-              className="h-11 w-11 shrink-0 rounded-full"
+              className="m-0.5 h-9 w-9 shrink-0 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+              {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Attach a file"
+                onClick={() => pickMedia("image/*,video/*,audio/*")}
+                className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <Paperclip className="h-5 w-5" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Insert emoji"
+                aria-expanded={emojiOpen}
+                onClick={() => setEmojiOpen((open) => !open)}
+                className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <Smile className="h-5 w-5" />
+              </Button>
+            </>
           )}
         </div>
         {emojiOpen && (
