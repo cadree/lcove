@@ -137,8 +137,10 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // The thread is a fixed 100dvh column, so the keyboard does not shrink it.
-  // Padding lives on this shell only. The composer keeps its own safe-area pad.
+  // The keyboard overlays the page; it must not shrink this column (see
+  // html.ether-thread-open in index.css, which holds off the body padding and
+  // Capacitor's body resize). This shell is the only thing that pads for it.
+  // The composer keeps its own safe-area pad.
   useEffect(() => {
     pinMessageListToEnd(messagesListRef.current, keyboardInset);
   }, [keyboardInset]);
@@ -370,7 +372,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
       {/* Presence Bar for Project Chats */}
       {isProjectChat && conversation?.participants && conversation.participants.length > 0 && (
-        <div className="flex items-center gap-1.5 px-4 py-2 border-b border-border/30 bg-card/20 overflow-x-auto">
+        <div className="ether-project-panel flex items-center gap-1.5 px-4 py-2 border-b border-border/30 bg-card/20 overflow-x-auto">
           {conversation.participants.map(p => (
             <div key={p.user_id} className="relative shrink-0">
               <Avatar className="w-7 h-7">
@@ -392,7 +394,9 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
       {/* Project Command Center */}
       {isProjectChat && projectChatData && (
-        <ProjectCommandCenter project={projectChatData} isOwner={isOwner} />
+        <div className="ether-project-panel">
+          <ProjectCommandCenter project={projectChatData} isOwner={isOwner} />
+        </div>
       )}
 
       {isProjectChat && (subgroups.length > 0 || isSubgroup) && (

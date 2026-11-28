@@ -18,6 +18,8 @@ import { CreateFlowProvider } from "@/components/create/CreateFlowContext";
 import AccessGate from "@/components/auth/AccessGate";
 import { GetTheAppPrompt } from "@/components/auth/GetTheAppPrompt";
 import { EtherSplash } from "@/components/brand/EtherSplash";
+import { routeFallbackShown, routeTreeCommitted } from "@/lib/bootReady";
+import { Capacitor } from "@capacitor/core";
 import { useTrackActivity } from "@/hooks/useTrackActivity";
 import { IosCheckoutReturn } from "@/components/ios/IosCheckoutReturn";
 import { NativeIosPush } from "@/components/ios/NativeIosPush";
@@ -30,7 +32,13 @@ import MotionRoot from "@/components/motion/MotionRoot";
 if (typeof window !== "undefined") {
   const path = window.location.pathname;
   const session = hasAuthSession();
-  if (path === "/" || path === "/landing") void import("./pages/Landing");
+  if (path === "/" || path === "/landing") {
+    void import("./pages/Landing");
+    // A member launching at "/" lands on the feed. The iOS app cannot tell
+    // from here whether they are signed in (its session is in native storage),
+    // so load the feed with the landing page rather than after the redirect.
+    if (session || Capacitor.isNativePlatform()) void loadFeed();
+  }
   else if (path === "/auth") void import("./pages/Auth");
   else if ((path === "/feed" || path === "/home") && session) void loadFeed();
   else if ((path === "/profile" || path.startsWith("/profile/")) && session) void loadProfile();
@@ -143,7 +151,16 @@ function StoreListingMeta() {
   return null;
 }
 
+/** Sits inside the route Suspense. With RouteFallback it tells the splash when the first screen is really there. */
+function BootReady() {
+  useEffect(() => {
+    routeTreeCommitted();
+  }, []);
+  return null;
+}
+
 function RouteFallback() {
+  useEffect(() => routeFallbackShown(), []);
   return (
     <div
       role="status"
@@ -272,6 +289,7 @@ const App = () => (
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              <BootReady />
               </Suspense>
               </MotionRoot>
               </AccessGate>

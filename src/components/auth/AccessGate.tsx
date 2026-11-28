@@ -7,6 +7,9 @@ import { SignUpPrompt } from "@/components/auth/SignUpPrompt";
 import { accessPath } from "@/lib/accessPath";
 import { FIRST_RUN_PATH, welcomeStep, type WelcomeStatus } from "@/lib/firstRun";
 import { callRpc } from "@/lib/rpc";
+import { Capacitor } from "@capacitor/core";
+import { landingHeld, markFirstScreenReady } from "@/lib/bootReady";
+import { hasAuthSession } from "@/lib/tabRoutes";
 import { EVENT_RETURN_KEY, eventReturnPath, rememberEventReturn } from "../../../functions/_shared/eventShare.js";
 
 interface AccessGateProps {
@@ -123,6 +126,19 @@ const AccessGate = ({ children }: AccessGateProps) => {
       .catch(() => { /* A temporary lookup failure must not erase approval. */ });
     return () => { cancelled = true; };
   }, [user?.id, authLoading, profileLoading, profile?.onboarding_completed, profile?.access_status, location.pathname, location.search, navigate]);
+
+  // A member opening the app at "/" is sent to the feed. Keep the public landing
+  // page unmounted until we know whether that is them, so it never flashes
+  // under the splash. The splash waits for the first screen (BootReady).
+  if (landingHeld({
+    isLandingRoute,
+    signedIn: user != null,
+    authLoading,
+    native: Capacitor.isNativePlatform(),
+    storedSession: hasAuthSession(),
+  })) {
+    return null;
+  }
 
   if (!knownRoute) {
     return <>{children}</>;

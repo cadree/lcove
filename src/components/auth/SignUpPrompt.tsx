@@ -1,8 +1,14 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import { markFirstScreenReady } from "@/lib/bootReady";
 import { Button } from "@/components/ui/button";
 import { publicJoinPath } from "@/lib/publicJoin";
 
 export function SignUpPrompt() {
+  // This is the first screen for a signed-out visitor; let the splash lift.
+  useEffect(() => {
+    markFirstScreenReady();
+  }, []);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-6">
       <div className="file-panel max-w-md p-8 text-center">
