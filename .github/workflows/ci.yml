@@ -50,6 +50,8 @@ jobs:
 
       - name: Item invite database checks
         run: npm run test:invite-db
+      - name: Chat reactions and photos database checks
+        run: npm run test:chat-db
 
       - name: Creative bridge database checks
         run: npm run test:bridge-db
