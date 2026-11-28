@@ -99,7 +99,7 @@ try {
       const shell = document.querySelector(".ether-thread-shell");
       const field = document.querySelector("textarea");
       const list = shell.querySelector("[data-testid=chat-message-list]");
-      const composer = field.closest("div.border-t") || field.parentElement.parentElement;
+      const composer = document.querySelector("[data-testid=message-composer]") || field.closest("div.border-t") || field.parentElement.parentElement;
       return { innerHeight, shell: r(shell), list: r(list), composer: r(composer), field: r(field), bodyHeight: document.body.style.height || "(css)", bodyPad: getComputedStyle(document.body).paddingBottom };
     });
     const closed = await measure();
@@ -121,6 +121,8 @@ try {
     const keyboardTop = size.height - size.keyboard;
     const checks = {
       composerOnKeyboard: Math.abs(open.composer.bottom - keyboardTop) <= 4,
+      // The field sits in the pill, a tight gap above the keys — not a leftover safe-area pad.
+      fieldNearKeyboard: open.field.bottom <= keyboardTop && keyboardTop - open.field.bottom <= 16,
       headerAtTop: open.shell.top === 0,
       listKeepsRoom: open.list.height >= 90,
       closedAfterHide: Math.abs(after.composer.bottom - closed.composer.bottom) <= 2 && after.bodyHeight === closed.bodyHeight,

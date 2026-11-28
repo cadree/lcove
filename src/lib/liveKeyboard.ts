@@ -32,3 +32,19 @@ export function pinMessageListToEnd(
   list.scrollTop = list.scrollHeight;
   return true;
 }
+
+/** Tight gap under the composer when the keyboard already cleared the home indicator. */
+export const COMPOSER_GAP_PX = 8;
+
+/**
+ * Bottom padding for the composer itself.
+ * The thread shell already pads by the keyboard height while it is open, and
+ * that height covers the home indicator. Adding safe-area (or a 16px minimum)
+ * again leaves a dead band between the field and the keys.
+ * When the keyboard is closed, clear the home indicator.
+ */
+export function composerBottomPad(keyboardInset: number | null | undefined): number | string {
+  if (liveKeyboardInset(keyboardInset) > 0) return COMPOSER_GAP_PX;
+  return `max(${COMPOSER_GAP_PX}px, env(safe-area-inset-bottom, 0px))`;
+}
+

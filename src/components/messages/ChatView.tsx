@@ -465,7 +465,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
       )}
 
       {/* Messages */}
-      <div ref={messagesListRef} data-testid="chat-message-list" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+      <div ref={messagesListRef} data-testid="chat-message-list" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-2">
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
@@ -481,13 +481,14 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           groupMessagesByDate().map(group => (
             <div key={group.date}>
               {/* Date Header */}
-              <div className="flex items-center justify-center my-4">
+              <div className="flex items-center justify-center my-3">
                 <span className="mono-label rounded-full border border-border px-3 py-1 text-[10px] text-muted-foreground">
                   {dayDividerLabel(group.messages[0].created_at)}
                 </span>
               </div>
 
-              {/* Messages */}
+              {/* Messages. space-y-2 on this wrap keeps bubbles tight and does not pad the list end. */}
+              <div className="space-y-2">
               <AnimatePresence>
                 {group.messages.map((msg) => {
                   const isOwn = msg.sender_id === user?.id;
@@ -501,7 +502,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                       data-message-id={msg.id}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className={`flex mb-4 rounded-[20px] transition-colors duration-500 ${highlightId === msg.id ? 'bg-primary/15' : ''} ${isOwn ? 'justify-end' : 'justify-start'}`}
+                      className={`flex rounded-[20px] transition-colors duration-500 ${highlightId === msg.id ? 'bg-primary/15' : ''} ${isOwn ? 'justify-end' : 'justify-start'}`}
                     >
                       <div className={`flex gap-2.5 max-w-[86%] ${isOwn ? 'flex-row-reverse' : ''}`}>
                         {!isOwn && (
@@ -693,8 +694,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           })()}
 
                           {/* Time & Read Receipt */}
-                          <div className={`flex min-h-10 items-center gap-1 ${isOwn ? 'justify-end' : ''}`}>
-                            <span className="mono-label px-1 text-[11px] text-muted-foreground">
+                          <div className={`mt-0.5 flex items-center gap-0.5 ${isOwn ? 'justify-end' : ''}`}>
+                            <span className="mono-label px-1 text-[10px] text-muted-foreground">
                               {formatMessageTime(new Date(msg.created_at))}
                             </span>
                             {isOwn && (
@@ -711,7 +712,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                 open={menuFor === msg.id}
                                 onOpenChange={(open) => setMenuFor(open ? msg.id : null)}
                                 trigger={
-                                  <Button variant="ghost" size="icon" className="h-10 min-h-10 w-10 min-w-10 text-muted-foreground" aria-label="Message options">
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label="Message options">
                                     <MoreHorizontal className="h-4 w-4" />
                                   </Button>
                                 }
@@ -754,6 +755,15 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                       Copy text
                                     </DropdownMenuItem>
                                   )}
+                                  {isOwn && (
+                                    <DropdownMenuItem
+                                      className="min-h-11 gap-2 text-[15px] text-destructive focus:text-destructive"
+                                      onSelect={() => deleteMessage.mutate(msg.id)}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                      Unsend
+                                    </DropdownMenuItem>
+                                  )}
                                 </DropdownMenuContent>
                               </ClickDropdownMenu>
                             )}
@@ -761,7 +771,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-10 w-10 text-muted-foreground"
+                                className="h-8 w-8 text-muted-foreground"
                                 aria-label="Report message"
                                 onClick={() => setReportMessageId(msg.id)}
                               >
@@ -770,24 +780,13 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                             )}
                           </div>
 
-                          {/* Delete option - always visible on mobile */}
-                          {isOwn && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => deleteMessage.mutate(msg.id)}
-                              aria-label="Unsend message"
-                              className="-mt-1 h-10 w-10 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive active:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
                         </div>
                       </div>
                     </motion.div>
                   );
                 })}
               </AnimatePresence>
+              </div>
             </div>
           ))
         )}
@@ -799,7 +798,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
-              className="flex gap-2"
+              className="mt-2 flex gap-2"
             >
               <Avatar className="w-9 h-9">
                 <AvatarImage src={typingUsers[0]?.profile?.avatar_url || undefined} />
