@@ -146,6 +146,43 @@ export interface HostedTrackLike {
  * What the shared player may play for a hosted track: the full file only when the
  * server already signed a URL for this viewer, otherwise the public preview clip.
  */
+export const CREDIT_NAME_MAX_LEN = 120;
+export const TRACK_TITLE_MAX_LEN = 200;
+
+export function looksLikeCreditUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value.trim());
+}
+
+/** A usable artist or page name: trimmed, not a URL, and within the length cap. */
+export function cleanCreditName(value: string | null | undefined): string | null {
+  const t = (value ?? "").trim().replace(/\s+/g, " ");
+  if (!t || t.length > CREDIT_NAME_MAX_LEN || looksLikeCreditUrl(t)) return null;
+  return t;
+}
+
+/** A usable song title: trimmed and within the length cap. */
+export function cleanTrackTitle(value: string | null | undefined): string | null {
+  const t = (value ?? "").trim().replace(/\s+/g, " ");
+  if (!t || t.length > TRACK_TITLE_MAX_LEN) return null;
+  return t;
+}
+
+/**
+ * The name shown on a hosted track: the owner's per-song credit, else the
+ * music page name. The page name is only a fallback, never written onto the song.
+ */
+export function trackArtist(
+  track: { artist_name?: string | null },
+  pageName: string,
+): string {
+  return cleanCreditName(track.artist_name) || cleanCreditName(pageName) || pageName.trim() || "Artist";
+}
+
+export function hostedSubtitle(artist: string): string {
+  const name = artist.trim();
+  return name ? `${name} · on Ether` : "on Ether";
+}
+
 export function playableTrack(
   track: HostedTrackLike,
   artist: string,

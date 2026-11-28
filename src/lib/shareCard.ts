@@ -53,7 +53,7 @@ const SHARE_LABEL: Record<ShareCardKind, string> = {
 export function messagePreview(content: string | null) {
   if (!content || !content.includes(PREFIX)) return null;
   const { card, listen } = splitShareMessage(content);
-  if (listen) return listen.source === "ether" ? "Listen together" : "Shared a song";
+  if (listen) return listen.party ? "Listening party" : listen.source === "ether" ? "Listen together" : "Shared a song";
   if (card?.kind === "reel") return SHARE_LABEL.reel;
   if (card) return SHARE_LABEL[card.kind];
   return SHARE_LABEL.post;

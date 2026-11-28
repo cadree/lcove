@@ -253,3 +253,10 @@ verify_jwt = false
 
 [functions.download-music-track]
 verify_jwt = true
+
+[functions.party-track-url]
+verify_jwt = true
+
+# Host JWT (invite mode) or x-internal-secret from the pg_cron wake (due mode); checked in the function.
+[functions.notify-listening-party]
+verify_jwt = false

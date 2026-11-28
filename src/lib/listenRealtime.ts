@@ -1,6 +1,7 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { getPlayerState, pausePlayer, playTrack, seekPlayer, subscribePlayer, type PlayerState, type PlayerTrack } from "@/lib/musicPlayer";
+import { getPlayerState, pausePlayer, playTrack, queueNext, seekPlayer, subscribePlayer, type PlayerState, type PlayerTrack } from "@/lib/musicPlayer";
+import { partyStep } from "@/lib/listeningParty";
 import { othersListening, syncStep, type HostState, type ListenCard, type Listener } from "@/lib/listenTogether";
 
 /**
@@ -25,6 +26,13 @@ export interface ListenState {
   others: Listener[];
   /** Joiner only: the host moved to another song or stopped. */
   waiting: boolean;
+}
+
+/** A listening party's songs, in order, and a way to get a fresh short-lived URL for one. */
+export interface PartyQueue {
+  /** Player ids ("track:<uuid>") in party order. */
+  trackIds: string[];
+  resolve: (playerId: string) => Promise<PlayerTrack | null>;
 }
 
 const rooms = new Map<string, Room>();
@@ -108,17 +116,63 @@ export function leaveListening() {
   publish();
 }
 
-function hostPayload(s: PlayerState, trackId: string): HostState {
-  return { trackId: s.track?.id === trackId ? trackId : "", playing: s.track?.id === trackId && s.playing, position: s.position, previewOnly: !!s.track?.previewOnly };
+function hostPayload(s: PlayerState, trackIds: readonly string[]): HostState {
+  const on = !!s.track && trackIds.includes(s.track.id);
+  return { trackId: on ? s.track!.id : "", playing: on && s.playing, position: s.position, previewOnly: !!s.track?.previewOnly };
 }
 
-/** The sharer: keep broadcasting what the shared player is doing with this track. */
-export function startHosting(card: ListenCard, me: Listener) {
+/** The track ended on its own (not a pause): within a second of the end. */
+function endedNaturally(s: PlayerState) {
+  return !s.playing && s.duration > 0 && s.position >= s.duration - 1;
+}
+
+/**
+ * Keep the next party song queued behind the current one, so the player moves on
+ * by itself (also from the lock screen). URLs are short-lived, so a prefetch older
+ * than ten minutes is fetched again near the end of the song.
+ */
+function keepPartyQueue(party: PartyQueue) {
+  let busy = false;
+  let queuedAt = 0;
+  // After a failed fetch, wait a little before asking again for the same song.
+  let failedFor = "";
+  let failedAt = 0;
+  const fill = (s: PlayerState) => {
+    const id = s.track?.id;
+    if (!id || busy) return;
+    const at = party.trackIds.indexOf(id);
+    const nextId = at >= 0 ? party.trackIds[at + 1] : undefined;
+    if (!nextId) return;
+    const queued = s.queue[s.index + 1]?.id === nextId;
+    const stale = queued && Date.now() - queuedAt > 10 * 60_000 && s.duration > 0 && s.duration - s.position < 60;
+    if (queued && !stale) return;
+    if (failedFor === id && Date.now() - failedAt < 30_000) return;
+    busy = true;
+    const failed = () => {
+      busy = false;
+      failedFor = id;
+      failedAt = Date.now();
+    };
+    void party.resolve(nextId).then((next) => {
+      if (!next) return failed();
+      busy = false;
+      if (getPlayerState().track?.id !== id) return;
+      queueNext(next);
+      queuedAt = Date.now();
+    }, failed);
+  };
+  fill(getPlayerState());
+  return subscribePlayer(fill);
+}
+
+/** The sharer: keep broadcasting what the shared player is doing with this track (or any song of the party). */
+export function startHosting(card: ListenCard, me: Listener, party?: PartyQueue) {
   leaveListening();
-  const trackId = `track:${card.trackId}`;
+  const trackIds = party?.trackIds.length ? party.trackIds : [`track:${card.trackId}`];
   const room = openRoom(card.session, me.userId);
+  const stopQueue = party ? keepPartyQueue(party) : () => undefined;
   const send = () => {
-    if (room.ready) void room.channel.send({ type: "broadcast", event: "state", payload: hostPayload(getPlayerState(), trackId) });
+    if (room.ready) void room.channel.send({ type: "broadcast", event: "state", payload: hostPayload(getPlayerState(), trackIds) });
   };
   room.onHello = send;
   let last = getPlayerState();
@@ -137,6 +191,7 @@ export function startHosting(card: ListenCard, me: Listener) {
     waiting: false,
     stop: () => {
       stopFollowing();
+      stopQueue();
       clearInterval(beat);
       room.onHello = undefined;
     },
@@ -151,20 +206,62 @@ export function startHosting(card: ListenCard, me: Listener) {
 /**
  * The friend: start the track inside the tap (so the browser allows sound),
  * then follow the host. Pausing or playing something else leaves the session.
+ * In a listening party the friend also follows the host from song to song.
  */
-export function joinListening(card: ListenCard, me: Listener, track: PlayerTrack) {
+export function joinListening(card: ListenCard, me: Listener, track: PlayerTrack, party?: PartyQueue) {
   leaveListening();
   void playTrack(track);
   const room = openRoom(card.session, me.userId);
+  const partyIds = party?.trackIds ?? [];
+  const stopQueue = party ? keepPartyQueue(party) : () => undefined;
+  // The song we should be on; it moves when the host moves within the party.
+  let current = track;
+  let switching = "";
   // Media events arrive a moment after we act on them; anything within this window is ours, not the listener's.
   let appliedAt = 0;
   const OWN_EVENT_MS = 1500;
   let hostPlaying = true;
+  let lastHost: { state: HostState; at: number } | null = null;
+  const switchTo = (trackId: string) => {
+    if (!party || switching === trackId) return;
+    switching = trackId;
+    void party.resolve(trackId).then((next) => {
+      if (switching !== trackId) return;
+      switching = "";
+      if (!next || !active || active.role !== "guest") return;
+      current = next;
+      appliedAt = Date.now();
+      void playTrack(next).then(() => {
+        // Catch up with where the host is now, allowing for the time the URL took.
+        const host = lastHost;
+        if (host && host.state.trackId === next.id) {
+          appliedAt = Date.now();
+          seekPlayer(host.state.position + (host.state.playing ? (Date.now() - host.at) / 1000 : 0));
+          if (!host.state.playing) pausePlayer();
+        }
+      });
+    }, () => {
+      if (switching === trackId) switching = "";
+    });
+  };
   room.onState = (host) => {
     if (!active || active.role !== "guest") return;
+    lastHost = { state: host, at: Date.now() };
     const s = getPlayerState();
-    const step = syncStep({ playing: s.playing, position: s.position, trackId: s.track?.id ?? null }, host.trackId ? host : { ...host, trackId: "\u0000" });
     hostPlaying = host.playing;
+    if (party) {
+      const step = partyStep(s.track?.id ?? null, host, partyIds);
+      if (step.kind === "switch") {
+        if (active.waiting) {
+          active.waiting = false;
+          publish();
+        }
+        switchTo(step.trackId);
+        return;
+      }
+      switching = "";
+    }
+    const step = syncStep({ playing: s.playing, position: s.position, trackId: s.track?.id ?? null }, host.trackId ? host : { ...host, trackId: "\u0000" });
     const waiting = step.switched || !host.trackId;
     if (active.waiting !== waiting) {
       active.waiting = waiting;
@@ -179,14 +276,18 @@ export function joinListening(card: ListenCard, me: Listener, track: PlayerTrack
     }
     if (step.seek !== null || step.play !== null) appliedAt = Date.now();
     if (step.seek !== null) seekPlayer(step.seek);
-    if (step.play === true) void playTrack(track);
+    if (step.play === true) void playTrack(current);
     if (step.play === false) pausePlayer();
   };
   let last = getPlayerState();
   const stopFollowing = subscribePlayer((s) => {
-    const steppedAway = s.track?.id !== track.id || (last.playing && !s.playing && Date.now() - appliedAt > OWN_EVENT_MS && hostPlaying && !active?.waiting);
+    const id = s.track?.id;
+    // In a party, moving to another party song (ours or the queue's) is still the party.
+    if (party && id && id !== current.id && partyIds.includes(id)) current = s.track!;
+    const leftTrack = id !== current.id;
+    const pausedByHand = last.playing && !s.playing && !endedNaturally(s) && Date.now() - appliedAt > OWN_EVENT_MS && hostPlaying && !active?.waiting;
     last = s;
-    if (steppedAway && active?.role === "guest") leaveListening();
+    if ((leftTrack || pausedByHand) && active?.role === "guest") leaveListening();
   });
   active = {
     card,
@@ -195,6 +296,7 @@ export function joinListening(card: ListenCard, me: Listener, track: PlayerTrack
     waiting: false,
     stop: () => {
       stopFollowing();
+      stopQueue();
       room.onState = undefined;
     },
   };

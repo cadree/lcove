@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  asLook, coverUploadProblem, dragSteps, isDjLicense, moveKey, orderKeys, recentFirst, releaseBadge, safeCoverOverrides, trackBadge,
+  asLook, cleanCreditName, cleanTrackTitle, coverUploadProblem, dragSteps, hostedSubtitle, isDjLicense, moveKey, orderKeys, recentFirst, releaseBadge, safeCoverOverrides, trackArtist, trackBadge,
 } from "./musicView.ts";
 
 const track = { id: "t1", price_cents: 299, is_published: true };
@@ -57,4 +57,26 @@ test("the player gets the full file only with a signed URL, else the preview", a
   assert.equal(playableTrack(t, "Nova", null)?.previewOnly, true);
   assert.equal(playableTrack(t, "Nova", "https://signed/full.mp3")?.src, "https://signed/full.mp3");
   assert.equal(playableTrack({ ...t, preview_clip_url: null }, "Nova", null), null);
+});
+
+test("a hosted song uses its own artist when set, otherwise the page name", () => {
+  assert.equal(trackArtist({}, "James Blake"), "James Blake");
+  assert.equal(trackArtist({ artist_name: null }, "James Blake"), "James Blake");
+  assert.equal(trackArtist({ artist_name: "  " }, "James Blake"), "James Blake");
+  assert.equal(trackArtist({ artist_name: "Nova" }, "James Blake"), "Nova");
+  assert.equal(trackArtist({ artist_name: "  Nova   Lane  " }, "James Blake"), "Nova Lane");
+  assert.equal(hostedSubtitle("Nova"), "Nova · on Ether");
+  assert.equal(hostedSubtitle(""), "on Ether");
+});
+
+test("credit names reject links and empty or oversized values", () => {
+  assert.equal(cleanCreditName("Nova"), "Nova");
+  assert.equal(cleanCreditName("  Nova  "), "Nova");
+  assert.equal(cleanCreditName(""), null);
+  assert.equal(cleanCreditName("https://open.spotify.com/artist/x"), null);
+  assert.equal(cleanCreditName("http://example.com/nova"), null);
+  assert.equal(cleanCreditName("n" + "o".repeat(120)), null);
+  assert.equal(cleanTrackTitle("Alone"), "Alone");
+  assert.equal(cleanTrackTitle("  "), null);
+  assert.equal(cleanTrackTitle("t".repeat(201)), null);
 });

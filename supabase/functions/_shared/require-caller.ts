@@ -91,8 +91,9 @@ function timingSafeEqual(a: string, b: string): boolean {
 export function requireInternalSecret(
   req: Request,
   corsHeaders: Record<string, string>,
+  secretName = "INTERNAL_FUNCTION_SECRET",
 ): Response | null {
-  const expected = Deno.env.get("INTERNAL_FUNCTION_SECRET") ?? "";
+  const expected = Deno.env.get(secretName) ?? "";
   const provided = req.headers.get("x-internal-secret") ?? "";
   if (!expected || !timingSafeEqual(provided, expected)) {
     return unauthorized(corsHeaders);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Lock, DollarSign, Trash2, Eye, EyeOff, Bookmark, BookmarkCheck, Download, UserPlus } from "lucide-react";
+import { Lock, DollarSign, Trash2, Eye, EyeOff, Bookmark, BookmarkCheck, Download, UserPlus, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,8 @@ interface ExclusiveTrackCardProps {
   onPurchase?: (track: ExclusiveTrack, rule: ExclusiveAccessRule | null) => void;
   /** Owner only: paid sales and refunds for this track. */
   sales?: TrackSales;
+  /** Owner only: share the link or start a listening party. */
+  onShare?: () => void;
 }
 
 export const ExclusiveTrackCard = ({
@@ -44,6 +46,7 @@ export const ExclusiveTrackCard = ({
   onTogglePublish,
   onPurchase,
   sales,
+  onShare,
 }: ExclusiveTrackCardProps) => {
   const { user } = useAuth();
   const [playing, setPlaying] = useState(false);
@@ -237,6 +240,11 @@ export const ExclusiveTrackCard = ({
             </>
           )}
 
+          {isOwner && onShare && track.audio_file_path && (
+            <Button size="sm" className="text-xs min-h-11 w-full" onClick={onShare} data-testid="track-share">
+              <Share2 className="w-3.5 h-3.5 mr-1.5" /> Share
+            </Button>
+          )}
           {isOwner && (
             <div className="flex w-full gap-1.5">
               <Button

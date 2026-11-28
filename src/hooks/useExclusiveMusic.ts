@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { Json, TablesUpdate } from "@/integrations/supabase/types";
 import { LOCKED_MUSIC_BUCKET, isFreeMusicTrack, summarizeSales, type TrackSales } from "@/lib/lockedMusic";
+import { cleanCreditName, cleanTrackTitle } from "@/lib/musicView";
 
 function jsonRecord(value: Json | null): Record<string, Json | undefined> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -14,6 +15,8 @@ export interface ExclusiveTrack {
   id: string;
   artist_user_id: string;
   title: string;
+  /** Per-song credit. Null means the music page name is shown instead. */
+  artist_name?: string | null;
   cover_image_url?: string | null;
   audio_file_url?: string | null;
   /** Full file in the private music bucket ("<artist id>/<file>"). */
@@ -162,9 +165,22 @@ export const useExclusiveTracks = (artistUserId?: string) => {
   const updateTrack = useMutation({
     mutationFn: async ({ id, ...updates }: Partial<ExclusiveTrack> & { id: string }) => {
       if (!user) throw new Error("Not authenticated");
+      const payload: Partial<ExclusiveTrack> = { ...updates };
+      if ("artist_name" in payload) {
+        const raw = payload.artist_name;
+        payload.artist_name = (raw ?? "").trim() ? cleanCreditName(raw) : null;
+        if ((raw ?? "").trim() && payload.artist_name == null) {
+          throw new Error("Use an artist name, not a link.");
+        }
+      }
+      if ("title" in payload) {
+        const title = cleanTrackTitle(payload.title);
+        if (!title) throw new Error("Add a song title.");
+        payload.title = title;
+      }
       const { error } = await supabase
         .from("exclusive_tracks")
-        .update(updates)
+        .update(payload)
         .eq("id", id)
         .eq("artist_user_id", user.id);
       if (error) throw error;
@@ -173,7 +189,7 @@ export const useExclusiveTracks = (artistUserId?: string) => {
       queryClient.invalidateQueries({ queryKey: ["exclusive-tracks", user?.id] });
       toast.success("Track updated!");
     },
-    onError: () => toast.error("Failed to update track"),
+    onError: (error) => toast.error(error instanceof Error && error.message ? error.message : "Failed to update track"),
   });
 
   const deleteTrack = useMutation({

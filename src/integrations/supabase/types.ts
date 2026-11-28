@@ -2977,6 +2977,7 @@ export type Database = {
         Row: {
           access_type: string
           allow_downloads: boolean
+          artist_name: string | null
           artist_user_id: string
           audio_file_path: string | null
           audio_file_url: string | null
@@ -2997,6 +2998,7 @@ export type Database = {
         Insert: {
           access_type?: string
           allow_downloads?: boolean
+          artist_name?: string | null
           artist_user_id: string
           audio_file_path?: string | null
           audio_file_url?: string | null
@@ -3017,6 +3019,7 @@ export type Database = {
         Update: {
           access_type?: string
           allow_downloads?: boolean
+          artist_name?: string | null
           artist_user_id?: string
           audio_file_path?: string | null
           audio_file_url?: string | null
@@ -3546,6 +3549,83 @@ export type Database = {
             columns: ["itinerary_id"]
             isOneToOne: false
             referencedRelation: "group_itineraries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      listening_parties: {
+        Row: {
+          created_at: string
+          ended_at: string | null
+          expires_at: string
+          host_id: string
+          id: string
+          kind: string
+          section_id: string | null
+          starts_at: string | null
+          starts_tz: string | null
+          conversation_id: string | null
+          title: string
+          track_ids: string[]
+        }
+        Insert: {
+          created_at?: string
+          ended_at?: string | null
+          expires_at: string
+          host_id: string
+          id?: string
+          kind: string
+          section_id?: string | null
+          starts_at?: string | null
+          starts_tz?: string | null
+          conversation_id?: string | null
+          title: string
+          track_ids: string[]
+        }
+        Update: {
+          created_at?: string
+          ended_at?: string | null
+          expires_at?: string
+          host_id?: string
+          id?: string
+          kind?: string
+          section_id?: string | null
+          starts_at?: string | null
+          starts_tz?: string | null
+          conversation_id?: string | null
+          title?: string
+          track_ids?: string[]
+        }
+        Relationships: []
+      }
+      listening_party_guests: {
+        Row: {
+          invite_notified_at: string | null
+          invited_at: string
+          party_id: string
+          reminded_at: string | null
+          user_id: string
+        }
+        Insert: {
+          invite_notified_at?: string | null
+          invited_at?: string
+          party_id: string
+          reminded_at?: string | null
+          user_id: string
+        }
+        Update: {
+          invite_notified_at?: string | null
+          invited_at?: string
+          party_id?: string
+          reminded_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listening_party_guests_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "listening_parties"
             referencedColumns: ["id"]
           },
         ]
@@ -8223,6 +8303,29 @@ export type Database = {
           p_custom_role_name: string
           p_reviewer_id: string
         }
+        Returns: string
+      }
+      create_listening_party: {
+        Args: {
+          p_conversation_ids: string[]
+          p_section_id?: string | null
+          p_starts_at?: string | null
+          p_starts_tz?: string | null
+          p_title: string
+          p_track_ids: string[]
+        }
+        Returns: string
+      }
+      end_listening_party: {
+        Args: { p_party: string }
+        Returns: undefined
+      }
+      listening_party_view: {
+        Args: { p_party: string }
+        Returns: Json
+      }
+      party_track_path: {
+        Args: { p_party: string; p_track: string }
         Returns: string
       }
       calculate_reputation_score: {
