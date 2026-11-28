@@ -28,6 +28,7 @@ import {
   cleanCreditName, cleanTrackTitle, coverUploadProblem, CREDIT_NAME_MAX_LEN, dragSteps, hostedSubtitle, isDjLicense, moveKey, orderKeys, playableTrack, recentFirst, releaseBadge, TRACK_TITLE_MAX_LEN, trackArtist, trackBadge, type RowBadge,
 } from "@/lib/musicView";
 import { ExclusiveTrackCard } from "./ExclusiveTrackCard";
+import { deleteTrackPrompt, sheetTrack } from "@/lib/trackSheet";
 import { MusicServiceIcon } from "./ListenOnRow";
 
 type Catalog = ReturnType<typeof useMusicCatalog>;
@@ -158,6 +159,8 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
     const loose = orderKeys(grouped.filter((g) => !g.custom).flatMap((g) => g.keys), prefs.prefs.looseOrder);
     return { albums, loose };
   }, [all, catalog.sections, catalog.placements, editing, prefs.prefs.looseOrder]);
+
+  const shown = sheetTrack(openTrack, locked.tracks);
 
   const open = (item: ViewItem) => {
     if (item.track) setOpenTrack(item.track);
@@ -367,30 +370,34 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
         </section>
       )}
 
-      <Sheet open={!!openTrack} onOpenChange={(o) => !o && setOpenTrack(null)}>
+      <Sheet open={!!shown} onOpenChange={(o) => !o && setOpenTrack(null)}>
         <SheetContent side="bottom" className="mx-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px]">
-          <SheetTitle className="font-display text-2xl">{openTrack?.title}</SheetTitle>
-          <SheetDescription>{openTrack ? trackArtist(openTrack, name) : name}</SheetDescription>
-          {openTrack && (
+          <SheetTitle className="font-display text-2xl">{shown?.title}</SheetTitle>
+          <SheetDescription>{shown ? trackArtist(shown, name) : name}</SheetDescription>
+          {shown && (
             <div className="mx-auto mt-4 max-w-[280px] space-y-3">
               <ExclusiveTrackCard
-                track={openTrack}
-                hasAccess={locked.hasAccess(openTrack.id)}
+                track={shown}
+                hasAccess={locked.hasAccess(shown.id)}
                 isOwner={locked.isOwner}
                 rules={locked.rules}
                 payoutEnabled={locked.payoutEnabled}
                 onPurchase={locked.handlePurchase}
-                sales={locked.sales[openTrack.id]}
+                sales={locked.sales[shown.id]}
+                onTogglePublish={locked.isOwner ? () => locked.updateTrack.mutate({ id: shown.id, is_published: !shown.is_published }) : undefined}
+                onDelete={locked.isOwner ? () => {
+                  if (window.confirm(deleteTrackPrompt(shown.title))) locked.deleteTrack.mutate(shown.id, { onSuccess: () => setOpenTrack(null) });
+                } : undefined}
                 onShare={locked.isOwner ? () => setShareMusic({
                   kind: "track",
-                  title: openTrack.title,
-                  artist: trackArtist(openTrack, name),
-                  artwork: openTrack.cover_image_url?.startsWith("https://") ? openTrack.cover_image_url : null,
-                  trackIds: [openTrack.id],
-                  linkUrl: buildShareUrl.music(userId, openTrack.id),
+                  title: shown.title,
+                  artist: trackArtist(shown, name),
+                  artwork: shown.cover_image_url?.startsWith("https://") ? shown.cover_image_url : null,
+                  trackIds: [shown.id],
+                  linkUrl: buildShareUrl.music(userId, shown.id),
                 }) : undefined}
               />
-              <DjLicense track={openTrack} locked={locked} iosApp={iosApp} />
+              <DjLicense track={shown} locked={locked} iosApp={iosApp} />
             </div>
           )}
         </SheetContent>
