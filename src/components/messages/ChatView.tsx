@@ -1,5 +1,5 @@
 import { callRpc } from '@/lib/rpc';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { keyboardPaddingStyle, pinMessageListToEnd } from '@/lib/liveKeyboard';
 import { useNativeKeyboardInset } from '@/hooks/useNativeKeyboardInset';
 import { useNavigate } from 'react-router-dom';
@@ -10,8 +10,9 @@ import { calendarDayKey, dayDividerLabel, localCalendarDayDelta } from '@/lib/ca
 import { 
   ArrowLeft, MoreVertical, Trash2, 
   Check, CheckCheck, Play, Pause, Image as ImageIcon,
-  Users, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag
+  Users, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply
 } from 'lucide-react';
+import { REPLY_MISSING_TEXT, replyAuthor, replySnippet, resolveReply } from '@/lib/messageReply';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useMessages } from '@/hooks/useMessages';
@@ -82,6 +83,23 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const [selectingShare, setSelectingShare] = useState(false);
   const [shareIds, setShareIds] = useState<string[]>([]);
   const [sharing, setSharing] = useState(false);
+  const [replyTo, setReplyTo] = useState<{ id: string; author: string; text: string } | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const loadedById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+
+  // A reply belongs to one chat; switching chats drops it.
+  useEffect(() => {
+    setReplyTo(null);
+  }, [conversationId]);
+
+  // Tap a quote: bring the original into view and mark it for a moment.
+  const jumpToMessage = (id: string) => {
+    const target = messagesListRef.current?.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+    if (!target) return;
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setHighlightId(id);
+    window.setTimeout(() => setHighlightId((current) => (current === id ? null : current)), 1400);
+  };
   const queryClient = useQueryClient();
 
   
@@ -176,7 +194,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   };
 
   const handleSend = async (content?: string, file?: File, mediaType?: 'image' | 'video' | 'audio') => {
-    await sendMessage.mutateAsync({ content, file, mediaType });
+    await sendMessage.mutateAsync({ content, file, mediaType, replyToId: replyTo?.id ?? null });
+    setReplyTo(null);
   };
 
   const toggleShare = (messageId: string) => {
@@ -467,9 +486,10 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   return (
                     <motion.div
                       key={msg.id}
+                      data-message-id={msg.id}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className={`flex mb-4 ${isOwn ? 'justify-end' : 'justify-start'}`}
+                      className={`flex mb-4 rounded-[20px] transition-colors duration-500 ${highlightId === msg.id ? 'bg-primary/15' : ''} ${isOwn ? 'justify-end' : 'justify-start'}`}
                     >
                       <div className={`flex gap-2.5 max-w-[86%] ${isOwn ? 'flex-row-reverse' : ''}`}>
                         {!isOwn && (
@@ -506,6 +526,30 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                             </div>
                           )}
                           
+                          {(() => {
+                            const reply = resolveReply(msg.reply_to_id, loadedById, user?.id);
+                            if (!reply) return null;
+                            if (reply.kind === 'missing') {
+                              return (
+                                <div data-testid="reply-quote" className="mb-1 max-w-full rounded-[12px] border-l-2 border-border bg-muted/30 px-3 py-2 text-[13px] italic text-muted-foreground">
+                                  {REPLY_MISSING_TEXT}
+                                </div>
+                              );
+                            }
+                            return (
+                              <button
+                                type="button"
+                                data-testid="reply-quote"
+                                onClick={() => jumpToMessage(reply.id)}
+                                aria-label={`Show the message from ${reply.author} this replies to`}
+                                className="mb-1 block max-w-full touch-manipulation rounded-[12px] border-l-2 border-primary bg-muted/40 px-3 py-2 text-left"
+                              >
+                                <span className="block text-[12px] font-semibold text-foreground/80">{reply.author}</span>
+                                <span className="line-clamp-2 text-[14px] leading-snug text-muted-foreground">{reply.text}</span>
+                              </button>
+                            );
+                          })()}
+
                           {msg.share && msg.share.kind !== 'story' && (
                             <div className="mb-1">
                               <SharedContentCard share={msg.share} />
@@ -579,6 +623,25 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                   <Check className="h-3.5 w-3.5" />
                                 )}
                               </span>
+                            )}
+                            {isParticipant && (
+                              <ClickDropdownMenu
+                                trigger={
+                                  <Button variant="ghost" size="icon" className="h-10 min-h-10 w-10 min-w-10 text-muted-foreground" aria-label="Message options">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                }
+                              >
+                                <DropdownMenuContent align={isOwn ? 'end' : 'start'} className="min-w-44">
+                                  <DropdownMenuItem
+                                    className="min-h-11 gap-2 text-[15px]"
+                                    onSelect={() => setReplyTo({ id: msg.id, author: replyAuthor(msg, user?.id), text: replySnippet(msg) })}
+                                  >
+                                    <Reply className="h-4 w-4" />
+                                    Reply
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </ClickDropdownMenu>
                             )}
                             {!isOwn && (
                               <Button
@@ -658,6 +721,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           onSend={handleSend} 
           onTyping={setTypingIndicator}
           isSending={sendMessage.isPending}
+          replyTo={replyTo}
+          onCancelReply={() => setReplyTo(null)}
         />
       ) : null}
       {projectId && !isSubgroup && (

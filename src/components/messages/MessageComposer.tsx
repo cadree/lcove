@@ -1,6 +1,6 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Image, Video, Mic, X, Loader2, Smile, Paperclip } from 'lucide-react';
+import { Send, Image, Video, Mic, X, Loader2, Smile, Paperclip, Reply } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -8,11 +8,14 @@ interface MessageComposerProps {
   onSend: (content?: string, file?: File, mediaType?: 'image' | 'video' | 'audio') => Promise<void>;
   onTyping: () => void;
   isSending: boolean;
+  /** The message being replied to, shown in a bar above the field. */
+  replyTo?: { id: string; author: string; text: string } | null;
+  onCancelReply?: () => void;
 }
 
 const EMOJIS = ["😀", "😂", "😍", "🔥", "👏", "🎉", "❤️", "💯", "🙌", "✨", "😭", "🤔", "👀", "💪", "🎬", "🎵"];
 
-const MessageComposer = ({ onSend, onTyping, isSending }: MessageComposerProps) => {
+const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancelReply }: MessageComposerProps) => {
   const [content, setContent] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -21,6 +24,11 @@ const MessageComposer = ({ onSend, onTyping, isSending }: MessageComposerProps) 
   const [emojiOpen, setEmojiOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Choosing Reply puts the cursor in the field.
+  useEffect(() => {
+    if (replyTo) textareaRef.current?.focus();
+  }, [replyTo]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -98,6 +106,19 @@ const MessageComposer = ({ onSend, onTyping, isSending }: MessageComposerProps) 
       className="shrink-0 border-t border-border bg-background p-4"
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 16px), 16px)' }}
     >
+      {replyTo && (
+        <div data-testid="reply-bar" className="mb-3 flex items-center gap-3 rounded-[14px] border border-border bg-muted/30 py-1.5 pl-3 pr-1">
+          <Reply className="h-4 w-4 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-semibold text-foreground/80">Replying to {replyTo.author}</p>
+            <p className="truncate text-[14px] text-muted-foreground">{replyTo.text}</p>
+          </div>
+          <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label="Cancel reply" onClick={onCancelReply}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
       {/* File Preview */}
       <AnimatePresence>
         {preview && (

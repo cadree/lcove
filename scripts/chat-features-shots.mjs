@@ -69,7 +69,10 @@ const extras = {
   },
 };
 
+export const chatFixtures = { me, cadre, jordan, kofi, conversations, extras };
+
 const sizes = [{ width: 390, height: 844 }, { width: 320, height: 568 }];
+async function main() {
 const openers = { direct: "See you after the mixer.", group: "Who has the extension cord?", project: "Call sheet is in the project chat." };
 const browser = await chromium.launch({ channel: "chrome" });
 try {
@@ -104,7 +107,7 @@ try {
           await target.scrollIntoViewIfNeeded();
           const more = page.getByRole("button", { name: "Message options" });
           if (await more.count()) {
-            await page.locator('[data-message-id]').filter({ hasText: "Here are the shots" }).getByRole("button", { name: "Message options" }).click();
+            await page.locator('[data-message-id]').filter({ hasText: "Here are the shots" }).first().getByRole("button", { name: "Message options" }).click();
             await page.waitForTimeout(400);
             if (state === "menu") await shot("menu");
             if (state === "reply") {
@@ -119,7 +122,7 @@ try {
               await shot("reactions");
             }
           } else await shot(state);
-          await page.keyboard.press("Escape").catch(() => undefined);
+          for (let i = 0; i < 2 && (await page.getByRole("menu").count()); i++) await page.keyboard.press("Escape");
         }
         if (state === "composer-photos") {
           const input = page.locator('input[type="file"]');
@@ -136,3 +139,6 @@ try {
   await browser.close();
 }
 console.log(`shots: ${label} ${states} -> ${out}`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) await main();

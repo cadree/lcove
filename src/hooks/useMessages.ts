@@ -6,6 +6,7 @@ import { useUserBlocks } from '@/hooks/useUserBlocks';
 import { assertCleanText } from '@/lib/objectionableText';
 import { toast } from 'sonner';
 import { keepDeliveredMessages, messageSharePreview, type MessageSharePreview } from '@/lib/sharing';
+import { messageInsertRow } from '@/lib/messageReply';
 
 interface Message {
   id: string;
@@ -147,10 +148,11 @@ export function useMessages(conversationId: string | null) {
 
   // Send message
   const sendMessage = useMutation({
-    mutationFn: async ({ content, file, mediaType }: { 
+    mutationFn: async ({ content, file, mediaType, replyToId }: { 
       content?: string; 
       file?: File; 
-      mediaType?: 'image' | 'video' | 'audio' 
+      mediaType?: 'image' | 'video' | 'audio';
+      replyToId?: string | null;
     }) => {
       if (!user || !conversationId) throw new Error('Missing required data');
 
@@ -177,13 +179,14 @@ export function useMessages(conversationId: string | null) {
 
       const { data: messageData, error } = await supabase
         .from('messages')
-        .insert({
-          conversation_id: conversationId,
-          sender_id: user.id,
-          content: content || null,
-          media_url: mediaUrl,
-          media_type: mediaType || null,
-        })
+        .insert(messageInsertRow({
+          conversationId,
+          senderId: user.id,
+          content,
+          mediaUrl,
+          mediaType: mediaType || null,
+          replyToId,
+        }))
         .select()
         .single();
 
