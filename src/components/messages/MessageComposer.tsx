@@ -1,11 +1,19 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { toast } from 'sonner';
+import { MAX_MESSAGE_PHOTOS, planAttachment, removePhoto, type Attachment } from '@/lib/messagePhotos';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Image, Video, Mic, X, Loader2, Smile, Paperclip, Reply } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
 interface MessageComposerProps {
-  onSend: (content?: string, file?: File, mediaType?: 'image' | 'video' | 'audio') => Promise<void>;
+  /** Resolves with the photos that did not upload, which stay in the composer. */
+  onSend: (
+    content?: string,
+    file?: File,
+    mediaType?: 'image' | 'video' | 'audio',
+    photos?: File[],
+  ) => Promise<{ failedPhotos: File[] } | void>;
   onTyping: () => void;
   isSending: boolean;
   /** The message being replied to, shown in a bar above the field. */
@@ -17,9 +25,19 @@ const EMOJIS = ["😀", "😂", "😍", "🔥", "👏", "🎉", "❤️", "💯"
 
 const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancelReply }: MessageComposerProps) => {
   const [content, setContent] = useState('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [mediaType, setMediaType] = useState<'image' | 'video' | 'audio' | null>(null);
+  const [attachment, setAttachment] = useState<Attachment<File>>({ kind: 'none' });
+  const selectedFile = attachment.kind === 'single' ? attachment.file : null;
+  const mediaType = attachment.kind === 'single' ? attachment.mediaType : null;
+  const photos = useMemo(() => (attachment.kind === 'photos' ? attachment.files : []), [attachment]);
+  // A blob URL points at the file; a data URL would copy a whole video into memory.
+  const preview = useMemo(
+    () => (selectedFile ? (mediaType === 'audio' ? selectedFile.name : URL.createObjectURL(selectedFile)) : null),
+    [selectedFile, mediaType],
+  );
+  const photoPreviews = useMemo(() => photos.map((file) => URL.createObjectURL(file)), [photos]);
+  useEffect(() => () => { if (preview && mediaType !== 'audio') URL.revokeObjectURL(preview); }, [preview, mediaType]);
+  useEffect(() => () => photoPreviews.forEach((url) => URL.revokeObjectURL(url)), [photoPreviews]);
+  const hasAttachment = attachment.kind !== 'none';
   const [isRecording, setIsRecording] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -31,42 +49,39 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
   }, [replyTo]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    let type: 'image' | 'video' | 'audio' = 'image';
-    if (file.type.startsWith('video/')) type = 'video';
-    else if (file.type.startsWith('audio/')) type = 'audio';
-
-    setMediaType(type);
-    setSelectedFile(file);
-
-    if (type !== 'audio') {
-      // A blob URL points at the file; a data URL would copy a whole video into memory.
-      setPreview(URL.createObjectURL(file));
-    } else {
-      setPreview(file.name);
-    }
+    const picked = Array.from(e.target.files ?? []);
+    // Let the same file be picked again after removing it.
+    e.target.value = '';
+    if (!picked.length) return;
+    const { next, notice } = planAttachment(attachment, picked);
+    setAttachment(next);
+    if (notice) toast.message(notice);
   };
 
   const clearFile = () => {
-    setSelectedFile(null);
-    setPreview(null);
-    setMediaType(null);
+    setAttachment({ kind: 'none' });
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSend = async () => {
-    if (!content.trim() && !selectedFile) return;
+    if (!content.trim() && !hasAttachment) return;
 
-    await onSend(
-      content.trim() || undefined,
-      selectedFile || undefined,
-      mediaType || undefined
-    );
+    let result: { failedPhotos: File[] } | void;
+    try {
+      result = await onSend(
+        content.trim() || undefined,
+        selectedFile || undefined,
+        mediaType || undefined,
+        photos.length ? photos : undefined,
+      );
+    } catch {
+      // The hook already said what went wrong; keep the draft for another try.
+      return;
+    }
 
     setContent('');
-    clearFile();
+    const failed = (result && result.failedPhotos) || [];
+    setAttachment(failed.length ? { kind: 'photos', files: failed } : { kind: 'none' });
     textareaRef.current?.focus();
   };
 
@@ -119,6 +134,41 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
         </div>
       )}
 
+      {photos.length > 0 && (
+        <div data-testid="composer-photo-strip" className="mb-3">
+          <p className="mono-label mb-1.5 text-[10px] text-muted-foreground">
+            {photos.length} of {MAX_MESSAGE_PHOTOS} photos
+          </p>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 pt-2">
+            {photoPreviews.map((url, index) => (
+              <div key={url} className="relative shrink-0">
+                <img src={url} alt={`Photo ${index + 1}`} className="h-16 w-16 rounded-lg bg-muted object-cover" />
+                <button
+                  type="button"
+                  aria-label={`Remove photo ${index + 1}`}
+                  onClick={() => setAttachment((current) => removePhoto(current, index))}
+                  className="absolute -right-2 -top-2 flex h-8 w-8 touch-manipulation items-center justify-center"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-secondary text-secondary-foreground">
+                    <X className="h-3 w-3" />
+                  </span>
+                </button>
+              </div>
+            ))}
+            {photos.length < MAX_MESSAGE_PHOTOS && (
+              <button
+                type="button"
+                aria-label="Add more photos"
+                onClick={() => pickMedia('image/*')}
+                className="flex h-16 w-16 shrink-0 touch-manipulation items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground"
+              >
+                <Image className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* File Preview */}
       <AnimatePresence>
         {preview && (
@@ -128,13 +178,6 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
             exit={{ opacity: 0, y: 20 }}
             className="mb-3 relative inline-block"
           >
-            {mediaType === 'image' && (
-              <img
-                src={preview}
-                alt="Preview"
-                className="max-h-32 rounded-lg object-cover"
-              />
-            )}
             {mediaType === 'video' && (
               <video
                 src={preview}
@@ -152,6 +195,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
               variant="secondary"
               size="icon"
               onClick={clearFile}
+              aria-label="Remove attachment"
               className="absolute -top-2 -right-2 w-6 h-6 rounded-full"
             >
               <X className="w-3 h-3" />
@@ -237,8 +281,9 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
         {/* Send Button */}
         <Button
           onClick={handleSend}
-          disabled={(!content.trim() && !selectedFile) || isSending}
+          disabled={(!content.trim() && !hasAttachment) || isSending}
           size="icon"
+          aria-label="Send"
           className="h-11 w-11 shrink-0 rounded-[14px]"
         >
           {isSending ? (
@@ -253,6 +298,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
         ref={fileInputRef}
         type="file"
         accept="image/*,video/*,audio/*"
+        multiple
         onChange={handleFileSelect}
         className="hidden"
       />

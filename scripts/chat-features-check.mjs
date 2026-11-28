@@ -1,6 +1,7 @@
 // Behavior checks for the chat features with fixture data (dev server, fixture session).
 // Reply: menu action, reply bar, payload, quote jump, deleted fallback.
 // Reactions: chips with counts, tap to toggle, long-press picker, payloads.
+// Photos: grid, viewer, picker strip with remove and the cap, parallel uploads with one failing.
 // Usage: node scripts/chat-features-check.mjs   (CHECKS=reply,reactions,photos)
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -20,8 +21,16 @@ try {
   const page = await context.newPage();
   const posted = [];
   const reactionCalls = [];
+  const uploads = [];
   await mockSupabase(page, {
     ...extras,
+    "/storage/v1/object/": async (req, url) => {
+      if (req.method() !== "POST") return { body: {} };
+      uploads.push(url.pathname);
+      // The second photo of a send fails (as on a dropped cellular connection).
+      if (/-1\.png$/.test(url.pathname)) return { status: 500, body: { statusCode: "500", error: "Network", message: "upload failed" } };
+      return { body: { Key: url.pathname.split("/object/")[1] } };
+    },
     message_reactions: async (req, url) => {
       if (req.method() !== "GET") {
         reactionCalls.push({ method: req.method(), url: url.search, body: req.postData() ? JSON.parse(req.postData()) : null });
@@ -137,6 +146,52 @@ try {
     await page.waitForTimeout(600);
     assert.equal(await picker.count(), 0);
     passed.push("reactions");
+  }
+
+  if (checks.includes("photos")) {
+    const grid = page.getByTestId("message-photo-grid").first();
+    await grid.scrollIntoViewIfNeeded();
+    assert.equal(await grid.getByRole("button").count(), 4);
+    await grid.getByRole("button", { name: "Open photo 2 of 4" }).click();
+    const count = page.getByTestId("photo-viewer-count");
+    await count.waitFor();
+    assert.equal(await count.textContent(), "2 of 4");
+    await page.getByRole("button", { name: "Next photo" }).click();
+    assert.equal(await count.textContent(), "3 of 4");
+    await page.getByRole("button", { name: "Close photo" }).click();
+    await count.waitFor({ state: "detached" });
+
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+    const files = (n, from = 1) => Array.from({ length: n }, (_, i) => ({ name: `photo-${from + i}.png`, mimeType: "image/png", buffer: png }));
+    const input = page.locator('input[type="file"]');
+    assert.equal(await input.getAttribute("multiple"), "");
+    await input.setInputFiles(files(3));
+    const strip = page.getByTestId("composer-photo-strip");
+    await strip.waitFor();
+    assert.match(await strip.textContent(), /3 of 10 photos/);
+    await page.getByRole("button", { name: "Remove photo 2" }).click();
+    assert.match(await strip.textContent(), /2 of 10 photos/);
+    await input.setInputFiles(files(9, 10));
+    assert.match(await strip.textContent(), /10 of 10 photos/);
+    await page.getByText("Up to 10 photos per message.").waitFor({ timeout: 3000 });
+    assert.equal(await page.getByRole("button", { name: "Add more photos" }).count(), 0);
+    // Back to 3 so the send is quick to read.
+    for (let i = 0; i < 7; i++) await page.getByRole("button", { name: "Remove photo 4" }).click();
+    assert.match(await strip.textContent(), /3 of 10 photos/);
+    const before = posted.length;
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    // The upload guard waits up to about a second per photo for the image check.
+    for (let i = 0; i < 40 && posted.length === before; i++) await page.waitForTimeout(250);
+    assert.equal(uploads.length, 3, `uploads: ${uploads.join(", ")}`);
+    const sent = posted.at(-1);
+    assert.equal(posted.length, before + 1);
+    assert.equal(sent.media_type, "image");
+    assert.equal(sent.media_urls.length, 2);
+    assert.equal(sent.media_url, sent.media_urls[0]);
+    assert.ok(sent.media_urls.every((u) => !/-1\.png$/.test(u)));
+    await page.getByText("1 of 3 photos did not upload. They are still in the composer to try again.").waitFor({ timeout: 3000 });
+    assert.match(await strip.textContent(), /1 of 10 photos/);
+    passed.push("photos");
   }
 
   assert.deepEqual(errors.filter((e) => !/plugin is not implemented/.test(e)), []);

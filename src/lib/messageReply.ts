@@ -74,13 +74,17 @@ export function messageInsertRow(input: {
   mediaUrl?: string | null;
   mediaType?: "image" | "video" | "audio" | null;
   replyToId?: string | null;
+  /** Photos in order. Two or more go to media_urls; media_url is always the first. */
+  mediaUrls?: readonly string[] | null;
 }) {
+  const photos = input.mediaUrls?.length ? [...input.mediaUrls] : null;
   return {
     conversation_id: input.conversationId,
     sender_id: input.senderId,
     content: input.content || null,
-    media_url: input.mediaUrl ?? null,
+    media_url: photos ? photos[0] : (input.mediaUrl ?? null),
     media_type: input.mediaType ?? null,
+    ...(photos && photos.length > 1 ? { media_urls: photos } : {}),
     ...(input.replyToId ? { reply_to_id: input.replyToId } : {}),
   };
 }

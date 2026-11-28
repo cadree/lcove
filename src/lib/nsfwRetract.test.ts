@@ -19,6 +19,12 @@ function fakeDb(rows: Record<string, Array<Record<string, unknown>>>): { client:
             },
             eq: async () => ({ data: [], error: null }),
           }),
+          eq: async (column, id) => {
+            calls.push({ op: "delete-row", table, column, id });
+            const before = rows[table] ?? [];
+            rows[table] = before.filter((row) => String(row[column]) !== id);
+            return { data: before.length === rows[table].length ? [] : [{ id }], error: null };
+          },
         }),
         update: (values) => ({
           ilike: (column, pattern) => ({
@@ -78,6 +84,22 @@ describe("retractFlaggedImage", () => {
     assert.deepEqual(rows.store_items[0].images, ["https://cdn.test/other.jpg"]);
     assert.equal(calls.some((call) => call.op === "delete" && call.table === "posts"), true);
     assert.match(String(calls.find((call) => call.table === "posts")?.pattern), /user\/photo\.jpg/);
+  });
+
+  it("deletes a chat message when any of its photos is flagged", async () => {
+    const rows: Record<string, Array<Record<string, unknown>>> = {
+      messages: [
+        { id: "m-first", media_url: "https://cdn.test/media/user/photo.jpg", media_urls: ["https://cdn.test/media/user/photo.jpg", "https://cdn.test/a.jpg"] },
+        { id: "m-third", media_url: "https://cdn.test/a.jpg", media_urls: ["https://cdn.test/a.jpg", "https://cdn.test/b.jpg", "https://cdn.test/media/user/photo.jpg"] },
+        { id: "m-clean", media_url: "https://cdn.test/a.jpg", media_urls: ["https://cdn.test/a.jpg", "https://cdn.test/b.jpg"] },
+      ],
+    };
+    const { client, calls } = fakeDb(rows);
+    const cleared = await retractFlaggedImage(client, "https://cdn.test/media/user/photo.jpg", "user/photo.jpg", [0], 0);
+    assert.equal(cleared, 2);
+    assert.deepEqual(rows.messages.map((row) => row.id), ["m-clean"]);
+    assert.equal(calls.some((call) => call.op === "delete-row" && call.table === "messages" && call.id === "m-third"), true);
+    assert.equal(calls.some((call) => call.op === "update" && call.table === "messages"), false);
   });
 
   it("keeps looking when the post is inserted after the upload returns", async () => {

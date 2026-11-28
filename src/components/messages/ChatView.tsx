@@ -16,6 +16,8 @@ import { REPLY_MISSING_TEXT, replyAuthor, replySnippet, resolveReply } from '@/l
 import { REACTION_EMOJI, REACTION_LABEL, reactionChipLabel } from '@/lib/messageReactions';
 import { useMessageReactions } from '@/hooks/useMessageReactions';
 import { useLongPress } from '@/hooks/useLongPress';
+import { messagePhotos, photoGrid } from '@/lib/messagePhotos';
+import { PhotoViewer } from '@/components/messages/PhotoViewer';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useMessages } from '@/hooks/useMessages';
@@ -93,6 +95,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   // The message whose options menu is open (from its button or a long-press).
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const longPress = useLongPress(setMenuFor);
+  const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null);
 
   // A reply belongs to one chat; switching chats drops it.
   useEffect(() => {
@@ -201,9 +204,10 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     return groups;
   };
 
-  const handleSend = async (content?: string, file?: File, mediaType?: 'image' | 'video' | 'audio') => {
-    await sendMessage.mutateAsync({ content, file, mediaType, replyToId: replyTo?.id ?? null });
+  const handleSend = async (content?: string, file?: File, mediaType?: 'image' | 'video' | 'audio', photos?: File[]) => {
+    const result = await sendMessage.mutateAsync({ content, file, mediaType, photos, replyToId: replyTo?.id ?? null });
     setReplyTo(null);
+    return result;
   };
 
   const toggleShare = (messageId: string) => {
@@ -565,15 +569,57 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           )}
 
                           {/* Media */}
-                          {msg.media_url && (
+                          {msg.media_type === 'image' && (() => {
+                            const photos = messagePhotos(msg);
+                            if (!photos.length) return null;
+                            if (photos.length === 1) {
+                              return (
+                                <button
+                                  type="button"
+                                  aria-label="Open photo"
+                                  onClick={() => setViewer({ photos, index: 0 })}
+                                  className="mb-1 block touch-manipulation overflow-hidden rounded-xl"
+                                >
+                                  <img
+                                    src={photos[0]}
+                                    alt=""
+                                    className="max-h-[320px] w-[min(72vw,300px)] rounded-xl bg-muted object-contain"
+                                  />
+                                </button>
+                              );
+                            }
+                            const grid = photoGrid(photos);
+                            return (
+                              <div
+                                data-testid="message-photo-grid"
+                                className="mb-1 grid w-[min(72vw,300px)] grid-cols-2 gap-1 overflow-hidden rounded-xl"
+                              >
+                                {grid.tiles.map((tile) => {
+                                  const last = grid.more > 0 && tile.index === grid.tiles.length - 1;
+                                  // Three photos: the first runs the full width on top.
+                                  const wide = photos.length === 3 && tile.index === 0;
+                                  return (
+                                    <button
+                                      key={tile.index}
+                                      type="button"
+                                      aria-label={last ? `Open photos, ${grid.more} more` : `Open photo ${tile.index + 1} of ${photos.length}`}
+                                      onClick={() => setViewer({ photos, index: tile.index })}
+                                      className={`relative touch-manipulation overflow-hidden bg-muted ${wide ? 'col-span-2 aspect-[2/1]' : 'aspect-square'}`}
+                                    >
+                                      <img src={tile.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                                      {last && (
+                                        <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-[20px] font-semibold text-white">
+                                          +{grid.more}
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })()}
+                          {msg.media_url && msg.media_type !== 'image' && (
                             <div className="mb-1 rounded-xl overflow-hidden">
-                              {msg.media_type === 'image' && (
-                                <img
-                                  src={msg.media_url}
-                                  alt=""
-                                  className="max-h-[320px] w-[min(72vw,300px)] rounded-xl bg-muted object-contain"
-                                />
-                              )}
                               {msg.media_type === 'video' && (
                                 <video preload="metadata"
                                   src={msg.media_url}
@@ -803,6 +849,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           onCreated={(id) => navigate(`/messages?chat=${id}`)}
         />
       )}
+      <PhotoViewer photos={viewer?.photos ?? null} startIndex={viewer?.index ?? 0} onClose={() => setViewer(null)} />
+
       {reportMessageId && (
         <ReportDialog
           open

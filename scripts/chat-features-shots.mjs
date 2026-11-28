@@ -1,6 +1,6 @@
 // Screenshots of DM, group and project threads with fixture messages, at 390 and 320.
 // Needs the dev server (fixture session) on ROOT.
-// Usage: LABEL=before OUT=dir [STATES=thread,menu,reply,reactions,photos,composer-photos] node scripts/chat-features-shots.mjs
+// Usage: LABEL=before OUT=dir [STATES=thread,menu,reply,reactions,photos,viewer,composer-photos] node scripts/chat-features-shots.mjs
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import { mockSupabase, signedIn, fixtures } from "./app-audit-walk.mjs";
@@ -98,7 +98,9 @@ try {
         }
         if (state === "photos") {
           const grid = page.getByTestId("message-photo-grid").first();
-          if (await grid.count()) await grid.scrollIntoViewIfNeeded();
+          // Builds before multi-photo show only the first photo.
+          const target = (await grid.count()) ? grid : page.getByTestId("chat-message-list").locator('img[src^="data:image/svg"]').first();
+          await target.scrollIntoViewIfNeeded();
           await page.waitForTimeout(300);
           await shot("photos");
         }
@@ -135,10 +137,21 @@ try {
           await shot("reaction-picker");
           for (let i = 0; i < 2 && (await page.getByRole("menu").count()); i++) await page.keyboard.press("Escape");
         }
+        if (state === "viewer") {
+          const grid = page.getByTestId("message-photo-grid").first();
+          await grid.scrollIntoViewIfNeeded();
+          await grid.getByRole("button").nth(1).click();
+          await page.getByTestId("photo-viewer-count").waitFor();
+          await page.waitForTimeout(400);
+          await shot("viewer");
+          await page.getByRole("button", { name: "Close photo" }).click();
+          await page.waitForTimeout(300);
+        }
         if (state === "composer-photos") {
           const input = page.locator('input[type="file"]');
           const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-          await input.setInputFiles([1, 2, 3].map((n) => ({ name: `photo-${n}.png`, mimeType: "image/png", buffer: png })));
+          const many = (await input.getAttribute("multiple")) !== null;
+          await input.setInputFiles((many ? [1, 2, 3] : [1]).map((n) => ({ name: `photo-${n}.png`, mimeType: "image/png", buffer: png })));
           await page.waitForTimeout(500);
           await shot("composer-photos");
         }
