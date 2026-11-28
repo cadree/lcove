@@ -754,6 +754,15 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                       Copy text
                                     </DropdownMenuItem>
                                   )}
+                                  {isOwn && (
+                                    <DropdownMenuItem
+                                      className="min-h-11 gap-2 text-[15px] text-destructive focus:text-destructive"
+                                      onSelect={() => deleteMessage.mutate(msg.id)}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                      Unsend
+                                    </DropdownMenuItem>
+                                  )}
                                 </DropdownMenuContent>
                               </ClickDropdownMenu>
                             )}
@@ -770,18 +779,6 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                             )}
                           </div>
 
-                          {/* Delete option - always visible on mobile */}
-                          {isOwn && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => deleteMessage.mutate(msg.id)}
-                              aria-label="Unsend message"
-                              className="-mt-1 h-10 w-10 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive active:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
                         </div>
                       </div>
                     </motion.div>

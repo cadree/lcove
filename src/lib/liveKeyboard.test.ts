@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { keyboardPaddingStyle, liveKeyboardInset, pinMessageListToEnd } from "./liveKeyboard.ts";
+import { COMPOSER_GAP_PX, composerBottomPad, keyboardPaddingStyle, liveKeyboardInset, pinMessageListToEnd } from "./liveKeyboard.ts";
 
 describe("live keyboard inset", () => {
   it("pads by the keyboard height and ignores a closed keyboard", () => {
@@ -38,3 +38,18 @@ describe("live keyboard inset", () => {
     assert.equal(pinMessageListToEnd(null, 300), false);
   });
 });
+
+describe("composer bottom padding", () => {
+  it("drops the safe-area and the 16px minimum while the keyboard is open", () => {
+    assert.equal(composerBottomPad(336), COMPOSER_GAP_PX);
+    assert.equal(composerBottomPad(120), COMPOSER_GAP_PX);
+    assert.ok(COMPOSER_GAP_PX < 16);
+  });
+
+  it("clears the home indicator only when the keyboard is closed", () => {
+    assert.equal(composerBottomPad(0), `max(${COMPOSER_GAP_PX}px, env(safe-area-inset-bottom, 0px))`);
+    assert.equal(composerBottomPad(undefined), `max(${COMPOSER_GAP_PX}px, env(safe-area-inset-bottom, 0px))`);
+    assert.equal(composerBottomPad(-10), `max(${COMPOSER_GAP_PX}px, env(safe-area-inset-bottom, 0px))`);
+  });
+});
+
