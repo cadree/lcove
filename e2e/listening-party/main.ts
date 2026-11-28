@@ -1,5 +1,6 @@
 import { getListenState, joinListening, leaveListening, startHosting, type PartyQueue } from "@/lib/listenRealtime";
-import { getPlayerState, playTrack, seekPlayer, togglePlayer, type PlayerTrack } from "@/lib/musicPlayer";
+import { getPlayerState, playTrack, primePlayer, seekPlayer, togglePlayer, type PlayerTrack } from "@/lib/musicPlayer";
+import { hostParty, joinParty, type PartySchedule } from "@/lib/partyStart";
 import { partyCard, partyPlayerId } from "@/lib/listeningParty";
 
 const q = new URLSearchParams(location.search);
@@ -21,11 +22,34 @@ const queue: PartyQueue = {
 const card = partyCard({ partyId: session, kind: "album", hostId: HOST, title: "Harness album", artist: "Harness", firstTrackId: SONGS[0] });
 const me = { userId: who === "host" ? HOST : `harness-${who}`, name: who, avatar: null };
 
+// Scheduled mode (?start=ISO): the same start code the party screen uses.
+const startsAt = q.get("start");
+const schedule: PartySchedule | undefined = startsAt ? { startsAt, durations: [90, 90, 90] } : undefined;
+const opening = track(partyPlayerId(SONGS[0]));
+const hostHere = () => (getListenState()?.others ?? []).some((o) => o.userId === HOST);
+let ready = false;
+let autoStarted = false;
 document.getElementById("host")!.onclick = () => {
-  void playTrack(track(partyPlayerId(SONGS[0])));
-  startHosting(card, me, queue);
+  if (schedule) hostParty(card, me, opening, queue, schedule);
+  else {
+    void playTrack(opening);
+    startHosting(card, me, queue);
+  }
 };
-document.getElementById("join")!.onclick = () => joinListening(card, me, track(partyPlayerId(SONGS[0])), queue);
+document.getElementById("join")!.onclick = () => {
+  if (schedule) joinParty(card, me, opening, queue, { schedule, hostHere: hostHere() });
+  else joinListening(card, me, opening, queue);
+};
+document.getElementById("ready")!.onclick = () => {
+  primePlayer();
+  ready = true;
+};
+setInterval(() => {
+  if (!schedule || !ready || autoStarted || Date.now() < Date.parse(schedule.startsAt)) return;
+  autoStarted = true;
+  if (who === "host") hostParty(card, me, opening, queue, schedule);
+  else joinParty(card, me, opening, queue, { schedule, hostHere: hostHere() });
+}, 250);
 
 const skip = async (dir: number) => {
   const s = getPlayerState();
@@ -68,6 +92,8 @@ Object.assign(window, {
         others: (l?.others ?? []).map((o) => o.userId).sort(),
         resolves,
         seeks,
+        ready,
+        autoStarted,
       };
     },
   },

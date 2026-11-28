@@ -47,6 +47,7 @@ export function partyQueue(view: PartyView): PartyQueue {
 
 /** Resolve the first song before the tap, so the tap itself can start sound on iOS. */
 export function usePartyOpeningTrack(view: PartyView | null | undefined, enabled: boolean) {
+  // Guests can only load songs once the doors are open; the page re-enables this then.
   const first = view?.tracks[0]?.id;
   return useQuery({
     queryKey: ["listening-party-open", view?.id, first],
@@ -71,6 +72,8 @@ export interface CreatePartyInput {
   sectionId?: string | null;
   conversationIds: string[];
   note?: string;
+  /** ISO start time; empty for a party that starts now. */
+  startsAt?: string | null;
 }
 
 /** Create the party (the server checks songs, chats and blocks), then post its card in each chat. */
@@ -83,19 +86,28 @@ export function useCreateListeningParty() {
         p_conversation_ids: input.conversationIds,
         p_title: input.title,
         p_section_id: input.sectionId ?? null,
+        p_starts_at: input.startsAt ?? null,
+        p_starts_tz: input.startsAt ? Intl.DateTimeFormat().resolvedOptions().timeZone : null,
       });
       if (error) throw error;
       const id = partyId as string;
-      const card = partyCard({ partyId: id, kind: input.kind, hostId: input.hostId, title: input.title, artist: input.artist, artwork: input.artwork, firstTrackId: input.trackIds[0] });
+      const card = partyCard({ partyId: id, kind: input.kind, hostId: input.hostId, title: input.title, artist: input.artist, artwork: input.artwork, firstTrackId: input.trackIds[0], startsAt: input.startsAt });
+      const scheduled = !!input.startsAt;
       const failed: string[] = [];
       for (const conversationId of input.conversationIds) {
         try {
-          await sendChatShare({ conversationId, senderId: input.hostId, card, note: input.note });
+          // A scheduled party sends its own invite (push, in-app, email with the time), so the chat card stays quiet.
+          await sendChatShare({ conversationId, senderId: input.hostId, card, note: input.note, notify: !scheduled });
         } catch {
           failed.push(conversationId);
         }
       }
-      return { partyId: id, failed };
+      let invited = true;
+      if (scheduled) {
+        const { error: inviteError } = await supabase.functions.invoke("notify-listening-party", { body: { mode: "invite", party_id: id } });
+        invited = !inviteError;
+      }
+      return { partyId: id, failed, invited };
     },
     onSuccess: (_r, input) => {
       for (const id of input.conversationIds) queryClient.invalidateQueries({ queryKey: ["messages", id] });

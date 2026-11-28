@@ -3562,6 +3562,8 @@ export type Database = {
           id: string
           kind: string
           section_id: string | null
+          starts_at: string | null
+          starts_tz: string | null
           title: string
           track_ids: string[]
         }
@@ -3573,6 +3575,8 @@ export type Database = {
           id?: string
           kind: string
           section_id?: string | null
+          starts_at?: string | null
+          starts_tz?: string | null
           title: string
           track_ids: string[]
         }
@@ -3584,6 +3588,8 @@ export type Database = {
           id?: string
           kind?: string
           section_id?: string | null
+          starts_at?: string | null
+          starts_tz?: string | null
           title?: string
           track_ids?: string[]
         }
@@ -3591,18 +3597,24 @@ export type Database = {
       }
       listening_party_guests: {
         Row: {
+          invite_notified_at: string | null
           invited_at: string
           party_id: string
+          reminded_at: string | null
           user_id: string
         }
         Insert: {
+          invite_notified_at?: string | null
           invited_at?: string
           party_id: string
+          reminded_at?: string | null
           user_id: string
         }
         Update: {
+          invite_notified_at?: string | null
           invited_at?: string
           party_id?: string
+          reminded_at?: string | null
           user_id?: string
         }
         Relationships: [
@@ -8294,6 +8306,8 @@ export type Database = {
         Args: {
           p_conversation_ids: string[]
           p_section_id?: string | null
+          p_starts_at?: string | null
+          p_starts_tz?: string | null
           p_title: string
           p_track_ids: string[]
         }

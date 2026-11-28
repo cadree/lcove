@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useConversations } from "@/hooks/useConversations";
 import { useCreateListeningParty } from "@/hooks/useListeningParty";
 import { shareLink } from "@/lib/shareLink";
+import { parseStartTime, startTimeBounds } from "@/lib/listeningParty";
 
 export interface ShareMusicTarget {
   kind: "track" | "album";
@@ -37,6 +38,9 @@ export function ShareMusicSheet({ target, onOpenChange }: { target: ShareMusicTa
   const [note, setNote] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [when, setWhen] = useState<"now" | "later">("now");
+  const [startValue, setStartValue] = useState("");
+  const bounds = useMemo(() => startTimeBounds(Date.now()), [when]); // eslint-disable-line react-hooks/exhaustive-deps -- refresh the window when the picker opens
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -48,6 +52,8 @@ export function ShareMusicSheet({ target, onOpenChange }: { target: ShareMusicTa
     setNote("");
     setQuery("");
     setError(null);
+    setWhen("now");
+    setStartValue("");
     onOpenChange(false);
   };
 
@@ -59,6 +65,11 @@ export function ShareMusicSheet({ target, onOpenChange }: { target: ShareMusicTa
   const send = async () => {
     if (!user || !target || picked.length === 0) return;
     setError(null);
+    const startsAt = when === "later" ? parseStartTime(startValue, Date.now()) : null;
+    if (when === "later" && !startsAt) {
+      setError("Pick a start time at least 5 minutes from now and within 30 days.");
+      return;
+    }
     try {
       const result = await create.mutateAsync({
         hostId: user.id,
@@ -70,7 +81,9 @@ export function ShareMusicSheet({ target, onOpenChange }: { target: ShareMusicTa
         sectionId: target.sectionId,
         conversationIds: picked,
         note,
+        startsAt,
       });
+      if (startsAt && !result.invited) toast.error("The party is set, but the invite notices did not go out. The chat cards are there.");
       if (result.failed.length) toast.error(`Could not post the invite in ${result.failed.length} ${result.failed.length === 1 ? "chat" : "chats"}`);
       else toast.success(picked.length === 1 ? "Invite sent" : `Invites sent to ${picked.length} chats`);
       close();
@@ -109,6 +122,36 @@ export function ShareMusicSheet({ target, onOpenChange }: { target: ShareMusicTa
                 Pick chats to invite. Everyone in them can hear the full {noun} with you, in sync, while the party is open. It does not unlock downloads or keep the {noun} for them.
               </p>
             </div>
+            <div role="radiogroup" aria-label="When" className="grid grid-cols-2 gap-2">
+              {(["now", "later"] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={when === id}
+                  onClick={() => { setWhen(id); setError(null); }}
+                  className={`min-h-11 rounded-[14px] border px-3 text-sm font-semibold ${when === id ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground"}`}
+                  data-testid={`party-when-${id}`}
+                >
+                  {id === "now" ? "Start now" : "Pick a time"}
+                </button>
+              ))}
+            </div>
+            {when === "later" && (
+              <label className="block space-y-1">
+                <span className="text-xs text-muted-foreground">Start time (your time zone). Everyone gets a notice now and a reminder when it starts.</span>
+                <Input
+                  type="datetime-local"
+                  value={startValue}
+                  min={bounds.min}
+                  max={bounds.max}
+                  onChange={(e) => { setStartValue(e.target.value); setError(null); }}
+                  className="min-h-11"
+                  aria-label="Start time"
+                  data-testid="party-start-time"
+                />
+              </label>
+            )}
             <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note" aria-label="Note" className="min-h-11" maxLength={300} />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats" aria-label="Search chats" className="min-h-11" />
             <div className="max-h-64 space-y-2 overflow-y-auto" role="group" aria-label="Chats to invite">
@@ -145,7 +188,7 @@ export function ShareMusicSheet({ target, onOpenChange }: { target: ShareMusicTa
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="button" className="min-h-11 w-full" disabled={picked.length === 0 || create.isPending} onClick={send} data-testid="share-music-send">
               {create.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Headphones className="mr-2 h-4 w-4" />}
-              {picked.length === 0 ? "Pick chats to invite" : `Start party and invite ${picked.length} ${picked.length === 1 ? "chat" : "chats"}`}
+              {picked.length === 0 ? "Pick chats to invite" : `${when === "later" ? "Schedule and invite" : "Start party and invite"} ${picked.length} ${picked.length === 1 ? "chat" : "chats"}`}
             </Button>
           </section>
         </div>

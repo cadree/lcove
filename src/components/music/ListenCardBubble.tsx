@@ -58,6 +58,7 @@ function PartyCardBubble({ card }: { card: ListenCard }) {
   const isHost = me?.userId === card.hostId;
   const inThis = live?.card.session === card.session;
   const hostHere = others.some((o) => o.userId === card.hostId);
+  const startsLater = !!card.startsAt && Date.parse(card.startsAt) > Date.now();
   return (
     <div className="mb-1 w-[min(72vw,272px)] overflow-hidden rounded-[20px] border border-white/10 bg-[#1d1a22] p-3 text-[#faf5f0] shadow-[0_14px_30px_-20px_rgba(0,0,0,.8)]" data-testid="party-card">
       <div className="flex items-center gap-3">
@@ -74,7 +75,7 @@ function PartyCardBubble({ card }: { card: ListenCard }) {
         {others.length > 0 ? (
           <ListeningNow others={others} />
         ) : (
-          <span className="text-[11px] text-white/50">{inThis ? "You are in this party" : isHost ? "Your party" : hostHere ? "Live now" : "Starts when the host is live"}</span>
+          <span className="text-[11px] text-white/50" data-testid="party-card-status">{inThis ? "You are in this party" : startsLater ? `Starts ${new Date(card.startsAt!).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : isHost ? "Your party" : hostHere ? "Live now" : card.startsAt ? "On now" : "Starts when the host is live"}</span>
         )}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">

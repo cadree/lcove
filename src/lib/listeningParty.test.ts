@@ -77,3 +77,44 @@ test("guest song URLs are short-lived and never outlive the party", () => {
   assert.equal(partyUrlTtlSeconds(200, "2026-11-28T21:59:00Z", now), 0, "closed party gets nothing");
   assert.equal(partyUrlTtlSeconds(200, "not a date", now), 0);
 });
+
+import { countdownLabel, parseStartTime, partyPhase, scheduleStep, startTimeBounds } from "./listeningParty.ts";
+
+test("party phase: early, doors (15 min ahead), live", () => {
+  const start = "2026-12-01T20:00:00.000Z";
+  const at = Date.parse(start);
+  assert.equal(partyPhase(null, at), "unscheduled");
+  assert.equal(partyPhase(start, at - 16 * 60_000), "early");
+  assert.equal(partyPhase(start, at - 15 * 60_000), "doors");
+  assert.equal(partyPhase(start, at - 1), "doors");
+  assert.equal(partyPhase(start, at), "live");
+});
+
+test("countdown labels", () => {
+  assert.equal(countdownLabel(2 * 86400_000 + 3 * 3600_000 + 5), "2d 3h");
+  assert.equal(countdownLabel(3600_000 + 5 * 60_000), "1h 05m");
+  assert.equal(countdownLabel(4 * 60_000 + 9_000), "4m 09s");
+  assert.equal(countdownLabel(11_200), "12s");
+  assert.equal(countdownLabel(-5), "0s");
+});
+
+test("scheduleStep walks the songs by the clock", () => {
+  const start = "2026-12-01T20:00:00.000Z";
+  const at = Date.parse(start);
+  assert.equal(scheduleStep(start, at - 1000, [100, 100]), null);
+  assert.deepEqual(scheduleStep(start, at + 30_000, [100, 100]), { index: 0, position: 30 });
+  assert.deepEqual(scheduleStep(start, at + 130_000, [100, 100]), { index: 1, position: 30 });
+  assert.deepEqual(scheduleStep(start, at + 250_000, [100, 100]), { done: true });
+  assert.deepEqual(scheduleStep(start, at + 220_000, [null, 100]), { index: 1, position: 10 }, "unknown length counts as 210 s");
+  assert.equal(scheduleStep(null, at, [100]), null);
+});
+
+test("start time input: bounds and parsing", () => {
+  const now = new Date(2026, 10, 28, 20, 0).getTime();
+  const b = startTimeBounds(now);
+  assert.equal(b.min, "2026-11-28T20:05");
+  assert.equal(parseStartTime("2026-11-28T21:30", now), new Date(2026, 10, 28, 21, 30).toISOString());
+  assert.equal(parseStartTime("2026-11-28T20:01", now), null, "too soon");
+  assert.equal(parseStartTime("2027-01-28T20:00", now), null, "too far");
+  assert.equal(parseStartTime("tomorrow", now), null);
+});

@@ -43,6 +43,8 @@ export function partyView(scenario: string) {
     id: PARTY, kind: "album", title: "Night Drive", host_id: host, host_name: host === ME ? "Maya Torres" : "Jordan Reyes", host_avatar: null,
     open: !scenario.includes("ended"), ended_at: scenario.includes("ended") ? "2026-11-28T23:00:00Z" : null,
     expires_at: "2026-11-29T10:00:00Z", created_at: "2026-11-28T22:00:00Z",
+    starts_at: scenario.includes("early") ? new Date(Date.now() + (2 * 3600 + 12 * 60) * 1000).toISOString() : scenario.includes("doors") ? new Date(Date.now() + (9 * 60 + 30) * 1000).toISOString() : null,
+    starts_tz: scenario.includes("early") || scenario.includes("doors") ? "America/New_York" : null,
     tracks: [
       { id: T1, title: "Late Bloom", artist: "Maya Torres", cover: cover(1), duration: 207 },
       { id: T2, title: "Glass House", artist: "Maya Torres feat. Kofi", cover: cover(2), duration: 214 },

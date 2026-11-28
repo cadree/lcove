@@ -134,3 +134,61 @@ export function partyGuestCount(view: Pick<PartyView, "guests">): string {
 export function albumPartyTracks(keys: readonly string[]): string[] {
   return keys.filter((k) => k.startsWith("track:")).map((k) => k.slice("track:".length));
 }
+
+export const DOORS_MS = 15 * 60 * 1000;
+
+/** Where a scheduled party is: no start time, before the doors, doors open (15 min ahead), or live. */
+export type PartyPhase = "unscheduled" | "early" | "doors" | "live";
+export function partyPhase(startsAt: string | null | undefined, now: number): PartyPhase {
+  const at = startsAt ? Date.parse(startsAt) : NaN;
+  if (!Number.isFinite(at)) return "unscheduled";
+  if (now >= at) return "live";
+  return now >= at - DOORS_MS ? "doors" : "early";
+}
+
+/** "2d 3h", "1h 05m", "4m 09s", "12s". */
+export function countdownLabel(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m`;
+  if (m > 0) return `${m}m ${String(sec).padStart(2, "0")}s`;
+  return `${sec}s`;
+}
+
+const FALLBACK_SONG_SECONDS = 210;
+
+/**
+ * Where everyone should be, by the clock, in a scheduled party with no host
+ * heartbeat: which song and how far in. Songs with no known length count as
+ * 3.5 minutes. Null before the start; done after the last song.
+ */
+export function scheduleStep(startsAt: string | null | undefined, now: number, durations: readonly (number | null)[]): { index: number; position: number } | { done: true } | null {
+  const at = startsAt ? Date.parse(startsAt) : NaN;
+  if (!Number.isFinite(at) || now < at || durations.length === 0) return null;
+  let left = (now - at) / 1000;
+  for (let i = 0; i < durations.length; i++) {
+    const len = durations[i] && durations[i]! > 0 ? durations[i]! : FALLBACK_SONG_SECONDS;
+    if (left < len) return { index: i, position: left };
+    left -= len;
+  }
+  return { done: true };
+}
+
+/** Earliest and latest start a host may pick, as values for a datetime-local input (local time). */
+export function startTimeBounds(now: number): { min: string; max: string } {
+  const local = (ms: number) => {
+    const d = new Date(ms);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  return { min: local(now + 5 * 60_000), max: local(now + 30 * 86400_000 - 60_000) };
+}
+
+/** A datetime-local value to an ISO instant, or null if it is not 5 minutes to 30 days ahead. */
+export function parseStartTime(value: string, now: number): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const ms = new Date(value).getTime();
+  if (!Number.isFinite(ms) || ms < now + 4 * 60_000 || ms > now + 30 * 86400_000) return null;
+  return new Date(ms).toISOString();
+}

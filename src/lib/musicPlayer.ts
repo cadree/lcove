@@ -143,6 +143,27 @@ export async function playTrack(track: PlayerTrack, queue: PlayerTrack[] = [trac
   await playAt(list.findIndex((t) => t.id === track.id));
 }
 
+// A few samples of silence. Played inside a tap so the shared element may start sound later by itself.
+const SILENCE = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA";
+
+/**
+ * Unlock the shared audio element inside a tap, without changing what is shown
+ * as playing. A scheduled listening party uses this so it can start by itself
+ * at the start time (browsers only allow sound that a tap started).
+ */
+export function primePlayer() {
+  const el = playerElement();
+  if (!el || state.track) return;
+  el.muted = true;
+  el.src = SILENCE;
+  void el.play().then(() => {
+    el.pause();
+    el.muted = false;
+  }, () => {
+    el.muted = false;
+  });
+}
+
 /** Put one track right after the current one without touching playback (listening parties prefetch the next song). */
 export function queueNext(track: PlayerTrack) {
   if (!state.track) return;

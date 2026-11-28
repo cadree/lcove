@@ -39,8 +39,26 @@ def party(s):
 def cards(pg):
     pg.goto(f"{base}/chat-cards"); pg.wait_for_selector("[data-testid=party-card]"); pg.wait_for_timeout(1200)
 
+def share_scheduled(pg):
+    share_song(pg)
+    pg.get_by_test_id("party-when-later").click(); pg.wait_for_timeout(200)
+    pg.get_by_test_id("party-start-time").fill("2026-12-05T21:00"); pg.wait_for_timeout(300)
+    pg.locator("[data-testid=share-music-sheet]").evaluate("el => el.scrollTo(0, 260)"); pg.wait_for_timeout(200)
+
+def party_ready(s):
+    def go(pg):
+        party(s)(pg); pg.get_by_test_id("party-ready").click(); pg.wait_for_timeout(600)
+    return go
+
+def cards_scheduled(pg):
+    pg.goto(f"{base}/chat-cards?s=scheduled"); pg.wait_for_selector("[data-testid=party-card]"); pg.wait_for_timeout(1200)
+
 shots = [("music-song-sheet", song_sheet), ("music-album-header", album_header)]
-if label == "after":
+if phase == "b":
+    shots = [("share-sheet-scheduled", share_scheduled), ("party-guest-scheduled", party("guest-early")), ("party-guest-doors-ready", party_ready("guest-doors")), ("party-host-doors", party("host-doors")), ("chat-party-card-scheduled", cards_scheduled)]
+    label = "after"
+
+if label == "after" and phase == "a":
     shots += [("share-sheet-song", share_song), ("share-sheet-album", share_album), ("party-host", party("host")), ("party-guest", party("guest")), ("party-ended", party("guest-ended")), ("chat-party-cards", cards)]
 
 errors = []

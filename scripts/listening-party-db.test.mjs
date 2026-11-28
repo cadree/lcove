@@ -24,6 +24,9 @@ await db.exec(`
  CREATE TABLE public.exclusive_tracks(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), artist_user_id uuid NOT NULL, title text NOT NULL, cover_image_url text, audio_file_path text, duration_seconds int, is_published boolean DEFAULT false, price_cents int DEFAULT 0, access_type text DEFAULT 'purchase');
  CREATE TABLE public.conversations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), type text NOT NULL, name text, created_by uuid NOT NULL, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
  CREATE TABLE public.conversation_participants(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id uuid REFERENCES public.conversations(id) ON DELETE CASCADE, user_id uuid NOT NULL, is_muted boolean DEFAULT false, UNIQUE(conversation_id,user_id));
+ CREATE SCHEMA net;
+ CREATE TABLE net.calls(url text, body jsonb, headers jsonb);
+ CREATE FUNCTION net.http_post(url text, body jsonb DEFAULT '{}', params jsonb DEFAULT '{}', headers jsonb DEFAULT '{}', timeout_milliseconds int DEFAULT 5000) RETURNS bigint LANGUAGE sql AS $$ INSERT INTO net.calls VALUES (url, body, headers) RETURNING 1::bigint $$;
  CREATE TABLE public.notification_preferences(user_id uuid PRIMARY KEY, push_enabled boolean, email_enabled boolean, messages_enabled boolean, event_reminders_enabled boolean);
 `);
 await db.exec(await readFile("supabase/migrations/20261128200000_track_artist_name.sql", "utf8"));
@@ -220,6 +223,21 @@ if (hasB) {
   const wake = (await db.query("SELECT public.wake_listening_party_reminders() AS n")).rows[0].n;
   assert.equal(wake, 0);
   ok("the cron wake does nothing when no runtime URL is set");
+  await db.query("INSERT INTO public.listening_party_runtime(id, notify_url, notify_secret) VALUES (1, 'https://example.invalid/functions/v1/notify-listening-party', 'test-secret')");
+  assert.equal((await db.query("SELECT public.wake_listening_party_reminders() AS n")).rows[0].n, 0);
+  ok("the cron wake sends nothing when no reminder is due");
+  await db.query("UPDATE public.listening_party_guests SET reminded_at = NULL WHERE party_id=$1 AND user_id=$2", [p3, G1]);
+  assert.equal((await db.query("SELECT public.wake_listening_party_reminders() AS n")).rows[0].n, 1);
+  const call = (await db.query("SELECT * FROM net.calls")).rows;
+  assert.equal(call.length, 1);
+  assert.equal(call[0].headers["x-internal-secret"], "test-secret");
+  assert.deepEqual(call[0].body, { mode: "due" });
+  ok("with a reminder due, the wake posts once to the notify function with the internal secret");
+  await as(G1);
+  assert.equal(await rejects("SELECT public.wake_listening_party_reminders()", []), true);
+  assert.equal(await rejects("SELECT * FROM public.listening_party_runtime", []), true);
+  ok("members cannot run the wake or read the runtime secret");
+  await db.exec("RESET ROLE");
 }
 
 // --- phase C ---
@@ -243,7 +261,16 @@ if (PHASES.includes("c")) {
 }
 
 await db.exec("RESET ROLE");
-for (const phase of [...PHASES].reverse()) await db.exec(await readFile(files[phase][1], "utf8"));
+for (const phase of [...PHASES].reverse()) {
+  await db.exec(await readFile(files[phase][1], "utf8"));
+  if (phase === "b") {
+    const sig = (await db.query("SELECT pg_get_function_identity_arguments(oid) AS a FROM pg_proc WHERE proname='create_listening_party'")).rows.map((r) => r.a);
+    assert.deepEqual(sig, ["p_track_ids uuid[], p_conversation_ids uuid[], p_title text, p_section_id uuid"]);
+    const cols = (await db.query("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name='listening_parties' AND column_name IN ('starts_at','starts_tz')")).rows[0].n;
+    assert.equal(cols, 0);
+    ok("rolling back phase B restores the phase A functions and columns");
+  }
+}
 const left = (await db.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_name LIKE 'listening_part%'")).rows[0].n;
 const fns = (await db.query("SELECT count(*)::int AS n FROM pg_proc WHERE proname LIKE '%listening_part%' OR proname='party_track_path'")).rows[0].n;
 assert.equal(left, 0);

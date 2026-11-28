@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Headphones, Loader2, LogOut, Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
+import { CalendarClock, Check, Headphones, Loader2, LogOut, Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { toast } from "sonner";
 import PageLayout from "@/components/layout/PageLayout";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -10,9 +10,10 @@ import { useListenMe } from "@/hooks/useListenMe";
 import { useListenState, useRoomListeners } from "@/hooks/useListenTogether";
 import { useMusicPlayer } from "@/hooks/useMusicPlayer";
 import { partyQueue, useEndListeningParty, useListeningParty, usePartyOpeningTrack } from "@/hooks/useListeningParty";
-import { partyCard, partyGuestCount, partyPlayerId, type PartyView } from "@/lib/listeningParty";
-import { joinListening, leaveListening, startHosting } from "@/lib/listenRealtime";
-import { formatTime, pausePlayer, playTrack, togglePlayer } from "@/lib/musicPlayer";
+import { countdownLabel, partyCard, partyGuestCount, partyPhase, partyPlayerId, scheduleStep, type PartyView } from "@/lib/listeningParty";
+import { leaveListening } from "@/lib/listenRealtime";
+import { hostParty, joinParty } from "@/lib/partyStart";
+import { formatTime, pausePlayer, playTrack, primePlayer, togglePlayer } from "@/lib/musicPlayer";
 
 /** A listening party: the songs, who is here, and Join (guests) or the controls (host). */
 const ListeningParty = () => {
@@ -40,6 +41,18 @@ const ListeningParty = () => {
   );
 };
 
+function useNow(ms: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return now;
+}
+
+const startLabel = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
 export function PartyBody({ view }: { view: PartyView }) {
   const me = useListenMe();
   const live = useListenState();
@@ -53,9 +66,19 @@ export function PartyBody({ view }: { view: PartyView }) {
     () => partyCard({ partyId: view.id, kind: view.kind, hostId: view.host_id, title: view.title, artist: view.host_name, artwork: view.tracks[0]?.cover ?? null, firstTrackId: view.tracks[0]?.id ?? view.id }),
     [view],
   );
-  const opening = usePartyOpeningTrack(view, !!me && !inThis);
+  const now = useNow(1000);
+  const phase = partyPhase(view.starts_at, now);
+  const scheduled = phase !== "unscheduled";
+  const doorsOpen = phase === "unscheduled" || phase === "doors" || phase === "live";
+  const opening = usePartyOpeningTrack(view, !!me && !inThis && doorsOpen);
   const end = useEndListeningParty(view.id);
   const [busyTrack, setBusyTrack] = useState<string | null>(null);
+  // "I'll be there": unlocks sound inside the tap so the party can start by itself on time.
+  const [ready, setReady] = useState(false);
+  const autoStarted = useRef(false);
+  const durations = useMemo(() => view.tracks.map((t) => t.duration), [view.tracks]);
+  const clock = scheduled ? scheduleStep(view.starts_at, now, durations) : null;
+  const setDone = !!clock && "done" in clock;
 
   // A closed party stops here too (guests can no longer get song URLs).
   useEffect(() => {
@@ -68,15 +91,26 @@ export function PartyBody({ view }: { view: PartyView }) {
   const currentId = inThis && player.track && queue.trackIds.includes(player.track.id) ? player.track.id : null;
   const currentIndex = currentId ? queue.trackIds.indexOf(currentId) : -1;
 
+  const schedule = scheduled && view.starts_at ? { startsAt: view.starts_at, durations } : undefined;
   const start = () => {
     if (!me || !opening.data) return;
-    void playTrack(opening.data);
-    startHosting(card, me, queue);
+    hostParty(card, me, opening.data, queue, schedule);
   };
   const join = () => {
     if (!me || !opening.data) return;
-    joinListening(card, me, opening.data, queue);
+    joinParty(card, me, opening.data, queue, { schedule, hostHere });
   };
+  const getReady = () => {
+    primePlayer();
+    setReady(true);
+  };
+  useEffect(() => {
+    if (!ready || phase !== "live" || inThis || autoStarted.current || !opening.data || !me || !view.open || setDone) return;
+    autoStarted.current = true;
+    if (isHost) start();
+    else join();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once when the start time arrives
+  }, [ready, phase, inThis, opening.data, me, view.open, setDone]);
   const playAt = async (index: number) => {
     const id = queue.trackIds[index];
     if (!id || !isHost || !inThis) return;
@@ -104,9 +138,13 @@ export function PartyBody({ view }: { view: PartyView }) {
   const cover = view.tracks[0]?.cover;
   const statusLine = !view.open
     ? "This party has ended."
-    : isHost
+    : scheduled && phase !== "live" && !inThis
+      ? null
+      : setDone && !inThis && !hostHere
+        ? "The scheduled set has finished."
+        : isHost
       ? inThis ? (others.length ? null : "Live. Waiting for your guests.") : "Ready when you are."
-      : inThis ? (hostHere ? null : "The host stepped away. You will sync when they are back.") : hostHere ? "The host is live." : `Waiting for ${view.host_name} to start.`;
+      : inThis ? (hostHere ? null : "The host stepped away. You will sync when they are back.") : hostHere ? "The host is live." : scheduled ? "The party is on. Join to listen in sync." : `Waiting for ${view.host_name} to start.`;
 
   return (
     <div className="space-y-6 pt-4">
@@ -120,6 +158,17 @@ export function PartyBody({ view }: { view: PartyView }) {
       </header>
 
       <section className="rounded-[20px] border border-border bg-card p-4" aria-label="Party status" data-testid="party-status">
+        {view.open && scheduled && phase !== "live" && view.starts_at && (
+          <div className="mb-3" data-testid="party-countdown">
+            <p className="mono-label flex items-center gap-1.5 text-[10px] text-muted-foreground"><CalendarClock className="h-3.5 w-3.5" /> {startLabel(view.starts_at)}</p>
+            <p className="mt-1 font-display text-[28px] leading-none text-foreground">Starts in {countdownLabel(Date.parse(view.starts_at) - now)}</p>
+            <p className="mt-2 text-xs leading-snug text-muted-foreground">
+              {ready
+                ? "You're set. Keep Ether open and the party starts by itself, in sync with everyone."
+                : phase === "doors" ? "Doors are open. Tap below so the music can start by itself on time." : "Doors open 15 minutes before the start. You will get a reminder when it begins."}
+            </p>
+          </div>
+        )}
         <div className="min-h-5">
           {others.length > 0 ? <ListeningNow others={others} tone="light" label={others.length === 1 ? `${others[0].name} is here` : `${others[0].name} and ${others.length - 1} more are here`} /> : null}
           {statusLine && <p className="text-sm text-muted-foreground">{statusLine}</p>}
@@ -130,7 +179,12 @@ export function PartyBody({ view }: { view: PartyView }) {
           </p>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
-          {view.open && isHost && !inThis && (
+          {view.open && scheduled && phase !== "live" && !inThis && (
+            <Button className="min-h-11 flex-1" variant={ready ? "outline" : "default"} disabled={ready} onClick={getReady} data-testid="party-ready">
+              {ready ? <><Check className="mr-2 h-4 w-4" /> Ready</> : <><Headphones className="mr-2 h-4 w-4" /> I'll be there</>}
+            </Button>
+          )}
+          {view.open && isHost && !inThis && (!scheduled || phase === "live") && (
             <Button className="min-h-11 flex-1" disabled={!opening.data} onClick={start} data-testid="party-start">
               {opening.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Headphones className="mr-2 h-4 w-4" />} Start the party
             </Button>
@@ -151,8 +205,8 @@ export function PartyBody({ view }: { view: PartyView }) {
               </Button>
             </>
           )}
-          {view.open && !isHost && !inThis && (
-            <Button className="min-h-11 flex-1" disabled={!hostHere || !opening.data} onClick={join} data-testid="party-join">
+          {view.open && !isHost && !inThis && (!scheduled || phase === "live") && (
+            <Button className="min-h-11 flex-1" disabled={!opening.data || (scheduled ? setDone && !hostHere : !hostHere)} onClick={join} data-testid="party-join">
               {opening.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Headphones className="mr-2 h-4 w-4" />} Join the party
             </Button>
           )}
