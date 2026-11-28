@@ -10,9 +10,12 @@ import { calendarDayKey, dayDividerLabel, localCalendarDayDelta } from '@/lib/ca
 import { 
   ArrowLeft, MoreVertical, Trash2, 
   Check, CheckCheck, Play, Pause, Image as ImageIcon,
-  Users, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply
+  Users, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply, Copy
 } from 'lucide-react';
 import { REPLY_MISSING_TEXT, replyAuthor, replySnippet, resolveReply } from '@/lib/messageReply';
+import { REACTION_EMOJI, REACTION_LABEL, reactionChipLabel } from '@/lib/messageReactions';
+import { useMessageReactions } from '@/hooks/useMessageReactions';
+import { useLongPress } from '@/hooks/useLongPress';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useMessages } from '@/hooks/useMessages';
@@ -86,10 +89,15 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const [replyTo, setReplyTo] = useState<{ id: string; author: string; text: string } | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const loadedById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  const { chips: reactionsByMessage, react } = useMessageReactions(conversationId);
+  // The message whose options menu is open (from its button or a long-press).
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const longPress = useLongPress(setMenuFor);
 
   // A reply belongs to one chat; switching chats drops it.
   useEffect(() => {
     setReplyTo(null);
+    setMenuFor(null);
   }, [conversationId]);
 
   // Tap a quote: bring the original into view and mark it for a moment.
@@ -592,7 +600,9 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                 {shared.listen && <ListenCardBubble card={shared.listen} />}
                                 {note && (
                                   <div
-                                    className={`px-4 py-3 ${
+                                    data-testid="message-bubble"
+                                    {...(isParticipant ? longPress(msg.id) : {})}
+                                    className={`select-none [-webkit-touch-callout:none] px-4 py-3 ${
                                       isOwn
                                         ? 'rounded-[18px] rounded-br-[6px] bg-gradient-to-br from-[#FFD6E8] to-[#FF9FC8] text-[#0A0A0A]'
                                         : 'file-panel rounded-[18px] rounded-bl-[6px] px-4 py-3 text-foreground'
@@ -610,6 +620,32 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                             </div>
                           )}
 
+                          {/* Reactions */}
+                          {(() => {
+                            const chips = reactionsByMessage.get(msg.id);
+                            if (!chips?.length) return null;
+                            return (
+                              <div data-testid="reaction-chips" className={`mt-1.5 flex flex-wrap gap-1.5 ${isOwn ? 'justify-end' : ''}`}>
+                                {chips.map((chip) => (
+                                  <button
+                                    key={chip.emoji}
+                                    type="button"
+                                    disabled={!isParticipant}
+                                    aria-pressed={chip.mine}
+                                    aria-label={reactionChipLabel(chip)}
+                                    onClick={() => react(msg.id, chip.emoji)}
+                                    className={`flex h-9 min-w-11 touch-manipulation items-center justify-center gap-1 rounded-full border px-2.5 text-[15px] leading-none transition-colors disabled:opacity-100 ${
+                                      chip.mine ? 'border-primary bg-primary/15 text-foreground' : 'border-border bg-muted/40 text-foreground'
+                                    }`}
+                                  >
+                                    <span aria-hidden="true">{chip.emoji}</span>
+                                    <span className="mono-label text-[12px] text-muted-foreground">{chip.count}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            );
+                          })()}
+
                           {/* Time & Read Receipt */}
                           <div className={`flex min-h-10 items-center gap-1 ${isOwn ? 'justify-end' : ''}`}>
                             <span className="mono-label px-1 text-[11px] text-muted-foreground">
@@ -626,6 +662,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                             )}
                             {isParticipant && (
                               <ClickDropdownMenu
+                                open={menuFor === msg.id}
+                                onOpenChange={(open) => setMenuFor(open ? msg.id : null)}
                                 trigger={
                                   <Button variant="ghost" size="icon" className="h-10 min-h-10 w-10 min-w-10 text-muted-foreground" aria-label="Message options">
                                     <MoreHorizontal className="h-4 w-4" />
@@ -633,6 +671,21 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                 }
                               >
                                 <DropdownMenuContent align={isOwn ? 'end' : 'start'} className="min-w-44">
+                                  <div role="group" aria-label="React" data-testid="reaction-picker" className="flex gap-0.5 px-1 pb-1">
+                                    {REACTION_EMOJI.map((emoji) => {
+                                      const mine = reactionsByMessage.get(msg.id)?.some((chip) => chip.emoji === emoji && chip.mine) ?? false;
+                                      return (
+                                        <DropdownMenuItem
+                                          key={emoji}
+                                          aria-label={mine ? `Remove ${REACTION_LABEL[emoji]}` : `React with ${REACTION_LABEL[emoji]}`}
+                                          onSelect={() => react(msg.id, emoji)}
+                                          className={`h-11 w-11 justify-center rounded-full p-0 text-[22px] ${mine ? 'bg-primary/20' : ''}`}
+                                        >
+                                          <span aria-hidden="true">{emoji}</span>
+                                        </DropdownMenuItem>
+                                      );
+                                    })}
+                                  </div>
                                   <DropdownMenuItem
                                     className="min-h-11 gap-2 text-[15px]"
                                     onSelect={() => setReplyTo({ id: msg.id, author: replyAuthor(msg, user?.id), text: replySnippet(msg) })}
@@ -640,6 +693,21 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                     <Reply className="h-4 w-4" />
                                     Reply
                                   </DropdownMenuItem>
+                                  {msg.content && (
+                                    <DropdownMenuItem
+                                      className="min-h-11 gap-2 text-[15px]"
+                                      onSelect={() => {
+                                        const shared = splitShareMessage(msg.content);
+                                        navigator.clipboard?.writeText((shared.card || shared.listen ? shared.note : msg.content) ?? '').then(
+                                          () => toast.success('Copied'),
+                                          () => toast.error('Could not copy'),
+                                        );
+                                      }}
+                                    >
+                                      <Copy className="h-4 w-4" />
+                                      Copy text
+                                    </DropdownMenuItem>
+                                  )}
                                 </DropdownMenuContent>
                               </ClickDropdownMenu>
                             )}

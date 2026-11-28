@@ -102,26 +102,37 @@ try {
           await page.waitForTimeout(300);
           await shot("photos");
         }
-        if (state === "menu" || state === "reply" || state === "reactions") {
-          const target = page.getByText("Yes, around 8.", { exact: false }).first();
-          await target.scrollIntoViewIfNeeded();
-          const more = page.getByRole("button", { name: "Message options" });
-          if (await more.count()) {
-            await page.locator('[data-message-id]').filter({ hasText: "Here are the shots" }).first().getByRole("button", { name: "Message options" }).click();
-            await page.waitForTimeout(400);
-            if (state === "menu") await shot("menu");
-            if (state === "reply") {
-              await page.getByRole("menuitem", { name: "Reply" }).click();
-              await page.waitForTimeout(400);
-              await shot("reply-bar");
-            }
-            if (state === "reactions") {
-              await page.keyboard.press("Escape");
-              await page.locator('[data-message-id]').filter({ hasText: "Yes, around 8." }).first().scrollIntoViewIfNeeded();
-              await page.waitForTimeout(300);
-              await shot("reactions");
-            }
-          } else await shot(state);
+        if (state === "menu" || state === "reply") {
+          const row = page.locator("[data-message-id]").filter({ hasText: "Here are the shots" }).first();
+          await row.scrollIntoViewIfNeeded();
+          await row.getByRole("button", { name: "Message options" }).click();
+          await page.getByRole("menuitem", { name: "Reply" }).waitFor();
+          await page.waitForTimeout(300);
+          if (state === "menu") await shot("menu");
+          if (state === "reply") {
+            await page.getByRole("menuitem", { name: "Reply" }).click();
+            await page.getByTestId("reply-bar").waitFor();
+            await page.waitForTimeout(300);
+            await shot("reply-bar");
+            await page.getByRole("button", { name: "Cancel reply" }).click();
+          }
+          for (let i = 0; i < 2 && (await page.getByRole("menu").count()); i++) await page.keyboard.press("Escape");
+        }
+        if (state === "reactions") {
+          await page.locator("[data-message-id]").filter({ hasText: "Yes, around 8." }).first().scrollIntoViewIfNeeded();
+          await page.waitForTimeout(300);
+          await shot("reactions");
+          // Long-press a bubble: the options menu opens with the picker.
+          const bubble = page.locator("[data-message-id]").filter({ hasText: "Here are the shots" }).first().getByTestId("message-bubble");
+          await bubble.scrollIntoViewIfNeeded();
+          const box = await bubble.boundingBox();
+          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          await page.mouse.down();
+          await page.waitForTimeout(650);
+          await page.mouse.up();
+          await page.getByTestId("reaction-picker").waitFor();
+          await page.waitForTimeout(300);
+          await shot("reaction-picker");
           for (let i = 0; i < 2 && (await page.getByRole("menu").count()); i++) await page.keyboard.press("Escape");
         }
         if (state === "composer-photos") {
