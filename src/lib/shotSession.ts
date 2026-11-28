@@ -198,6 +198,15 @@ export function shotConversations(userId: string) {
         timeline_end: null,
       },
     },
+    {
+      ...direct("conv-crew", shotPeople[2], "Who has the extension cord?"),
+      type: "group" as const,
+      name: "Lighting crew",
+      participants: [
+        ...direct("conv-crew", shotPeople[2], "").participants,
+        { user_id: shotPeople[0].user_id, joined_at: now, last_read_at: now, is_muted: false, project_role_name: null, profile: { display_name: shotPeople[0].display_name, avatar_url: null } },
+      ],
+    },
     direct(
       "conv-kofi",
       shotPeople[2],

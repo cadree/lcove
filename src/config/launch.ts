@@ -24,6 +24,9 @@ export const APPLE_TEAM_ID = "926NTNU4M7";
 
 export const NATIVE_BUNDLE_ID = "com.etherbylcove.app";
 
+/** Legal entity that operates ETHER. Shown in the footer, Terms and Privacy. No address. */
+export const LEGAL_ENTITY_NAME = "FamilcyWealth, LLC";
+
 /** Hidden when empty. */
 export const INSTAGRAM_URL = "https://www.instagram.com/_familcy/";
 

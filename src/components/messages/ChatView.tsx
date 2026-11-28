@@ -1,5 +1,5 @@
 import { callRpc } from '@/lib/rpc';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { keyboardPaddingStyle, pinMessageListToEnd } from '@/lib/liveKeyboard';
 import { useNativeKeyboardInset } from '@/hooks/useNativeKeyboardInset';
 import { useNavigate } from 'react-router-dom';
@@ -10,8 +10,14 @@ import { calendarDayKey, dayDividerLabel, localCalendarDayDelta } from '@/lib/ca
 import { 
   ArrowLeft, MoreVertical, Trash2, 
   Check, CheckCheck, Play, Pause, Image as ImageIcon,
-  Users, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag
+  Users, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply, Copy
 } from 'lucide-react';
+import { REPLY_MISSING_TEXT, replyAuthor, replySnippet, resolveReply } from '@/lib/messageReply';
+import { REACTION_EMOJI, REACTION_LABEL, reactionChipLabel } from '@/lib/messageReactions';
+import { useMessageReactions } from '@/hooks/useMessageReactions';
+import { useLongPress } from '@/hooks/useLongPress';
+import { messagePhotos, photoGrid } from '@/lib/messagePhotos';
+import { PhotoViewer } from '@/components/messages/PhotoViewer';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useMessages } from '@/hooks/useMessages';
@@ -82,6 +88,29 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const [selectingShare, setSelectingShare] = useState(false);
   const [shareIds, setShareIds] = useState<string[]>([]);
   const [sharing, setSharing] = useState(false);
+  const [replyTo, setReplyTo] = useState<{ id: string; author: string; text: string } | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const loadedById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  const { chips: reactionsByMessage, react } = useMessageReactions(conversationId);
+  // The message whose options menu is open (from its button or a long-press).
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const longPress = useLongPress(setMenuFor);
+  const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null);
+
+  // A reply belongs to one chat; switching chats drops it.
+  useEffect(() => {
+    setReplyTo(null);
+    setMenuFor(null);
+  }, [conversationId]);
+
+  // Tap a quote: bring the original into view and mark it for a moment.
+  const jumpToMessage = (id: string) => {
+    const target = messagesListRef.current?.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+    if (!target) return;
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setHighlightId(id);
+    window.setTimeout(() => setHighlightId((current) => (current === id ? null : current)), 1400);
+  };
   const queryClient = useQueryClient();
 
   
@@ -137,8 +166,10 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // The thread is a fixed 100dvh column, so the keyboard does not shrink it.
-  // Padding lives on this shell only. The composer keeps its own safe-area pad.
+  // The keyboard overlays the page; it must not shrink this column (see
+  // html.ether-thread-open in index.css, which holds off the body padding and
+  // Capacitor's body resize). This shell is the only thing that pads for it.
+  // The composer keeps its own safe-area pad.
   useEffect(() => {
     pinMessageListToEnd(messagesListRef.current, keyboardInset);
   }, [keyboardInset]);
@@ -173,8 +204,10 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     return groups;
   };
 
-  const handleSend = async (content?: string, file?: File, mediaType?: 'image' | 'video' | 'audio') => {
-    await sendMessage.mutateAsync({ content, file, mediaType });
+  const handleSend = async (content?: string, file?: File, mediaType?: 'image' | 'video' | 'audio', photos?: File[]) => {
+    const result = await sendMessage.mutateAsync({ content, file, mediaType, photos, replyToId: replyTo?.id ?? null });
+    setReplyTo(null);
+    return result;
   };
 
   const toggleShare = (messageId: string) => {
@@ -370,7 +403,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
       {/* Presence Bar for Project Chats */}
       {isProjectChat && conversation?.participants && conversation.participants.length > 0 && (
-        <div className="flex items-center gap-1.5 px-4 py-2 border-b border-border/30 bg-card/20 overflow-x-auto">
+        <div className="ether-project-panel flex items-center gap-1.5 px-4 py-2 border-b border-border/30 bg-card/20 overflow-x-auto">
           {conversation.participants.map(p => (
             <div key={p.user_id} className="relative shrink-0">
               <Avatar className="w-7 h-7">
@@ -392,7 +425,9 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
       {/* Project Command Center */}
       {isProjectChat && projectChatData && (
-        <ProjectCommandCenter project={projectChatData} isOwner={isOwner} />
+        <div className="ether-project-panel">
+          <ProjectCommandCenter project={projectChatData} isOwner={isOwner} />
+        </div>
       )}
 
       {isProjectChat && (subgroups.length > 0 || isSubgroup) && (
@@ -447,7 +482,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
             <div key={group.date}>
               {/* Date Header */}
               <div className="flex items-center justify-center my-4">
-                <span className="mono-label rounded-full border border-border px-3 py-1 text-[9px] text-muted-foreground">
+                <span className="mono-label rounded-full border border-border px-3 py-1 text-[10px] text-muted-foreground">
                   {dayDividerLabel(group.messages[0].created_at)}
                 </span>
               </div>
@@ -463,13 +498,14 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   return (
                     <motion.div
                       key={msg.id}
+                      data-message-id={msg.id}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className={`flex mb-3 ${isOwn ? 'justify-end' : 'justify-start'}`}
+                      className={`flex mb-4 rounded-[20px] transition-colors duration-500 ${highlightId === msg.id ? 'bg-primary/15' : ''} ${isOwn ? 'justify-end' : 'justify-start'}`}
                     >
-                      <div className={`flex gap-2 max-w-[80%] ${isOwn ? 'flex-row-reverse' : ''}`}>
+                      <div className={`flex gap-2.5 max-w-[86%] ${isOwn ? 'flex-row-reverse' : ''}`}>
                         {!isOwn && (
-                          <Avatar className="w-8 h-8 shrink-0">
+                          <Avatar className="w-9 h-9 shrink-0">
                             <AvatarImage src={msg.profile?.avatar_url || undefined} />
                             <AvatarFallback className="bg-muted text-muted-foreground text-xs">
                               {msg.profile?.display_name?.charAt(0).toUpperCase() || '?'}
@@ -482,7 +518,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           {conversation?.type === 'group' && (senderRole || !isOwn) && (
                             <div className="flex items-center gap-2 mb-1">
                               {!isOwn && (
-                                <span className="text-xs font-medium text-foreground">
+                                <span className="text-[13px] font-medium text-foreground">
                                   {msg.profile?.display_name || conversation?.participants?.find(p => p.user_id === msg.sender_id)?.profile?.display_name || 'Member'}
                                 </span>
                               )}
@@ -502,6 +538,30 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                             </div>
                           )}
                           
+                          {(() => {
+                            const reply = resolveReply(msg.reply_to_id, loadedById, user?.id);
+                            if (!reply) return null;
+                            if (reply.kind === 'missing') {
+                              return (
+                                <div data-testid="reply-quote" className="mb-1 max-w-full rounded-[12px] border-l-2 border-border bg-muted/30 px-3 py-2 text-[13px] italic text-muted-foreground">
+                                  {REPLY_MISSING_TEXT}
+                                </div>
+                              );
+                            }
+                            return (
+                              <button
+                                type="button"
+                                data-testid="reply-quote"
+                                onClick={() => jumpToMessage(reply.id)}
+                                aria-label={`Show the message from ${reply.author} this replies to`}
+                                className="mb-1 block max-w-full touch-manipulation rounded-[12px] border-l-2 border-primary bg-muted/40 px-3 py-2 text-left"
+                              >
+                                <span className="block text-[12px] font-semibold text-foreground/80">{reply.author}</span>
+                                <span className="line-clamp-2 text-[14px] leading-snug text-muted-foreground">{reply.text}</span>
+                              </button>
+                            );
+                          })()}
+
                           {msg.share && msg.share.kind !== 'story' && (
                             <div className="mb-1">
                               <SharedContentCard share={msg.share} />
@@ -509,21 +569,63 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           )}
 
                           {/* Media */}
-                          {msg.media_url && (
+                          {msg.media_type === 'image' && (() => {
+                            const photos = messagePhotos(msg);
+                            if (!photos.length) return null;
+                            if (photos.length === 1) {
+                              return (
+                                <button
+                                  type="button"
+                                  aria-label="Open photo"
+                                  onClick={() => setViewer({ photos, index: 0 })}
+                                  className="mb-1 block touch-manipulation overflow-hidden rounded-xl"
+                                >
+                                  <img
+                                    src={photos[0]}
+                                    alt=""
+                                    className="max-h-[320px] w-[min(72vw,300px)] rounded-xl bg-muted object-contain"
+                                  />
+                                </button>
+                              );
+                            }
+                            const grid = photoGrid(photos);
+                            return (
+                              <div
+                                data-testid="message-photo-grid"
+                                className="mb-1 grid w-[min(72vw,300px)] grid-cols-2 gap-1 overflow-hidden rounded-xl"
+                              >
+                                {grid.tiles.map((tile) => {
+                                  const last = grid.more > 0 && tile.index === grid.tiles.length - 1;
+                                  // Three photos: the first runs the full width on top.
+                                  const wide = photos.length === 3 && tile.index === 0;
+                                  return (
+                                    <button
+                                      key={tile.index}
+                                      type="button"
+                                      aria-label={last ? `Open photos, ${grid.more} more` : `Open photo ${tile.index + 1} of ${photos.length}`}
+                                      onClick={() => setViewer({ photos, index: tile.index })}
+                                      className={`relative touch-manipulation overflow-hidden bg-muted ${wide ? 'col-span-2 aspect-[2/1]' : 'aspect-square'}`}
+                                    >
+                                      <img src={tile.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                                      {last && (
+                                        <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-[20px] font-semibold text-white">
+                                          +{grid.more}
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })()}
+                          {msg.media_url && msg.media_type !== 'image' && (
                             <div className="mb-1 rounded-xl overflow-hidden">
-                              {msg.media_type === 'image' && (
-                                <img
-                                  src={msg.media_url}
-                                  alt=""
-                                  className="max-h-[300px] w-[min(70vw,260px)] rounded-xl bg-muted object-contain"
-                                />
-                              )}
                               {msg.media_type === 'video' && (
                                 <video preload="metadata"
                                   src={msg.media_url}
                                   controls
                                   playsInline
-                                  className="max-h-[300px] w-[min(70vw,260px)] rounded-xl bg-black object-contain"
+                                  className="max-h-[320px] w-[min(72vw,300px)] rounded-xl bg-black object-contain"
                                 />
                               )}
                               {msg.media_type === 'audio' && (
@@ -544,13 +646,15 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                 {shared.listen && <ListenCardBubble card={shared.listen} />}
                                 {note && (
                                   <div
-                                    className={`px-4 py-2.5 ${
+                                    data-testid="message-bubble"
+                                    {...(isParticipant ? longPress(msg.id) : {})}
+                                    className={`select-none [-webkit-touch-callout:none] px-4 py-3 ${
                                       isOwn
                                         ? 'rounded-[18px] rounded-br-[6px] bg-gradient-to-br from-[#FFD6E8] to-[#FF9FC8] text-[#0A0A0A]'
-                                        : 'file-panel rounded-[18px] rounded-bl-[6px] px-4 py-2.5 text-foreground'
+                                        : 'file-panel rounded-[18px] rounded-bl-[6px] px-4 py-3 text-foreground'
                                     }`}
                                   >
-                                    <p className="text-sm whitespace-pre-wrap break-words">{note}</p>
+                                    <p className="text-[16px] leading-[1.4] whitespace-pre-wrap break-words">{note}</p>
                                   </div>
                                 )}
                               </>
@@ -562,29 +666,106 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                             </div>
                           )}
 
+                          {/* Reactions */}
+                          {(() => {
+                            const chips = reactionsByMessage.get(msg.id);
+                            if (!chips?.length) return null;
+                            return (
+                              <div data-testid="reaction-chips" className={`mt-1.5 flex flex-wrap gap-1.5 ${isOwn ? 'justify-end' : ''}`}>
+                                {chips.map((chip) => (
+                                  <button
+                                    key={chip.emoji}
+                                    type="button"
+                                    disabled={!isParticipant}
+                                    aria-pressed={chip.mine}
+                                    aria-label={reactionChipLabel(chip)}
+                                    onClick={() => react(msg.id, chip.emoji)}
+                                    className={`flex h-9 min-w-11 touch-manipulation items-center justify-center gap-1 rounded-full border px-2.5 text-[15px] leading-none transition-colors disabled:opacity-100 ${
+                                      chip.mine ? 'border-primary bg-primary/15 text-foreground' : 'border-border bg-muted/40 text-foreground'
+                                    }`}
+                                  >
+                                    <span aria-hidden="true">{chip.emoji}</span>
+                                    <span className="mono-label text-[12px] text-muted-foreground">{chip.count}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            );
+                          })()}
+
                           {/* Time & Read Receipt */}
-                          <div className={`flex items-center gap-1 mt-1 ${isOwn ? 'justify-end' : ''}`}>
-                            <span className="mono-label text-[9px] text-muted-foreground">
+                          <div className={`flex min-h-10 items-center gap-1 ${isOwn ? 'justify-end' : ''}`}>
+                            <span className="mono-label px-1 text-[11px] text-muted-foreground">
                               {formatMessageTime(new Date(msg.created_at))}
                             </span>
                             {isOwn && (
                               <span className="text-muted-foreground">
                                 {isRead ? (
-                                  <CheckCheck className="w-3 h-3 text-primary" />
+                                  <CheckCheck className="h-3.5 w-3.5 text-primary" />
                                 ) : (
-                                  <Check className="w-3 h-3" />
+                                  <Check className="h-3.5 w-3.5" />
                                 )}
                               </span>
+                            )}
+                            {isParticipant && (
+                              <ClickDropdownMenu
+                                open={menuFor === msg.id}
+                                onOpenChange={(open) => setMenuFor(open ? msg.id : null)}
+                                trigger={
+                                  <Button variant="ghost" size="icon" className="h-10 min-h-10 w-10 min-w-10 text-muted-foreground" aria-label="Message options">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                }
+                              >
+                                <DropdownMenuContent align={isOwn ? 'end' : 'start'} className="min-w-44">
+                                  <div role="group" aria-label="React" data-testid="reaction-picker" className="flex gap-0.5 px-1 pb-1">
+                                    {REACTION_EMOJI.map((emoji) => {
+                                      const mine = reactionsByMessage.get(msg.id)?.some((chip) => chip.emoji === emoji && chip.mine) ?? false;
+                                      return (
+                                        <DropdownMenuItem
+                                          key={emoji}
+                                          aria-label={mine ? `Remove ${REACTION_LABEL[emoji]}` : `React with ${REACTION_LABEL[emoji]}`}
+                                          onSelect={() => react(msg.id, emoji)}
+                                          className={`h-11 w-11 justify-center rounded-full p-0 text-[22px] ${mine ? 'bg-primary/20' : ''}`}
+                                        >
+                                          <span aria-hidden="true">{emoji}</span>
+                                        </DropdownMenuItem>
+                                      );
+                                    })}
+                                  </div>
+                                  <DropdownMenuItem
+                                    className="min-h-11 gap-2 text-[15px]"
+                                    onSelect={() => setReplyTo({ id: msg.id, author: replyAuthor(msg, user?.id), text: replySnippet(msg) })}
+                                  >
+                                    <Reply className="h-4 w-4" />
+                                    Reply
+                                  </DropdownMenuItem>
+                                  {msg.content && (
+                                    <DropdownMenuItem
+                                      className="min-h-11 gap-2 text-[15px]"
+                                      onSelect={() => {
+                                        const shared = splitShareMessage(msg.content);
+                                        navigator.clipboard?.writeText((shared.card || shared.listen ? shared.note : msg.content) ?? '').then(
+                                          () => toast.success('Copied'),
+                                          () => toast.error('Could not copy'),
+                                        );
+                                      }}
+                                    >
+                                      <Copy className="h-4 w-4" />
+                                      Copy text
+                                    </DropdownMenuItem>
+                                  )}
+                                </DropdownMenuContent>
+                              </ClickDropdownMenu>
                             )}
                             {!isOwn && (
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="w-6 h-6 text-muted-foreground"
+                                className="h-10 w-10 text-muted-foreground"
                                 aria-label="Report message"
                                 onClick={() => setReportMessageId(msg.id)}
                               >
-                                <Flag className="w-3 h-3" />
+                                <Flag className="h-4 w-4" />
                               </Button>
                             )}
                           </div>
@@ -595,9 +776,10 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                               variant="ghost"
                               size="icon"
                               onClick={() => deleteMessage.mutate(msg.id)}
-                              className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity w-6 h-6 text-muted-foreground hover:text-destructive active:text-destructive"
+                              aria-label="Unsend message"
+                              className="-mt-1 h-10 w-10 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive active:text-destructive"
                             >
-                              <Trash2 className="w-3 h-3" />
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           )}
                         </div>
@@ -619,7 +801,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               exit={{ opacity: 0, y: 10 }}
               className="flex gap-2"
             >
-              <Avatar className="w-8 h-8">
+              <Avatar className="w-9 h-9">
                 <AvatarImage src={typingUsers[0]?.profile?.avatar_url || undefined} />
                 <AvatarFallback className="bg-muted text-muted-foreground text-xs">
                   {typingUsers[0]?.profile?.display_name?.charAt(0) || '?'}
@@ -653,6 +835,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           onSend={handleSend} 
           onTyping={setTypingIndicator}
           isSending={sendMessage.isPending}
+          replyTo={replyTo}
+          onCancelReply={() => setReplyTo(null)}
         />
       ) : null}
       {projectId && !isSubgroup && (
@@ -665,6 +849,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           onCreated={(id) => navigate(`/messages?chat=${id}`)}
         />
       )}
+      <PhotoViewer photos={viewer?.photos ?? null} startIndex={viewer?.index ?? 0} onClose={() => setViewer(null)} />
+
       {reportMessageId && (
         <ReportDialog
           open

@@ -14,10 +14,26 @@ type TriggerProps = {
  * opens the menu and then immediately dismisses it, because the same tap's
  * pointerup lands on the new dismiss layer. Playwright Chromium click/tap
  * does not reproduce this. We ignore the pointerdown toggle and open on
- * click, after the finger is up.
+ * click, after the finger is up. Pass open/onOpenChange to also open it
+ * from somewhere else (a long-press on a message).
  */
-export function ClickDropdownMenu({ trigger, children }: { trigger: ReactElement<TriggerProps>; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function ClickDropdownMenu({
+  trigger,
+  children,
+  open: controlledOpen,
+  onOpenChange,
+}: {
+  trigger: ReactElement<TriggerProps>;
+  children: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const ignorePointerDownToggle = useRef(false);
 
   const triggerEl = cloneElement(trigger, {
@@ -28,8 +44,11 @@ export function ClickDropdownMenu({ trigger, children }: { trigger: ReactElement
     },
     onClick: (event: MouseEvent<HTMLElement>) => {
       trigger.props.onClick?.(event);
+      // Radix's pointerdown toggle (if any) has run by now; a flag it did not
+      // consume must not swallow the next close.
+      ignorePointerDownToggle.current = false;
       if (event.defaultPrevented) return;
-      setOpen((current) => !current);
+      setOpen(!open);
     },
   });
 

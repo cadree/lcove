@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { EtherWordmark } from "@/components/brand/EtherWordmark";
-import { APP_STORE_URL, INSTAGRAM_URL } from "@/config/launch";
+import { APP_STORE_URL, INSTAGRAM_URL, LEGAL_ENTITY_NAME } from "@/config/launch";
 import { APP_STORE_COMING } from "@/content/copy";
 import { AppStoreLink } from "@/components/landing/AppStoreLink";
 import { publicJoinPath } from "@/lib/publicJoin";
@@ -10,7 +10,6 @@ const columns = [
     title: "Public",
     links: [
       { label: "Community updates", to: "/community" },
-      { label: "Fund", to: "/fund" },
       { label: "Nuance", to: "/nuance" },
     ],
   },
@@ -75,7 +74,7 @@ export function LandingFooter() {
 
         <div className="flex flex-col items-start justify-between gap-4 border-t border-border pt-8 md:flex-row md:items-center">
           <EtherWordmark className="h-8" />
-          <p className="text-sm text-muted-foreground">© 2026 etherbylcove</p>
+          <p className="text-sm text-muted-foreground">© 2026 {LEGAL_ENTITY_NAME}</p>
         </div>
       </div>
     </footer>

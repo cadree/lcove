@@ -6,6 +6,8 @@ import { useUserBlocks } from '@/hooks/useUserBlocks';
 import { assertCleanText } from '@/lib/objectionableText';
 import { toast } from 'sonner';
 import { keepDeliveredMessages, messageSharePreview, type MessageSharePreview } from '@/lib/sharing';
+import { messageInsertRow } from '@/lib/messageReply';
+import { settleUploads, uploadFailureNotice } from '@/lib/messagePhotos';
 
 interface Message {
   id: string;
@@ -14,6 +16,8 @@ interface Message {
   content: string | null;
   media_url: string | null;
   media_type: 'image' | 'video' | 'audio' | null;
+  /** Every photo of a multi-photo message; media_url is the first. */
+  media_urls?: string[] | null;
   reply_to_id: string | null;
   created_at: string;
   updated_at: string;
@@ -147,43 +151,59 @@ export function useMessages(conversationId: string | null) {
 
   // Send message
   const sendMessage = useMutation({
-    mutationFn: async ({ content, file, mediaType }: { 
+    mutationFn: async ({ content, file, mediaType, replyToId, photos = [] }: { 
       content?: string; 
       file?: File; 
-      mediaType?: 'image' | 'video' | 'audio' 
-    }) => {
+      mediaType?: 'image' | 'video' | 'audio';
+      replyToId?: string | null;
+      /** Photos for one message, uploaded in parallel. */
+      photos?: File[];
+    }): Promise<{ failedPhotos: File[] }> => {
       if (!user || !conversationId) throw new Error('Missing required data');
+      assertCleanText(content);
 
-      let mediaUrl: string | null = null;
-
-      if (file && mediaType) {
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${user.id}/${conversationId}/${Date.now()}.${fileExt}`;
-
+      const upload = async (item: File, index: number) => {
+        const fileExt = item.name.split('.').pop();
+        const fileName = `${user.id}/${conversationId}/${Date.now()}-${index}.${fileExt}`;
         const { error: uploadError } = await supabase.storage
           .from('media')
-          .upload(fileName, file);
-
+          .upload(fileName, item);
         if (uploadError) throw uploadError;
+        return supabase.storage.from('media').getPublicUrl(fileName).data.publicUrl;
+      };
 
-        const { data: { publicUrl } } = supabase.storage
-          .from('media')
-          .getPublicUrl(fileName);
+      let mediaUrl: string | null = null;
+      let mediaUrls: string[] | null = null;
+      let failedPhotos: File[] = [];
 
-        mediaUrl = publicUrl;
+      if (photos.length) {
+        // Upload together; send the ones that made it and hand the rest back.
+        const settled = settleUploads(photos, await Promise.allSettled(photos.map(upload)));
+        failedPhotos = settled.failed;
+        const notice = uploadFailureNotice(settled.failed.length, photos.length);
+        if (!settled.urls.length && !content) throw new Error(notice ?? 'The photos did not upload');
+        if (notice) toast.error(notice);
+        if (settled.urls.length) {
+          mediaUrls = settled.urls;
+          mediaType = 'image';
+        } else {
+          mediaType = undefined;
+        }
+      } else if (file && mediaType) {
+        mediaUrl = await upload(file, 0);
       }
-
-      assertCleanText(content);
 
       const { data: messageData, error } = await supabase
         .from('messages')
-        .insert({
-          conversation_id: conversationId,
-          sender_id: user.id,
-          content: content || null,
-          media_url: mediaUrl,
-          media_type: mediaType || null,
-        })
+        .insert(messageInsertRow({
+          conversationId,
+          senderId: user.id,
+          content,
+          mediaUrl,
+          mediaUrls,
+          mediaType: mediaType || null,
+          replyToId,
+        }))
         .select()
         .single();
 
@@ -202,6 +222,7 @@ export function useMessages(conversationId: string | null) {
       }).catch((err) => {
         console.error('Error sending chat notification:', err);
       });
+      return { failedPhotos };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });

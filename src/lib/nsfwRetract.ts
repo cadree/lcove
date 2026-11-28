@@ -15,7 +15,10 @@ type Filter = {
 
 export type FlaggedImageDb = {
   from: (table: string) => {
-    delete: () => { ilike: (column: string, pattern: string) => Filter };
+    delete: () => {
+      ilike: (column: string, pattern: string) => Filter;
+      eq: (column: string, value: string) => Promise<RowResult>;
+    };
     update: (values: Record<string, null | string[]>) => {
       ilike: (column: string, pattern: string) => Filter;
       eq: (column: string, value: string) => Promise<RowResult>;
@@ -74,7 +77,13 @@ const STRING_REFS: StringRef[] = [
   { table: "tv_seasons", column: "cover_art_url", action: "clear" },
 ];
 
-const ARRAY_REFS = [{ table: "store_items", column: "images" }];
+// A list of pictures: drop the flagged one from a shop item's gallery, but
+// delete a chat message whose photos include it (same as a one-photo message).
+type ArrayRef = { table: string; column: string; action: "prune" | "delete" };
+const ARRAY_REFS: ArrayRef[] = [
+  { table: "store_items", column: "images", action: "prune" },
+  { table: "messages", column: "media_urls", action: "delete" },
+];
 
 const RETRY_DELAYS_MS = [0, 700, 1_800, 4_000];
 
@@ -113,6 +122,15 @@ async function sweepOnce(client: FlaggedImageDb, pattern: string, publicUrl: str
         continue;
       }
       for (const row of data ?? []) {
+        if (ref.action === "delete") {
+          const removed = await client.from(ref.table).delete().eq("id", String(row.id));
+          if (removed.error) {
+            console.error(`Image takedown skipped ${ref.table}.${ref.column}`, removed.error.message);
+            continue;
+          }
+          cleared += 1;
+          continue;
+        }
         const current = row[ref.column];
         const next = Array.isArray(current) ? current.filter((url) => typeof url === "string" && !url.includes(path)) : [];
         const updated = await client.from(ref.table).update({ [ref.column]: next }).eq("id", String(row.id));

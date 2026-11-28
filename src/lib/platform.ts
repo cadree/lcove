@@ -9,12 +9,6 @@ export function isIosApp(): boolean {
 }
 
 /**
- * Card donations stay off in the iOS app. The build is free and has no in-app purchases.
- * Web and Android ignore this flag.
- */
-export const IOS_DONATIONS_ENABLED = false;
-
-/**
  * Digital-content checkout in the native iOS app.
  * Off for App Store review. Web and Android ignore this and keep Stripe.
  */

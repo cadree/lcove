@@ -23,7 +23,7 @@ export function externalCheckoutUrlAllowed(url: string): boolean {
   }
 }
 
-/** Path inside the app after Safari returns from membership or fund checkout. */
+/** Path inside the app after Safari returns from membership checkout. */
 export function checkoutReturnPath(url: string): string | null {
   try {
     const parsed = new URL(url);
@@ -31,7 +31,7 @@ export function checkoutReturnPath(url: string): string | null {
     if (parsed.protocol !== "https:") return null;
     if (host !== "etherbylcove.com" && host !== "www.etherbylcove.com") return null;
     const path = parsed.pathname.replace(/\/+$/, "") || "/";
-    const allowed = path === "/membership" || path === "/fund" || path.startsWith("/membership/") || path.startsWith("/fund/");
+    const allowed = path === "/membership" || path.startsWith("/membership/");
     if (!allowed) return null;
     return `${path}${parsed.search}`;
   } catch {

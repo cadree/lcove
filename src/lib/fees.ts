@@ -2,7 +2,7 @@
 // Community fund fee is 10% on store sales, studio bookings, network/film subscriptions,
 // invoices, project milestone payments, and card gifts. Event tickets stay at 0%.
 // Music track sales and artist subscriptions stay at 0% because those checkouts already set that.
-// Fund donations and membership are platform charges, not creator destinations.
+// Membership is a platform charge, not a creator destination.
 // Withdrawing earned LC does not take another 10%. 1 LC = $1 via Stripe Connect Express.
 
 export const EVENT_PLATFORM_FEE_PERCENT = 0;

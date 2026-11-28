@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 interface IosDigitalGoodsNoticeProps {
   variant?: "short" | "full";
-  kind?: "purchase" | "billing" | "donation";
+  kind?: "purchase" | "billing";
   className?: string;
 }
 
@@ -19,9 +19,7 @@ export function IosDigitalGoodsNotice({
   if (digitalPurchasesEnabled()) return null;
 
   const text =
-    kind === "donation"
-      ? "Support isn't available in the iOS app. Card support inside the app isn't allowed, and this screen does not link out to a payment page."
-      : kind === "billing"
+    kind === "billing"
       ? "Subscription billing isn't available in the iOS app."
       : variant === "short"
         ? "This purchase isn't available in the iOS app."
