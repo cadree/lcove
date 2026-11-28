@@ -45,6 +45,12 @@ jobs:
           node scripts/free-music-db.test.mjs
           node scripts/music-functions.test.mjs
 
+      - name: Song artist credit and listening party checks
+        run: |
+          npm run test:music-artist-db
+          npm run test:party-db
+          npm run test:party-functions
+
       - name: Music page prefs database checks
         run: npm run test:music-prefs-db
 
