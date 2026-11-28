@@ -31,3 +31,4 @@ dist-ssr
 *.sln
 *.sw?
 e2e/listening-party/.audio/
+__pycache__/
