@@ -53,9 +53,18 @@ def party_ready(s):
 def cards_scheduled(pg):
     pg.goto(f"{base}/chat-cards?s=scheduled"); pg.wait_for_selector("[data-testid=party-card]"); pg.wait_for_timeout(1200)
 
+def party_chat(s):
+    def run(pg):
+        party(s)(pg); pg.wait_for_selector("[data-testid=party-chat-list] li"); pg.evaluate("window.scrollTo(0, document.body.scrollHeight)"); pg.wait_for_timeout(600)
+    return run
+
 shots = [("music-song-sheet", song_sheet), ("music-album-header", album_header)]
 if phase == "b":
     shots = [("share-sheet-scheduled", share_scheduled), ("party-guest-scheduled", party("guest-early")), ("party-guest-doors-ready", party_ready("guest-doors")), ("party-host-doors", party("host-doors")), ("chat-party-card-scheduled", cards_scheduled)]
+    label = "after"
+
+if phase == "c":
+    shots = [("party-guest-chat", party_chat("guest-chat")), ("party-host-chat", party_chat("host-chat"))]
     label = "after"
 
 if label == "after" and phase == "a":

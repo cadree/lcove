@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { albumPartyTracks, parsePartyView, partyArtistLine, partyCard, partyGuestCount, partyStep } from "./listeningParty.ts";
+import { albumPartyTracks, parsePartyView, partyChatLine, partyArtistLine, partyCard, partyGuestCount, partyStep } from "./listeningParty.ts";
 import { decodeListenCard, encodeListenCard, listenFallbackText } from "./listenTogether.ts";
 import { messagePreview } from "./shareCard.ts";
 import { partyUrlTtlSeconds } from "../../supabase/functions/_shared/listening-party.mjs";
@@ -117,4 +117,14 @@ test("start time input: bounds and parsing", () => {
   assert.equal(parseStartTime("2026-11-28T20:01", now), null, "too soon");
   assert.equal(parseStartTime("2027-01-28T20:00", now), null, "too far");
   assert.equal(parseStartTime("tomorrow", now), null);
+});
+
+test("party chat shows text as is and never the raw card payload", () => {
+  const card = encodeListenCard(partyCard({ partyId: PARTY, kind: "album", hostId: "h", title: "Night Drive", artist: "A", firstTrackId: "t1" }));
+  assert.deepEqual(partyChatLine(card, false), { text: "Listening party", card: true });
+  assert.deepEqual(partyChatLine(`Tonight at 9\n${card}`, false), { text: "Tonight at 9", card: true });
+  assert.deepEqual(partyChatLine("see you there", false), { text: "see you there", card: false });
+  assert.deepEqual(partyChatLine(null, true), { text: "Sent a photo", card: false });
+  const view = parsePartyView({ id: PARTY, kind: "track", title: "T", host_id: "h", host_name: "H", open: true, tracks: [], guests: [], conversation_id: "c1" });
+  assert.equal(view?.conversation_id, "c1");
 });

@@ -6,6 +6,7 @@ import PageLayout from "@/components/layout/PageLayout";
 import { BackButton } from "@/components/navigation/BackButton";
 import { Button } from "@/components/ui/button";
 import { ListeningNow } from "@/components/music/ListeningNow";
+import { PartyChat } from "@/components/music/PartyChat";
 import { useListenMe } from "@/hooks/useListenMe";
 import { useListenState, useRoomListeners } from "@/hooks/useListenTogether";
 import { useMusicPlayer } from "@/hooks/useMusicPlayer";
@@ -248,6 +249,8 @@ export function PartyBody({ view }: { view: PartyView }) {
           })}
         </ol>
       </section>
+
+      {view.conversation_id && <PartyChat conversationId={view.conversation_id} />}
 
       {view.guests.length > 0 && (
         <section aria-label="Guests">

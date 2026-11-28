@@ -4,6 +4,7 @@
  * from party-track-url; nothing here unlocks anything.
  */
 import type { HostState, ListenCard } from "./listenTogether.ts";
+import { messagePreview, splitShareMessage } from "./shareCard.ts";
 
 export interface PartyTrack {
   id: string;
@@ -191,4 +192,11 @@ export function parseStartTime(value: string, now: number): string | null {
   const ms = new Date(value).getTime();
   if (!Number.isFinite(ms) || ms < now + 4 * 60_000 || ms > now + 30 * 86400_000) return null;
   return new Date(ms).toISOString();
+}
+
+/** One line of the inline party chat: plain text as is, a shared card as its short label (or its note), never the raw card payload. */
+export function partyChatLine(content: string | null, hasMedia: boolean): { text: string; card: boolean } {
+  const label = messagePreview(content);
+  if (label) return { text: splitShareMessage(content).note ?? label, card: true };
+  return { text: content ?? (hasMedia ? "Sent a photo" : ""), card: false };
 }

@@ -263,6 +263,13 @@ if (PHASES.includes("c")) {
 await db.exec("RESET ROLE");
 for (const phase of [...PHASES].reverse()) {
   await db.exec(await readFile(files[phase][1], "utf8"));
+  if (phase === "c") {
+    const col = (await db.query("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name='listening_parties' AND column_name='conversation_id'")).rows[0].n;
+    const chats = (await db.query("SELECT count(*)::int AS n FROM public.conversations WHERE name LIKE 'Listening party:%'")).rows[0].n;
+    assert.equal(col, 0);
+    assert.ok(chats >= 1, "party chats stay as ordinary group chats");
+    ok("rolling back phase C unlinks party chats and keeps the conversations");
+  }
   if (phase === "b") {
     const sig = (await db.query("SELECT pg_get_function_identity_arguments(oid) AS a FROM pg_proc WHERE proname='create_listening_party'")).rows.map((r) => r.a);
     assert.deepEqual(sig, ["p_track_ids uuid[], p_conversation_ids uuid[], p_title text, p_section_id uuid"]);

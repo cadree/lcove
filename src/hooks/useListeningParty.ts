@@ -102,12 +102,22 @@ export function useCreateListeningParty() {
           failed.push(conversationId);
         }
       }
+      // The party's own group chat gets the card too, quietly: everyone was just told through their chats.
+      const { data: row } = await supabase.from("listening_parties").select("conversation_id").eq("id", id).maybeSingle();
+      const partyChat = (row as { conversation_id?: string | null } | null)?.conversation_id ?? null;
+      if (partyChat) {
+        try {
+          await sendChatShare({ conversationId: partyChat, senderId: input.hostId, card, notify: false });
+        } catch {
+          // The chat still works without the card; the party page links it.
+        }
+      }
       let invited = true;
       if (scheduled) {
         const { error: inviteError } = await supabase.functions.invoke("notify-listening-party", { body: { mode: "invite", party_id: id } });
         invited = !inviteError;
       }
-      return { partyId: id, failed, invited };
+      return { partyId: id, failed, invited, partyChat };
     },
     onSuccess: (_r, input) => {
       for (const id of input.conversationIds) queryClient.invalidateQueries({ queryKey: ["messages", id] });

@@ -3564,6 +3564,7 @@ export type Database = {
           section_id: string | null
           starts_at: string | null
           starts_tz: string | null
+          conversation_id: string | null
           title: string
           track_ids: string[]
         }
@@ -3577,6 +3578,7 @@ export type Database = {
           section_id?: string | null
           starts_at?: string | null
           starts_tz?: string | null
+          conversation_id?: string | null
           title: string
           track_ids: string[]
         }
@@ -3590,6 +3592,7 @@ export type Database = {
           section_id?: string | null
           starts_at?: string | null
           starts_tz?: string | null
+          conversation_id?: string | null
           title?: string
           track_ids?: string[]
         }

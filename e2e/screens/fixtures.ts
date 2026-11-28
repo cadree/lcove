@@ -1,3 +1,5 @@
+import { encodeListenCard } from "@/lib/listenTogether";
+import { partyCard } from "@/lib/listeningParty";
 export const ME = "00000000-0000-4000-8000-0000000000aa"; // shot session user (Maya Torres)
 export const FRIEND = "00000000-0000-4000-8000-0000000000b1";
 export const PARTY = "0d0d0d0d-0000-4000-8000-0000000000d1";
@@ -17,7 +19,12 @@ const track = (id: string, title: string, n: number, extra: Record<string, unkno
 export function tables(scenario: string): Record<string, unknown[]> {
   return {
     profiles: [{ user_id: ME, display_name: "Maya Torres", avatar_url: null, username: "maya", access_status: "active", onboarding_completed: true }],
-    profiles_public: [{ user_id: ME, display_name: "Maya Torres", avatar_url: null }],
+    profiles_public: [
+      { user_id: ME, display_name: "Maya Torres", avatar_url: null },
+      { user_id: FRIEND, display_name: "Jordan Reyes", avatar_url: null },
+      { user_id: "x3", display_name: "Kofi Mensah", avatar_url: null },
+    ],
+    messages: scenario.includes("chat") ? partyChat() : [],
     music_profiles: [{ user_id: ME, display_name: "Maya Torres", genres: ["R&B", "Soul"], albums: [], top_tracks: [], profile_url: null, spotify_url: null }],
     exclusive_tracks: [track(T1, "Late Bloom", 1), track(T2, "Glass House", 2), track(T3, "Northside", 3)],
     exclusive_access_rules: [],
@@ -29,6 +36,23 @@ export function tables(scenario: string): Record<string, unknown[]> {
       : [],
     music_page_prefs: [],
   };
+}
+
+export const PARTY_CHAT = "0c0c0c0c-0000-4000-8000-0000000000c1";
+const PARTY_CARD = encodeListenCard(partyCard({ partyId: PARTY, kind: "album", hostId: FRIEND, title: "Night Drive", artist: "Jordan Reyes", artwork: null, firstTrackId: T1 }));
+function partyChat() {
+  const at = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+  const msg = (n: number, sender: string, content: string, m: number) => ({
+    id: `0c000000-0000-4000-8000-00000000010${n}`, conversation_id: PARTY_CHAT, sender_id: sender, content, media_url: null, media_type: null, media_urls: null,
+    reply_to_id: null, created_at: at(m), updated_at: at(m), deleted_at: null, read_by: [],
+  });
+  return [
+    msg(1, FRIEND, PARTY_CARD, 14),
+    msg(2, FRIEND, "Doors are open, grab a seat", 12),
+    msg(3, "x3", "Here. Volume up for the second one", 9),
+    msg(4, ME, "Glass House is the one for me", 5),
+    msg(5, FRIEND, "Wait for the bridge on Northside", 2),
+  ];
 }
 
 export const conversations = [
@@ -44,6 +68,7 @@ export function partyView(scenario: string) {
     open: !scenario.includes("ended"), ended_at: scenario.includes("ended") ? "2026-11-28T23:00:00Z" : null,
     expires_at: "2026-11-29T10:00:00Z", created_at: "2026-11-28T22:00:00Z",
     starts_at: scenario.includes("early") ? new Date(Date.now() + (2 * 3600 + 12 * 60) * 1000).toISOString() : scenario.includes("doors") ? new Date(Date.now() + (9 * 60 + 30) * 1000).toISOString() : null,
+    conversation_id: scenario.includes("chat") ? PARTY_CHAT : null,
     starts_tz: scenario.includes("early") || scenario.includes("doors") ? "America/New_York" : null,
     tracks: [
       { id: T1, title: "Late Bloom", artist: "Maya Torres", cover: cover(1), duration: 207 },
