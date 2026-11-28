@@ -485,4 +485,5 @@ export const buildShareUrl = {
   post: (userId: string, postId: string) => `${SHARE_BASE_URL}/profile/${userId}?post=${postId}`,
   client: (token: string) => `${SHARE_BASE_URL}/client/${token}`,
   live: (id: string) => `${SHARE_BASE_URL}/live/${id}`,
+  music: (userId: string, trackId?: string) => `${SHARE_BASE_URL}/profile/${userId}/music${trackId ? `?track=${encodeURIComponent(trackId)}` : ""}`,
 };

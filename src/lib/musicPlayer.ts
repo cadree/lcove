@@ -143,6 +143,12 @@ export async function playTrack(track: PlayerTrack, queue: PlayerTrack[] = [trac
   await playAt(list.findIndex((t) => t.id === track.id));
 }
 
+/** Put one track right after the current one without touching playback (listening parties prefetch the next song). */
+export function queueNext(track: PlayerTrack) {
+  if (!state.track) return;
+  emit({ queue: [...state.queue.slice(0, state.index + 1), track] });
+}
+
 export function pausePlayer() {
   playerElement()?.pause();
 }

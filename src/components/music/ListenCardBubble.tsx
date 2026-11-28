@@ -46,6 +46,47 @@ function useJoinTarget(card: ListenCard, enabled: boolean) {
 }
 
 export function ListenCardBubble({ card }: { card: ListenCard }) {
+  if (card.party) return <PartyCardBubble card={card} />;
+  return <SongCardBubble card={card} />;
+}
+
+/** A listening-party invite: who is in it and a way into the party screen (access is checked there). */
+function PartyCardBubble({ card }: { card: ListenCard }) {
+  const me = useListenMe();
+  const live = useListenState();
+  const others = useRoomListeners(card.session, me?.userId);
+  const isHost = me?.userId === card.hostId;
+  const inThis = live?.card.session === card.session;
+  const hostHere = others.some((o) => o.userId === card.hostId);
+  return (
+    <div className="mb-1 w-[min(72vw,272px)] overflow-hidden rounded-[20px] border border-white/10 bg-[#1d1a22] p-3 text-[#faf5f0] shadow-[0_14px_30px_-20px_rgba(0,0,0,.8)]" data-testid="party-card">
+      <div className="flex items-center gap-3">
+        <span className="relative block h-14 w-14 shrink-0 overflow-hidden rounded-[14px] bg-white/10">
+          {card.artwork ? <img src={card.artwork} alt="" className="h-full w-full object-cover" /> : <Headphones className="m-4 h-6 w-6 text-white/60" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="mono-label block text-[9px] text-[#ff9fc8]">{card.partyKind === "album" ? "Album listening party" : "Listening party"}</span>
+          <span className="block truncate text-[15px] font-semibold">{card.title}</span>
+          <span className="block truncate text-[12px] text-white/60">{card.artist}</span>
+        </span>
+      </div>
+      <div className="mt-2.5 min-h-5">
+        {others.length > 0 ? (
+          <ListeningNow others={others} />
+        ) : (
+          <span className="text-[11px] text-white/50">{inThis ? "You are in this party" : isHost ? "Your party" : hostHere ? "Live now" : "Starts when the host is live"}</span>
+        )}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link to={card.href} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[#ff9fc8] px-4 text-[13px] font-semibold text-[#1d1a22]" data-testid="party-open">
+          <Headphones className="h-4 w-4" /> {isHost ? "Open party" : inThis ? "Back to party" : "Join the party"}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function SongCardBubble({ card }: { card: ListenCard }) {
   const me = useListenMe();
   const live = useListenState();
   const player = useMusicPlayer();

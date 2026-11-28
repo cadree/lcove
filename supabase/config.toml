@@ -253,3 +253,6 @@ verify_jwt = false
 
 [functions.download-music-track]
 verify_jwt = true
+
+[functions.party-track-url]
+verify_jwt = true

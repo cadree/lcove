@@ -3,10 +3,14 @@ import { useMusicPlayer } from "@/hooks/useMusicPlayer";
 import { usePrivateTrackUrl } from "@/hooks/useExclusiveMusic";
 import { useListenMe } from "@/hooks/useListenMe";
 import { ShareSheet } from "@/components/messages/ShareSheet";
+import { ShareMusicSheet, type ShareMusicTarget } from "./ShareMusicSheet";
+import { useSearchParams } from "react-router-dom";
+import { buildShareUrl } from "@/lib/shareLink";
+import { albumPartyTracks } from "@/lib/listeningParty";
 import { linkSource, newSessionId, type ListenCard } from "@/lib/listenTogether";
 import { normalizeMusicUrl } from "@/lib/musicLinks";
 import { playTrack, togglePlayer, type PlayerTrack } from "@/lib/musicPlayer";
-import { ArrowDown, ArrowUp, Check, Pause, Play, Send, FolderPlus, GripVertical, Headphones, ImagePlus, Lock, MoreHorizontal, Star, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Pause, Play, Send, FolderPlus, GripVertical, Headphones, ImagePlus, Lock, MoreHorizontal, Share2, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -121,6 +125,19 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
   const all = useMemo(() => [...items.values()], [items]);
   const me = useListenMe();
   const [shareItem, setShareItem] = useState<ListenCard | null>(null);
+  const [shareMusic, setShareMusic] = useState<ShareMusicTarget | null>(null);
+  // A shared song link (?track=) opens that song once the music has loaded.
+  const [searchParams] = useSearchParams();
+  const linkedTrack = searchParams.get("track");
+  const openedLink = useRef(false);
+  useEffect(() => {
+    if (!linkedTrack || openedLink.current) return;
+    const track = locked.tracks.find((t) => t.id === linkedTrack);
+    if (track) {
+      openedLink.current = true;
+      setOpenTrack(track);
+    }
+  }, [linkedTrack, locked.tracks]);
   const rowPlay = useMemo(() => {
     const playable = (item: ViewItem, fullUrl?: string | null) => (item.track ? playableTrack(item.track, trackArtist(item.track, name), fullUrl ?? null) : null);
     const share = (item: ViewItem) => {
@@ -307,6 +324,18 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
                 onDelete={() => {
                   if (window.confirm(`Delete the album "${album.title}"? The music in it moves back to your list.`)) catalog.deleteSection.mutate(album.id);
                 }}
+                onShare={locked.isOwner && !editing && albumPartyTracks(album.keys).length > 0 ? () => {
+                  const cover = album.cover || album.keys.map((k) => items.get(k)?.cover).find(Boolean) || null;
+                  setShareMusic({
+                    kind: "album",
+                    title: album.title,
+                    artist: name,
+                    artwork: cover?.startsWith("https://") ? cover : null,
+                    trackIds: albumPartyTracks(album.keys).slice(0, 100),
+                    sectionId: album.id,
+                    linkUrl: buildShareUrl.music(userId),
+                  });
+                } : undefined}
               />
               {album.keys.length === 0 && editing && (
                 <p className="mt-2 text-xs text-[var(--mv-muted)]">Empty. Open ⋯ on any song to move it here.</p>
@@ -352,6 +381,14 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
                 payoutEnabled={locked.payoutEnabled}
                 onPurchase={locked.handlePurchase}
                 sales={locked.sales[openTrack.id]}
+                onShare={locked.isOwner ? () => setShareMusic({
+                  kind: "track",
+                  title: openTrack.title,
+                  artist: trackArtist(openTrack, name),
+                  artwork: openTrack.cover_image_url?.startsWith("https://") ? openTrack.cover_image_url : null,
+                  trackIds: [openTrack.id],
+                  linkUrl: buildShareUrl.music(userId, openTrack.id),
+                }) : undefined}
               />
               <DjLicense track={openTrack} locked={locked} iosApp={iosApp} />
             </div>
@@ -371,6 +408,7 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
           onClose={() => setEditItem(null)}
         />
       )}
+      <ShareMusicSheet target={shareMusic} onOpenChange={(o) => !o && setShareMusic(null)} />
       <ShareSheet
         open={!!shareItem}
         onOpenChange={(o) => !o && setShareItem(null)}
@@ -569,8 +607,8 @@ function CoverPicker({ userId, onPicked, children, className }: { userId: string
   );
 }
 
-function AlbumHeader({ title, cover, count, editing, userId, onCover, onDelete }: {
-  title: string; cover: string | null; count: number; editing: boolean; userId: string; onCover: (url: string) => void; onDelete: () => void;
+function AlbumHeader({ title, cover, count, editing, userId, onCover, onDelete, onShare }: {
+  title: string; cover: string | null; count: number; editing: boolean; userId: string; onCover: (url: string) => void; onDelete: () => void; onShare?: () => void;
 }) {
   return (
     <div className="mb-1 flex items-center gap-3">
@@ -581,6 +619,11 @@ function AlbumHeader({ title, cover, count, editing, userId, onCover, onDelete }
         <h2 className="truncate font-display text-[22px] leading-tight text-[var(--mv-text)]">{title}</h2>
         <p className="text-xs text-[var(--mv-muted)]">{count} {count === 1 ? "track" : "tracks"}</p>
       </div>
+      {onShare && (
+        <button type="button" onClick={onShare} aria-label={`Share album ${title}`} className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--mv-text)] hover:bg-[var(--mv-surface)]" data-testid="album-share">
+          <Share2 className="h-5 w-5" />
+        </button>
+      )}
       {editing && (
         <>
           <CoverPicker userId={userId} onPicked={onCover} className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--mv-text)] hover:bg-[var(--mv-surface)]">

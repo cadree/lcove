@@ -21,7 +21,15 @@ export interface ListenCard {
   url?: string;
   /** The sharer was playing the public preview, so joiners sync the preview. */
   hostPreview?: boolean;
+  /** Listening party id: guests open the party screen, which unlocks the songs for the party only. */
+  party?: string;
+  /** A party for one song or a whole album. */
+  partyKind?: "track" | "album";
+  /** Scheduled start (ISO), when the host picked a time. */
+  startsAt?: string;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const PREFIX = "ether-card:";
 const SOURCES: ListenSource[] = ["ether", "spotify", "soundcloud", "apple_music"];
@@ -70,6 +78,13 @@ export function decodeListenCard(line: string): ListenCard | null {
       href: p.href,
       url,
       hostPreview: p.source === "ether" ? p.hostPreview === true : undefined,
+      ...(p.source === "ether" && typeof p.party === "string" && UUID.test(p.party)
+        ? {
+            party: p.party,
+            partyKind: p.partyKind === "album" ? "album" as const : "track" as const,
+            ...(typeof p.startsAt === "string" && Number.isFinite(Date.parse(p.startsAt)) ? { startsAt: new Date(Date.parse(p.startsAt)).toISOString() } : {}),
+          }
+        : {}),
     };
   } catch {
     return null;
@@ -161,5 +176,6 @@ export function cardFromPlaying(
 }
 
 export function listenFallbackText(card: ListenCard) {
+  if (card.party) return `Listening party: ${card.title} by ${card.artist}`;
   return card.source === "ether" ? `Listen together: ${card.title} by ${card.artist}` : `${card.title} by ${card.artist}`;
 }
