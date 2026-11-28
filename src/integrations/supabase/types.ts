@@ -2977,6 +2977,7 @@ export type Database = {
         Row: {
           access_type: string
           allow_downloads: boolean
+          artist_name: string | null
           artist_user_id: string
           audio_file_path: string | null
           audio_file_url: string | null
@@ -2997,6 +2998,7 @@ export type Database = {
         Insert: {
           access_type?: string
           allow_downloads?: boolean
+          artist_name?: string | null
           artist_user_id: string
           audio_file_path?: string | null
           audio_file_url?: string | null
@@ -3017,6 +3019,7 @@ export type Database = {
         Update: {
           access_type?: string
           allow_downloads?: boolean
+          artist_name?: string | null
           artist_user_id?: string
           audio_file_path?: string | null
           audio_file_url?: string | null

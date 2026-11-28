@@ -18,13 +18,14 @@ import { useMusicPagePrefs } from "@/hooks/useMusicPagePrefs";
 import { useMusicProfile } from "@/hooks/useMusicProfile";
 import { useProfile } from "@/hooks/useProfile";
 import { buildReleases, listenOnServices, profileLinks } from "@/lib/musicCatalog";
+import { trackArtist } from "@/lib/musicView";
 import { featuredEmbed } from "@/lib/musicLinks";
 
 /** An artist's music: the profile view (Recent and Catalog), official embeds, and the owner's tools. */
 const ProfileMusic = () => {
   const { userId } = useParams<{ userId: string }>();
   const { profile, loading: profileLoading } = useProfile(userId);
-  const { musicProfile, isLoading: musicLoading } = useMusicProfile(userId);
+  const { musicProfile, isLoading: musicLoading, updateDisplayName } = useMusicProfile(userId);
   const locked = useLockedMusic(userId);
   const catalog = useMusicCatalog(userId);
   const prefs = useMusicPagePrefs(userId);
@@ -95,6 +96,8 @@ const ProfileMusic = () => {
                 catalog={catalog}
                 prefs={prefs}
                 editing={editing && isOwner}
+                onRename={isOwner ? (next) => updateDisplayName.mutateAsync(next) : undefined}
+                renaming={updateDisplayName.isPending}
                 editExtras={<MusicLookSwitch value={prefs.prefs.look} onChange={(look) => prefs.save.mutate({ look })} />}
                 player={(featured, open) => {
                   const track = featured?.track ?? locked.tracks[0] ?? null;
@@ -103,7 +106,7 @@ const ProfileMusic = () => {
                       <MusicPlayerCard
                         track={track}
                         tracks={locked.tracks}
-                        artist={name}
+                        artist={track ? trackArtist(track, name) : name}
                         hasAccess={locked.hasAccess}
                         onOpen={() => featured && open(featured)}
                       />

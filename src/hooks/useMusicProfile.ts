@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { Json } from "@/integrations/supabase/types";
+import { cleanCreditName } from "@/lib/musicView";
 
 export interface PlatformLink {
   platform: string;
@@ -128,6 +129,41 @@ export const useMusicProfile = (userId?: string) => {
     },
   });
 
+  const updateDisplayName = useMutation({
+    mutationFn: async (raw: string) => {
+      if (!user) throw new Error("Not authenticated");
+      const safeName = cleanCreditName(raw);
+      if (!safeName) throw new Error("Use an artist or band name, not a link.");
+      // Update only the name so a rename cannot clear links, photo, or catalog JSON.
+      const { data: existing, error: readError } = await supabase
+        .from("music_profiles")
+        .select("id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (readError) throw readError;
+      if (existing) {
+        const { error } = await supabase
+          .from("music_profiles")
+          .update({ display_name: safeName })
+          .eq("user_id", user.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("music_profiles")
+          .insert({ user_id: user.id, display_name: safeName });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["music-profile", user?.id] });
+      toast.success("Name saved");
+    },
+    onError: (error) => {
+      const detail = error instanceof Error && error.message ? `: ${error.message}` : "";
+      toast.error(`Couldn't save the name${detail}.`);
+    },
+  });
+
   const deleteMusicProfile = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("Not authenticated");
@@ -153,6 +189,7 @@ export const useMusicProfile = (userId?: string) => {
     musicProfile,
     isLoading,
     saveMusicProfile,
+    updateDisplayName,
     deleteMusicProfile,
     isOwner,
   };

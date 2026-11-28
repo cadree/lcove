@@ -21,7 +21,7 @@ import { digitalPurchasesEnabled } from "@/lib/platform";
 import { groupCatalog, openMusicLink, trackKey, validateSectionTitle, type CatalogRelease, type ListenOn } from "@/lib/musicCatalog";
 import { MUSIC_PLATFORM_LABELS } from "@/lib/musicLinks";
 import {
-  coverUploadProblem, dragSteps, isDjLicense, moveKey, orderKeys, playableTrack, recentFirst, releaseBadge, trackBadge, type RowBadge,
+  cleanCreditName, cleanTrackTitle, coverUploadProblem, CREDIT_NAME_MAX_LEN, dragSteps, hostedSubtitle, isDjLicense, moveKey, orderKeys, playableTrack, recentFirst, releaseBadge, TRACK_TITLE_MAX_LEN, trackArtist, trackBadge, type RowBadge,
 } from "@/lib/musicView";
 import { ExclusiveTrackCard } from "./ExclusiveTrackCard";
 import { MusicServiceIcon } from "./ListenOnRow";
@@ -59,6 +59,9 @@ interface MusicProfileViewProps {
   catalog: Catalog;
   prefs: Prefs;
   editing: boolean;
+  /** Owner can change the music page name from edit mode. */
+  onRename?: (name: string) => void | Promise<void>;
+  renaming?: boolean;
   /** Extra controls the page adds to the owner's edit bar. */
   editExtras?: ReactNode;
   /** Rendered above the tabs, for example a player card. */
@@ -71,10 +74,13 @@ interface MusicProfileViewProps {
  * buy, license, download, all with the server's access rules); linked releases
  * open on the service they came from.
  */
-export function MusicProfileView({ userId, name, avatarUrl, handle, genres, releases, services, locked, catalog, prefs, editing, editExtras, player }: MusicProfileViewProps) {
+export function MusicProfileView({ userId, name, avatarUrl, handle, genres, releases, services, locked, catalog, prefs, editing, onRename, renaming, editExtras, player }: MusicProfileViewProps) {
   const [tab, setTab] = useState<"recent" | "catalog">("recent");
   const [openTrack, setOpenTrack] = useState<ExclusiveTrack | null>(null);
   const [editItem, setEditItem] = useState<ViewItem | null>(null);
+  const [draftName, setDraftName] = useState(name);
+  const [nameError, setNameError] = useState<string | null>(null);
+  useEffect(() => { setDraftName(name); setNameError(null); }, [name]);
   const iosApp = !digitalPurchasesEnabled();
   // Arranging happens in Catalog, so Edit opens there.
   useEffect(() => {
@@ -102,7 +108,7 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
         key,
         kind: "track",
         title: track.title,
-        subtitle: `${name} · on Ether`,
+        subtitle: hostedSubtitle(trackArtist(track, name)),
         cover: track.cover_image_url || undefined,
         badge: trackBadge(track, locked.rules, { isOwner: locked.isOwner, hasAccess: locked.hasAccess(track.id), iosApp }),
         createdAt: track.created_at,
@@ -116,12 +122,12 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
   const me = useListenMe();
   const [shareItem, setShareItem] = useState<ListenCard | null>(null);
   const rowPlay = useMemo(() => {
-    const playable = (item: ViewItem, fullUrl?: string | null) => (item.track ? playableTrack(item.track, name, fullUrl ?? null) : null);
+    const playable = (item: ViewItem, fullUrl?: string | null) => (item.track ? playableTrack(item.track, trackArtist(item.track, name), fullUrl ?? null) : null);
     const share = (item: ViewItem) => {
       const source = linkSource(item.release?.platform);
       const url = item.release?.url ? normalizeMusicUrl(item.release.url) : null;
       if (!me || !source || !url) return;
-      setShareItem({ kind: "listen", session: newSessionId(), hostId: me.userId, source, title: item.title, artist: name, artwork: item.cover?.startsWith("https://") ? item.cover : null, href: `/profile/${userId}/music`, url });
+      setShareItem({ kind: "listen", session: newSessionId(), hostId: me.userId, source, title: item.title, artist: item.track ? trackArtist(item.track, name) : name, artwork: item.cover?.startsWith("https://") ? item.cover : null, href: `/profile/${userId}/music`, url });
     };
     return { playable, hasAccess: locked.hasAccess, queue: recentFirst(all).map((i) => playable(i)).filter(Boolean) as PlayerTrack[], share: me ? share : undefined };
   }, [all, name, me, userId, locked.hasAccess]);
@@ -157,7 +163,41 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
             {avatarUrl ? <img src={avatarUrl} alt={name} className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-display text-5xl text-[var(--mv-muted)]">{name.charAt(0)}</span>}
           </div>
         </div>
-        <h1 className="mt-4 font-display text-[34px] leading-tight text-[var(--mv-text)] [text-shadow:var(--mv-text-glow)]">{name}</h1>
+        {editing && onRename ? (
+          <form
+            className="mt-4 w-full max-w-[420px]"
+            data-testid="music-rename-page"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const next = cleanCreditName(draftName);
+              if (!next) {
+                setNameError("Use an artist or band name, not a link.");
+                return;
+              }
+              void Promise.resolve(onRename(next));
+            }}
+          >
+            <label className="block">
+              <span className="sr-only">Artist name on this music page</span>
+              <Input
+                value={draftName}
+                onChange={(e) => { setDraftName(e.target.value); setNameError(null); }}
+                maxLength={CREDIT_NAME_MAX_LEN}
+                className="h-12 border-[var(--mv-line)] bg-transparent text-center font-display text-[28px] text-[var(--mv-text)] [text-shadow:var(--mv-text-glow)]"
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? "music-rename-error" : undefined}
+              />
+            </label>
+            {nameError && <p id="music-rename-error" role="alert" className="mt-1 text-xs text-destructive">{nameError}</p>}
+            {cleanCreditName(draftName) !== name && (
+              <Button type="submit" disabled={renaming} className="mt-2 min-h-11 w-full bg-[var(--mv-accent)] text-[var(--mv-on-accent)] hover:bg-[var(--mv-accent)]">
+                Save name
+              </Button>
+            )}
+          </form>
+        ) : (
+          <h1 className="mt-4 font-display text-[34px] leading-tight text-[var(--mv-text)] [text-shadow:var(--mv-text-glow)]">{name}</h1>
+        )}
         <p className="mt-0.5 text-sm text-[var(--mv-muted)]">{handle ? `@${handle}` : genres.slice(0, 3).join(" · ") || "Music"}</p>
 
         {featured && (
@@ -169,7 +209,7 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
           >
             <Headphones className="h-5 w-5 shrink-0 text-[var(--mv-accent)]" />
             <span className="truncate font-semibold">{featured.title}</span>
-            <span className="truncate text-[var(--mv-muted)]">{featured.kind === "track" ? name : featured.release?.platform ? MUSIC_PLATFORM_LABELS[featured.release.platform] : ""}</span>
+            <span className="truncate text-[var(--mv-muted)]">{featured.kind === "track" && featured.track ? trackArtist(featured.track, name) : featured.release?.platform ? MUSIC_PLATFORM_LABELS[featured.release.platform] : ""}</span>
           </button>
         )}
         {featured && (
@@ -301,7 +341,7 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
       <Sheet open={!!openTrack} onOpenChange={(o) => !o && setOpenTrack(null)}>
         <SheetContent side="bottom" className="mx-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px]">
           <SheetTitle className="font-display text-2xl">{openTrack?.title}</SheetTitle>
-          <SheetDescription>{name}</SheetDescription>
+          <SheetDescription>{openTrack ? trackArtist(openTrack, name) : name}</SheetDescription>
           {openTrack && (
             <div className="mx-auto mt-4 max-w-[280px] space-y-3">
               <ExclusiveTrackCard
@@ -322,6 +362,7 @@ export function MusicProfileView({ userId, name, avatarUrl, handle, genres, rele
       {editItem && (
         <ItemEditSheet
           item={editItem}
+          pageName={name}
           userId={userId}
           catalog={catalog}
           prefs={prefs}
@@ -566,7 +607,7 @@ function OwnerBar({ catalog, extras }: { catalog: Catalog; extras?: ReactNode })
   };
   return (
     <div className="space-y-3 rounded-[22px] border border-dashed border-[var(--mv-line)] p-3" data-testid="music-owner-bar">
-      <p className="text-xs text-[var(--mv-muted)]">Drag the grip to reorder. Open ⋯ on a song to move it into an album, change its cover or feature it.</p>
+      <p className="text-xs text-[var(--mv-muted)]">Change the name under the photo if it is wrong. Drag the grip to reorder. Open ⋯ on a song to fix its title or artist, move it into an album, change its cover or feature it.</p>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New album name" className="min-h-11 flex-1 border-[var(--mv-line)] bg-transparent text-[var(--mv-text)]" maxLength={60} />
         <Button type="submit" disabled={!title.trim() || catalog.busy} className="min-h-11 bg-[var(--mv-accent)] text-[var(--mv-on-accent)] hover:bg-[var(--mv-accent)]">
@@ -578,18 +619,74 @@ function OwnerBar({ catalog, extras }: { catalog: Catalog; extras?: ReactNode })
   );
 }
 
-function ItemEditSheet({ item, userId, catalog, prefs, locked, loose, onClose }: {
-  item: ViewItem; userId: string; catalog: Catalog; prefs: Prefs; locked: LockedMusic; loose: string[]; onClose: () => void;
+function ItemEditSheet({ item, pageName, userId, catalog, prefs, locked, loose, onClose }: {
+  item: ViewItem; pageName: string; userId: string; catalog: Catalog; prefs: Prefs; locked: LockedMusic; loose: string[]; onClose: () => void;
 }) {
   const placement = catalog.placements.find((p) => p.item_key === item.key);
   const featured = prefs.prefs.featuredKey === item.key;
   const looseIndex = loose.indexOf(item.key);
+  const [title, setTitle] = useState(item.track?.title ?? item.title);
+  const [artist, setArtist] = useState(item.track?.artist_name ?? "");
+  const [creditError, setCreditError] = useState<string | null>(null);
+  const saveCredits = () => {
+    if (!item.track) return;
+    const nextTitle = cleanTrackTitle(title);
+    if (!nextTitle) {
+      setCreditError("Add a song title.");
+      return;
+    }
+    const trimmedArtist = artist.trim();
+    const nextArtist = trimmedArtist ? cleanCreditName(artist) : null;
+    if (trimmedArtist && !nextArtist) {
+      setCreditError("Use an artist name, not a link.");
+      return;
+    }
+    setCreditError(null);
+    locked.updateTrack.mutate(
+      { id: item.track.id, title: nextTitle, artist_name: nextArtist },
+      { onSuccess: () => onClose() },
+    );
+  };
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent side="bottom" className="mx-auto w-full max-w-lg rounded-t-[28px]">
         <SheetTitle className="font-display text-2xl">{item.title}</SheetTitle>
         <SheetDescription>{item.kind === "track" ? "Hosted on Ether" : "Linked release"}</SheetDescription>
         <div className="mt-4 space-y-3">
+          {item.track && (
+            <form
+              className="space-y-3"
+              data-testid="music-edit-credits"
+              onSubmit={(e) => { e.preventDefault(); saveCredits(); }}
+            >
+              <label className="block text-sm font-medium">
+                Title
+                <Input
+                  value={title}
+                  onChange={(e) => { setTitle(e.target.value); setCreditError(null); }}
+                  maxLength={TRACK_TITLE_MAX_LEN}
+                  className="mt-1 min-h-11"
+                  data-testid="music-edit-title"
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                Artist
+                <Input
+                  value={artist}
+                  onChange={(e) => { setArtist(e.target.value); setCreditError(null); }}
+                  maxLength={CREDIT_NAME_MAX_LEN}
+                  placeholder={pageName}
+                  className="mt-1 min-h-11"
+                  data-testid="music-edit-artist"
+                />
+              </label>
+              <p className="text-xs text-muted-foreground">Leave artist blank to use the music page name. Set it when this song is by someone else.</p>
+              {creditError && <p role="alert" className="text-xs text-destructive">{creditError}</p>}
+              <Button type="submit" disabled={locked.updateTrack.isPending} className="min-h-11 w-full" data-testid="music-save-credits">
+                Save title and artist
+              </Button>
+            </form>
+          )}
           <label className="block text-sm font-medium">
             Album
             <select
