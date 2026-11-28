@@ -451,7 +451,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
             <div key={group.date}>
               {/* Date Header */}
               <div className="flex items-center justify-center my-4">
-                <span className="mono-label rounded-full border border-border px-3 py-1 text-[9px] text-muted-foreground">
+                <span className="mono-label rounded-full border border-border px-3 py-1 text-[10px] text-muted-foreground">
                   {dayDividerLabel(group.messages[0].created_at)}
                 </span>
               </div>
@@ -469,11 +469,11 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                       key={msg.id}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className={`flex mb-3 ${isOwn ? 'justify-end' : 'justify-start'}`}
+                      className={`flex mb-4 ${isOwn ? 'justify-end' : 'justify-start'}`}
                     >
-                      <div className={`flex gap-2 max-w-[80%] ${isOwn ? 'flex-row-reverse' : ''}`}>
+                      <div className={`flex gap-2.5 max-w-[86%] ${isOwn ? 'flex-row-reverse' : ''}`}>
                         {!isOwn && (
-                          <Avatar className="w-8 h-8 shrink-0">
+                          <Avatar className="w-9 h-9 shrink-0">
                             <AvatarImage src={msg.profile?.avatar_url || undefined} />
                             <AvatarFallback className="bg-muted text-muted-foreground text-xs">
                               {msg.profile?.display_name?.charAt(0).toUpperCase() || '?'}
@@ -486,7 +486,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           {conversation?.type === 'group' && (senderRole || !isOwn) && (
                             <div className="flex items-center gap-2 mb-1">
                               {!isOwn && (
-                                <span className="text-xs font-medium text-foreground">
+                                <span className="text-[13px] font-medium text-foreground">
                                   {msg.profile?.display_name || conversation?.participants?.find(p => p.user_id === msg.sender_id)?.profile?.display_name || 'Member'}
                                 </span>
                               )}
@@ -519,7 +519,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                 <img
                                   src={msg.media_url}
                                   alt=""
-                                  className="max-h-[300px] w-[min(70vw,260px)] rounded-xl bg-muted object-contain"
+                                  className="max-h-[320px] w-[min(72vw,300px)] rounded-xl bg-muted object-contain"
                                 />
                               )}
                               {msg.media_type === 'video' && (
@@ -527,7 +527,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                   src={msg.media_url}
                                   controls
                                   playsInline
-                                  className="max-h-[300px] w-[min(70vw,260px)] rounded-xl bg-black object-contain"
+                                  className="max-h-[320px] w-[min(72vw,300px)] rounded-xl bg-black object-contain"
                                 />
                               )}
                               {msg.media_type === 'audio' && (
@@ -548,13 +548,13 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                 {shared.listen && <ListenCardBubble card={shared.listen} />}
                                 {note && (
                                   <div
-                                    className={`px-4 py-2.5 ${
+                                    className={`px-4 py-3 ${
                                       isOwn
                                         ? 'rounded-[18px] rounded-br-[6px] bg-gradient-to-br from-[#FFD6E8] to-[#FF9FC8] text-[#0A0A0A]'
-                                        : 'file-panel rounded-[18px] rounded-bl-[6px] px-4 py-2.5 text-foreground'
+                                        : 'file-panel rounded-[18px] rounded-bl-[6px] px-4 py-3 text-foreground'
                                     }`}
                                   >
-                                    <p className="text-sm whitespace-pre-wrap break-words">{note}</p>
+                                    <p className="text-[16px] leading-[1.4] whitespace-pre-wrap break-words">{note}</p>
                                   </div>
                                 )}
                               </>
@@ -567,16 +567,16 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           )}
 
                           {/* Time & Read Receipt */}
-                          <div className={`flex items-center gap-1 mt-1 ${isOwn ? 'justify-end' : ''}`}>
-                            <span className="mono-label text-[9px] text-muted-foreground">
+                          <div className={`flex min-h-10 items-center gap-1 ${isOwn ? 'justify-end' : ''}`}>
+                            <span className="mono-label px-1 text-[11px] text-muted-foreground">
                               {formatMessageTime(new Date(msg.created_at))}
                             </span>
                             {isOwn && (
                               <span className="text-muted-foreground">
                                 {isRead ? (
-                                  <CheckCheck className="w-3 h-3 text-primary" />
+                                  <CheckCheck className="h-3.5 w-3.5 text-primary" />
                                 ) : (
-                                  <Check className="w-3 h-3" />
+                                  <Check className="h-3.5 w-3.5" />
                                 )}
                               </span>
                             )}
@@ -584,11 +584,11 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="w-6 h-6 text-muted-foreground"
+                                className="h-10 w-10 text-muted-foreground"
                                 aria-label="Report message"
                                 onClick={() => setReportMessageId(msg.id)}
                               >
-                                <Flag className="w-3 h-3" />
+                                <Flag className="h-4 w-4" />
                               </Button>
                             )}
                           </div>
@@ -599,9 +599,10 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                               variant="ghost"
                               size="icon"
                               onClick={() => deleteMessage.mutate(msg.id)}
-                              className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity w-6 h-6 text-muted-foreground hover:text-destructive active:text-destructive"
+                              aria-label="Unsend message"
+                              className="-mt-1 h-10 w-10 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive active:text-destructive"
                             >
-                              <Trash2 className="w-3 h-3" />
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           )}
                         </div>
@@ -623,7 +624,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               exit={{ opacity: 0, y: 10 }}
               className="flex gap-2"
             >
-              <Avatar className="w-8 h-8">
+              <Avatar className="w-9 h-9">
                 <AvatarImage src={typingUsers[0]?.profile?.avatar_url || undefined} />
                 <AvatarFallback className="bg-muted text-muted-foreground text-xs">
                   {typingUsers[0]?.profile?.display_name?.charAt(0) || '?'}
