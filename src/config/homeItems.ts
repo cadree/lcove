@@ -10,7 +10,6 @@ import {
   Store,
   Wallet,
   Settings,
-  Heart,
   Bell,
   User,
   Sparkles,
@@ -52,7 +51,6 @@ export const homeItems: HomeItem[] = [
   { id: "store", label: "My Store", route: "/store", icon: Store, category: "business", description: "Sell products" },
   { id: "wallet", label: "Wallet", route: "/wallet", icon: Wallet, category: "business", description: "Earnings" },
   { id: "mall", label: "Mall", route: "/mall", icon: ShoppingBag, category: "business", description: "Shop" },
-  { id: "fund", label: "Fund", route: "/fund", icon: Heart, category: "business", description: "Community fund" },
   { id: "brand-partners", label: "Partners", route: "/brand-partners", icon: Handshake, category: "business", description: "Brand deals" },
   
   // Profile & Settings

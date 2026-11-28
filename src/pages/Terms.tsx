@@ -2,12 +2,12 @@ import { FileText, Users, Shield, AlertTriangle, Scale, Ban, Globe, Mail } from 
 import { Link } from "react-router-dom";
 import { BackButton } from "@/components/navigation/BackButton";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { LEGAL_EMAIL, SUPPORT_EMAIL } from "@/config/launch";
+import { LEGAL_EMAIL, LEGAL_ENTITY_NAME, SUPPORT_EMAIL } from "@/config/launch";
 import { PageMeta } from "@/components/seo/PageMeta";
 import { AI_CONTENT_RULE_ALLOWED, AI_CONTENT_RULE_FORBIDDEN } from "@/lib/aiContentRule";
 
 const Terms = () => {
-  const lastUpdated = "November 5, 2026";
+  const lastUpdated = "November 28, 2026";
 
   return (
     <div className="min-h-screen bg-background">
@@ -32,7 +32,7 @@ const Terms = () => {
           <p className="text-muted-foreground leading-relaxed">
             Welcome to Ether Creative Collective ("Ether," "we," "us," or "our"). These Terms of Service 
             ("Terms") govern your access to and use of our mobile application, website, and services 
-            (collectively, the "Platform").
+            (collectively, the "Platform"). ETHER is operated by {LEGAL_ENTITY_NAME}.
           </p>
           <p className="text-muted-foreground leading-relaxed">
             By accessing or using the Platform, you agree to be bound by these Terms. If you do not agree 
@@ -183,13 +183,6 @@ const Terms = () => {
                 <p className="text-sm">
                   Some features require a paid membership. Membership fees are billed in advance on a recurring 
                   basis. You can cancel at any time, with access continuing until the end of your billing period.
-                </p>
-              </div>
-              <div>
-                <h4 className="font-medium text-foreground mb-2">Support ETHER payments</h4>
-                <p className="text-sm">
-                  &quot;Support Ether&quot; payments, one-time or monthly, are optional payments to ETHER for the
-                  Platform. They are not charitable donations, are not tax-deductible, and are not paid to creators.
                 </p>
               </div>
               <div>

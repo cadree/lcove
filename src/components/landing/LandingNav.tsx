@@ -4,7 +4,6 @@ import { publicJoinPath } from "@/lib/publicJoin";
 
 const publicLinks = [
   { label: "Community", to: "/community" },
-  { label: "Fund", to: "/fund" },
   { label: "Nuance", to: "/nuance" },
 ];
 

@@ -51,7 +51,7 @@ export function toneForPath(pathname: string): ScreenTone {
 
   if (path.startsWith("/messages")) return "denim";
 
-  if (path.startsWith("/wallet") || path.startsWith("/fund") || path.startsWith("/membership") || path.startsWith("/quests")) {
+  if (path.startsWith("/wallet") || path.startsWith("/membership") || path.startsWith("/quests")) {
     return "gold";
   }
 

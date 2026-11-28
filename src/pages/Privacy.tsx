@@ -2,12 +2,12 @@ import { Shield, Database, Users, Lock, Eye, Trash2, Globe, Bell, CreditCard, Ma
 import { Link } from "react-router-dom";
 import { BackButton } from "@/components/navigation/BackButton";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/config/launch";
+import { LEGAL_ENTITY_NAME, PRIVACY_EMAIL, SUPPORT_EMAIL } from "@/config/launch";
 import { WAITLIST_PRIVACY_NOTE } from "@/content/copy";
 import { PageMeta } from "@/components/seo/PageMeta";
 
 const Privacy = () => {
-  const lastUpdated = "November 14, 2026";
+  const lastUpdated = "November 28, 2026";
 
   return (
     <div className="min-h-screen bg-background">
@@ -32,7 +32,7 @@ const Privacy = () => {
           <p className="text-muted-foreground leading-relaxed">
             Ether Creative Collective ("Ether," "we," "us," or "our") is committed to protecting your privacy. 
             This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you 
-            use our mobile application and website (collectively, the "Platform").
+            use our mobile application and website (collectively, the "Platform"). ETHER is operated by {LEGAL_ENTITY_NAME}.
           </p>
           <p className="text-muted-foreground leading-relaxed">
             Please read this privacy policy carefully. By using the Platform, you consent to the practices 

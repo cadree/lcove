@@ -63,7 +63,6 @@ const Notifications = lazy(() => import("./pages/Notifications"));
 const Wallet = lazy(() => import("./pages/Wallet"));
 const Store = lazy(() => import("./pages/Store"));
 const Mall = lazy(() => import("./pages/Mall"));
-const FundDashboard = lazy(() => import("./pages/FundDashboard"));
 const Membership = lazy(() => import("./pages/Membership"));
 const Live = lazy(() => import("./pages/Live"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -222,7 +221,7 @@ const App = () => (
                 <Route path="/store" element={<Store />} />
                 <Route path="/mall" element={<Mall />} />
                 <Route path="/nuance" element={<Nuance />} />
-                <Route path="/fund" element={<FundDashboard />} />
+                <Route path="/fund/*" element={<Navigate to="/" replace />} />
                 <Route path="/membership" element={<Membership />} />
                 <Route path="/live" element={<Live />} />
                 <Route path="/live/:streamId" element={<PublicLivePage />} />

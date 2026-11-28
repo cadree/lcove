@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { objectionableMessage } from "./objectionableText.ts";
-import { digitalPurchasesAllowed, IOS_DIGITAL_PURCHASES_ENABLED, IOS_DONATIONS_ENABLED } from "./platform.ts";
+import { digitalPurchasesAllowed, IOS_DIGITAL_PURCHASES_ENABLED } from "./platform.ts";
 
 describe("objectionable text", () => {
   it("allows ordinary text", () => {
@@ -21,7 +21,6 @@ describe("objectionable text", () => {
 describe("iOS digital purchases", () => {
   it("stays off on iOS and on everywhere else", () => {
     assert.equal(IOS_DIGITAL_PURCHASES_ENABLED, false);
-    assert.equal(IOS_DONATIONS_ENABLED, false);
     assert.equal(digitalPurchasesAllowed(true), false);
     assert.equal(digitalPurchasesAllowed(false), true);
     assert.equal(digitalPurchasesAllowed(true, true), true);

@@ -31,12 +31,12 @@ describe("US storefront checkout", () => {
     assert.equal(externalCheckoutUrlAllowed("capacitor://localhost/membership"), false);
   });
 
-  it("returns only membership and fund links into the app", () => {
+  it("returns only membership links into the app", () => {
     assert.equal(
       checkoutReturnPath("https://etherbylcove.com/membership?success=true&tier=community"),
       "/membership?success=true&tier=community",
     );
-    assert.equal(checkoutReturnPath("https://www.etherbylcove.com/fund?donated=true"), "/fund?donated=true");
+    assert.equal(checkoutReturnPath("https://www.etherbylcove.com/fund?donated=true"), null);
     assert.equal(checkoutReturnPath("https://etherbylcove.com/cinema"), null);
     assert.equal(checkoutReturnPath("https://checkout.stripe.com/c/pay/cs_test_123"), null);
     assert.equal(checkoutReturnPath("http://etherbylcove.com/membership"), null);

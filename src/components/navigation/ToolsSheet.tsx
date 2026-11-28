@@ -5,7 +5,6 @@ import {
   Crown,
   FolderKanban,
   Handshake,
-  Heart,
   LayoutDashboard,
   Radio,
   Search,
@@ -61,7 +60,6 @@ const groups: { id: string; label: string; items: ToolItem[] }[] = [
       { id: "wallet", label: "Wallet", path: "/wallet", icon: Wallet, fill: "gold" },
       { id: "store", label: "Store", path: "/store", icon: Store, fill: "gold" },
       { id: "dashboard", label: "Dashboard", path: "/dashboard", icon: Wallet, fill: "pink" },
-      { id: "fund", label: "Fund", path: "/fund", icon: Heart, fill: "rose", iosHidden: true },
       { id: "membership", label: "Membership", path: "/membership", icon: Crown, fill: "violet", iosHidden: true },
     ],
   },
@@ -106,7 +104,7 @@ export function ToolsSheet({ open, onOpenChange }: ToolsSheetProps) {
       .map((group) => ({
         ...group,
         items: group.items.filter((item) => {
-          if (item.id === "membership" || item.id === "fund") {
+          if (item.id === "membership") {
             if (hideIos && !linkOut) return false;
           } else if (item.iosHidden && hideIos) {
             return false;

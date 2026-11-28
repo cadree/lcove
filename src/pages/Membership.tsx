@@ -29,10 +29,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 const COMMUNITY_PERKS = [
-  "Support the creative community",
-  "Visible contribution impact",
   "Community credits bonus monthly",
-  "Grant eligibility (after $50 contributed)",
+  "Grant eligibility (after $50 in membership payments)",
   "Access to member events",
   "Profile badge",
 ];
@@ -213,7 +211,7 @@ const Membership = () => {
                   {!membership?.subscribed && !hideCheckout && (
                     <div className="space-y-3">
                       <label className="text-sm font-medium text-foreground">
-                        Choose your contribution
+                        Choose your monthly amount
                       </label>
                       <div className="flex items-center gap-3">
                         <span className="text-2xl font-display text-foreground">$</span>
@@ -399,9 +397,9 @@ const Membership = () => {
           >
             <Card>
               <CardHeader className="text-center">
-                <CardTitle className="font-display text-2xl">Where Your Contribution Goes</CardTitle>
+                <CardTitle className="font-display text-2xl">How Membership Payments Are Used</CardTitle>
                 <CardDescription>
-                  100% of membership funds go directly into the community
+                  Memberships are paid to ETHER. ETHER uses them in these areas:
                 </CardDescription>
               </CardHeader>
               <CardContent>
