@@ -31,7 +31,8 @@ serve(async (req) => {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     if (body?.mode === "due") {
-      const denied = requireInternalSecret(req, headers);
+      // Its own secret (also stored in listening_party_runtime for the pg_cron wake), not the shared internal one.
+      const denied = requireInternalSecret(req, headers, "LISTENING_PARTY_NOTIFY_SECRET");
       if (denied) return denied;
       const { data: rows, error } = await admin.rpc("claim_listening_party_reminders");
       if (error) throw error;

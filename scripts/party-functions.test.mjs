@@ -103,7 +103,8 @@ const notifyClient = (_url, key) => ({
   },
   functions: { invoke: async (name, { body }) => { sentPush.push({ name, body, key }); return { data: {}, error: null }; } },
 });
-const requireInternalSecret = (req, h) => req.headers.get('x-internal-secret') === 'internal-test-secret' ? null : new Response('{}', { status: 401, headers: h });
+const secretNames = [];
+const requireInternalSecret = (req, h, name = 'INTERNAL_FUNCTION_SECRET') => { secretNames.push(name); return req.headers.get('x-internal-secret') === 'internal-test-secret' ? null : new Response('{}', { status: 401, headers: h }); };
 const notify = await load('notify-listening-party', { createClient: notifyClient, Deno, requireInternalSecret });
 const post = (body, hdrs = {}) => notify(new Request('https://f/notify-listening-party', { method: 'POST', headers: hdrs, body: JSON.stringify(body) }));
 const reset = () => { sentPush = []; inserted = []; enqueued = []; claims = []; };
@@ -149,6 +150,7 @@ await check('due: needs the internal secret', async () => {
   reset();
   assert.equal((await post({ mode: 'due' })).status, 401);
   assert.equal((await post({ mode: 'due' }, { 'x-internal-secret': 'wrong' })).status, 401);
+  assert.equal(secretNames.at(-1), 'LISTENING_PARTY_NOTIFY_SECRET', 'the wake uses its own secret, not the shared internal one');
   assert.equal(claims.length, 0);
 });
 await check('due: one reminder per claimed guest, push only where allowed, as event_reminder', async () => {
