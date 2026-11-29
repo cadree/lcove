@@ -76,6 +76,17 @@ describe("direct message notification", () => {
     assert.equal(result.preview, "Meet me at the studio");
     assert.equal(messagePreview({ content: "  ", media_type: "video" }), "Sent a video");
   });
+
+  it("renders a listening-party card as a human line, not the raw payload", () => {
+    const content = 'ether-card:{"kind":"listen","session":"09bd2855-8788-4972-a97d-88128838e38c","hostId":"db971d12-6b59-4cca-af17-96adc6cd486a","source":"ether","title":"Alone","artist":"Cadre","href":"/profile/x/music","trackId":"t1","party":"09bd2855-8788-4972-a97d-88128838e38c","partyKind":"track"}';
+    const result = dm({ message: { ...storedMessage, content } });
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.preview, "invited you to a listening party: Alone");
+    assert.equal(result.preview.includes("ether-card"), false);
+    assert.equal(result.preview.includes("09bd2855"), false);
+    assert.equal(result.preview.includes("db971"), false);
+  });
 });
 
 describe("user push and email", () => {

@@ -150,7 +150,11 @@ const ConversationList = ({ selectedId, onSelect, onNewChat, onDeleteConversatio
     if (conv.last_message.media_type === 'image') return '📷 Photo';
     if (conv.last_message.media_type === 'video') return '🎥 Video';
     if (conv.last_message.media_type === 'audio') return '🎵 Audio';
-    return messagePreview(conv.last_message.content) || conv.last_message.content || 'Message';
+    const content = conv.last_message.content;
+    const card = messagePreview(content);
+    if (card) return card;
+    if (typeof content === "string" && content.includes("ether-card:")) return "sent you something";
+    return content || "Message";
   };
 
   const filteredConversations = conversations.filter(conv => {

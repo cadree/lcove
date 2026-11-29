@@ -22,10 +22,10 @@ test("a share card round-trips and a note stays separate", () => {
 });
 
 test("a conversation preview names the shared card", () => {
-  assert.equal(messagePreview(encodeShareCard(card)), "Shared a post");
-  assert.equal(messagePreview(encodeShareCard({ ...card, kind: "reel" })), "Shared a reel");
-  assert.equal(messagePreview(`note\n${encodeShareCard({ ...card, kind: "reel" })}`), "Shared a reel");
-  assert.equal(messagePreview("ether-card:{not json"), "Shared a post");
+  assert.equal(messagePreview(encodeShareCard(card)), "sent a post: Ada");
+  assert.equal(messagePreview(encodeShareCard({ ...card, kind: "reel" })), "shared a reel: Ada");
+  assert.equal(messagePreview(`note\n${encodeShareCard({ ...card, kind: "reel" })}`), "note");
+  assert.equal(messagePreview("ether-card:{not json"), "sent you something");
   assert.equal(messagePreview("See you tonight"), null);
 });
 

@@ -17,7 +17,7 @@ test("party card round-trips through a chat message and keeps the first song for
   assert.equal(back.href, `/party/${PARTY}`);
   assert.equal(back.source, "ether");
   assert.equal(listenFallbackText(back), "Listening party: Night Drive by Nova Lane");
-  assert.equal(messagePreview(encodeListenCard(card)), "Listening party");
+  assert.equal(messagePreview(encodeListenCard(card)), "invited you to a listening party: Night Drive");
 });
 
 test("party card drops unsafe artwork and a forged party id", () => {
@@ -121,7 +121,7 @@ test("start time input: bounds and parsing", () => {
 
 test("party chat shows text as is and never the raw card payload", () => {
   const card = encodeListenCard(partyCard({ partyId: PARTY, kind: "album", hostId: "h", title: "Night Drive", artist: "A", firstTrackId: "t1" }));
-  assert.deepEqual(partyChatLine(card, false), { text: "Listening party", card: true });
+  assert.deepEqual(partyChatLine(card, false), { text: "invited you to a listening party: Night Drive", card: true });
   assert.deepEqual(partyChatLine(`Tonight at 9\n${card}`, false), { text: "Tonight at 9", card: true });
   assert.deepEqual(partyChatLine("see you there", false), { text: "see you there", card: false });
   assert.deepEqual(partyChatLine(null, true), { text: "Sent a photo", card: false });

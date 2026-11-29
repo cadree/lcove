@@ -1,3 +1,4 @@
+import { containsEtherCard, etherCardPreview } from "../../supabase/functions/_shared/ether-card-preview.mjs";
 /**
  * How a like appears in Notifications.
  * A story like has data.story_id and no post_id. A post like has data.post_id.
@@ -161,7 +162,8 @@ export function notificationDisplay(
       thumbIsVideo: Boolean(thumbUrl && isVideo(mediaType, thumbUrl)),
     };
   }
-  const detail = notification.body?.trim() || null;
+  const raw = notification.body?.trim() || null;
+  const detail = raw && containsEtherCard(raw) ? (etherCardPreview(raw) ?? "sent you something") : raw;
   return {
     title: notification.title,
     detail: detail && detail !== notification.title ? detail : null,
