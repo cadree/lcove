@@ -258,13 +258,13 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
       style={keyboardPaddingStyle(keyboardInset)}
     >
       {/* Header stays in this column; safe-area padding is on the shell. */}
-      <div className="relative z-20 flex shrink-0 items-center gap-3 border-b border-border bg-background p-4">
-        <Button variant="ghost" size="icon" onClick={onBack} aria-label="Back to chats">
+      <div data-testid="chat-thread-header" className="relative z-20 flex shrink-0 items-center gap-2 bg-background px-2 py-1.5">
+        <Button variant="ghost" size="icon" onClick={onBack} aria-label="Back to chats" className="h-9 w-9 shrink-0">
           <ArrowLeft className="w-5 h-5" />
         </Button>
 
         <div className="relative">
-          <Avatar className="w-10 h-10 border-2 border-border/50">
+          <Avatar className="h-8 w-8 border border-border/50">
             <AvatarImage src={getConversationAvatar() || undefined} />
             <AvatarFallback className="bg-muted text-muted-foreground">
               {getConversationName().charAt(0).toUpperCase()}
@@ -325,7 +325,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           )}
           <ClickDropdownMenu
             trigger={
-              <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Chat options">
+              <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground" aria-label="Chat options">
                 <MoreVertical className="w-5 h-5" />
               </Button>
             }
@@ -465,7 +465,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
       )}
 
       {/* Messages */}
-      <div ref={messagesListRef} data-testid="chat-message-list" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-2">
+      <div ref={messagesListRef} data-testid="chat-message-list" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-1">
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
@@ -712,8 +712,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                 open={menuFor === msg.id}
                                 onOpenChange={(open) => setMenuFor(open ? msg.id : null)}
                                 trigger={
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label="Message options">
-                                    <MoreHorizontal className="h-4 w-4" />
+                                  <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" aria-label="Message options">
+                                    <MoreHorizontal className="h-3.5 w-3.5" />
                                   </Button>
                                 }
                               >
@@ -771,11 +771,11 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-8 w-8 text-muted-foreground"
+                                className="h-6 w-6 text-muted-foreground"
                                 aria-label="Report message"
                                 onClick={() => setReportMessageId(msg.id)}
                               >
-                                <Flag className="h-4 w-4" />
+                                <Flag className="h-3.5 w-3.5" />
                               </Button>
                             )}
                           </div>

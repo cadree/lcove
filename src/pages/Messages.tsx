@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { MessageCircle, ArrowLeft } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
+import { isIosApp } from '@/lib/platform';
 import ConversationList from '@/components/messages/ConversationList';
 import { MessageRequests } from '@/components/messages/MessageRequests';
 import ChatView from '@/components/messages/ChatView';
@@ -61,6 +62,12 @@ const Messages = () => {
     document.documentElement.classList.add('ether-thread-open');
     return () => document.documentElement.classList.remove('ether-thread-open');
   }, [selectedConversation]);
+
+  useEffect(() => {
+    if (!isIosApp()) return;
+    document.documentElement.classList.add('ether-ios-native');
+    return () => document.documentElement.classList.remove('ether-ios-native');
+  }, []);
 
   if (!user) {
     return (

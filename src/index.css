@@ -1831,6 +1831,12 @@ html.ether-thread-open #root > .min-h-screen.bg-background {
 .ether-thread-shell {
   padding-top: env(safe-area-inset-top, 0px);
 }
+/* Native iOS already insets the WebView (capacitor ios.contentInset: "always").
+   Adding the same safe-area here leaves a second empty band above the header.
+   Changing contentInset itself requires an App Store / TestFlight build. */
+html.ether-ios-native .ether-thread-shell {
+  padding-top: 0;
+}
 
 /* Explore match deck: transform and opacity only, so iPhone composites every frame. */
 .match-card {
