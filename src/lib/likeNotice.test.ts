@@ -121,3 +121,13 @@ test("an expired story opens the profile, a live story opens on that story", () 
   assert.equal(storyStartIndex([{ id: "older" }, { id: storyId }, { id: "newer" }], storyId), 1);
   assert.equal(storyStartIndex([{ id: "older" }], "missing"), 0);
 });
+
+test("the inbox does not show a raw ether-card body from an older message notice", () => {
+  const shown = notificationDisplay({
+    ...message,
+    title: "Cadre",
+    body: 'ether-card:{"kind":"listen","session":"09bd2855-8788-4972-a97d-88128838e38c","hostId":"db971d12-6b59-4cca-af17-96adc6cd486a","source":"ether","title":"Alone","artist":"Cadre","href":"/profile/x/music","trackId":"t1","party":"09bd2855-8788-4972-a97d-88128838e38c","partyKind":"track"}',
+  });
+  assert.equal(shown.title, "Cadre");
+  assert.equal(shown.detail, "invited you to a listening party: Alone");
+});

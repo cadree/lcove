@@ -22,7 +22,7 @@ test("a Listen together card survives the DM round trip and reads well in the ch
   assert.equal(note, "see you there");
   assert.equal(card, null);
   assert.deepEqual(listen, { ...ether, url: undefined });
-  assert.equal(messagePreview(content), "Listen together");
+  assert.equal(messagePreview(content), "see you there");
 });
 
 test("streaming cards are link-only and must point at the real service", () => {
@@ -30,7 +30,7 @@ test("streaming cards are link-only and must point at the real service", () => {
   const back = decodeListenCard(encodeListenCard(spotify))!;
   assert.equal(back.url, "https://open.spotify.com/track/abc");
   assert.equal(back.trackId, undefined);
-  assert.equal(messagePreview(encodeListenCard(spotify)), "Shared a song");
+  assert.equal(messagePreview(encodeListenCard(spotify)), "shared a song: Neon Dreams");
   assert.equal(decodeListenCard(encodeListenCard({ ...spotify, url: "https://evil.example/track" })), null);
   assert.equal(decodeListenCard(encodeListenCard({ ...spotify, url: "javascript:alert(1)" })), null);
 });

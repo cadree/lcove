@@ -1,4 +1,5 @@
 import { decodeListenCard, type ListenCard } from "./listenTogether.ts";
+import { containsEtherCard, etherCardPreview } from "../../supabase/functions/_shared/ether-card-preview.mjs";
 
 export type ShareCardKind = "post" | "story" | "project" | "reel";
 
@@ -42,21 +43,10 @@ export function decodeShareCard(line: string): ShareCard | null {
   }
 }
 
-const SHARE_LABEL: Record<ShareCardKind, string> = {
-  post: "Shared a post",
-  reel: "Shared a reel",
-  story: "Shared a story",
-  project: "Shared a project",
-};
-
 /** Conversation-list line. Never returns the raw ether-card payload. */
 export function messagePreview(content: string | null) {
-  if (!content || !content.includes(PREFIX)) return null;
-  const { card, listen } = splitShareMessage(content);
-  if (listen) return listen.party ? "Listening party" : listen.source === "ether" ? "Listen together" : "Shared a song";
-  if (card?.kind === "reel") return SHARE_LABEL.reel;
-  if (card) return SHARE_LABEL[card.kind];
-  return SHARE_LABEL.post;
+  if (!containsEtherCard(content)) return null;
+  return etherCardPreview(content) ?? "sent you something";
 }
 
 export function splitShareMessage(content: string | null) {

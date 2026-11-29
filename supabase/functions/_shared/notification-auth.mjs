@@ -4,6 +4,8 @@
  * come from those rows, never from a request body.
  */
 
+import { messageNoticePreview } from "./ether-card-preview.mjs";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isUuid(value) {
@@ -36,12 +38,7 @@ export function singleLine(value, max = 140) {
 }
 
 export function messagePreview(message) {
-  const content = typeof message?.content === "string" ? message.content.replace(/\s+/g, " ").trim() : "";
-  if (content) return content.length > 140 ? content.slice(0, 140) : content;
-  const media = message?.media_type;
-  if (media === "video") return "Sent a video";
-  if (media === "image" || media === "photo") return "Sent a photo";
-  return "Sent a message";
+  return messageNoticePreview(message);
 }
 
 function deny(status, error) {

@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jwtSubject, requestRole, requireUserOrService } from "../_shared/require-caller.ts";
 import { chatAlertChannels } from "../_shared/project-collaborations.mjs";
+import { messageNoticePreview } from "../_shared/ether-card-preview.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -105,13 +106,7 @@ serve(async (req) => {
       .eq("user_id", message.sender_id)
       .maybeSingle();
     const senderName = senderProfile?.display_name || "Someone";
-    const preview = message.content
-      ? String(message.content).slice(0, 140)
-      : message.media_type === "video"
-        ? "Sent a video"
-        : message.media_type === "image"
-          ? "Sent a photo"
-          : "Sent a message";
+    const preview = messageNoticePreview(message);
 
     const { data: conversation } = await supabase
       .from("conversations")
