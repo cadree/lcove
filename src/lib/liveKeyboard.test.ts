@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { COMPOSER_GAP_PX, composerBottomPad, keyboardPaddingStyle, liveKeyboardInset, pinMessageListToEnd } from "./liveKeyboard.ts";
+import { COMPOSER_FIELD_MAX_PX, COMPOSER_FIELD_MIN_PX, COMPOSER_GAP_PX, composerBottomPad, composerFieldHeight, keyboardPaddingStyle, liveKeyboardInset, pinMessageListToEnd, pinMessageListToLatest } from "./liveKeyboard.ts";
 
 describe("live keyboard inset", () => {
   it("pads by the keyboard height and ignores a closed keyboard", () => {
@@ -53,3 +53,25 @@ describe("composer bottom padding", () => {
   });
 });
 
+
+describe("composer field height", () => {
+  it("stays one line for empty or short text and caps at five lines", () => {
+    assert.equal(composerFieldHeight(0), COMPOSER_FIELD_MIN_PX);
+    assert.equal(composerFieldHeight(20), COMPOSER_FIELD_MIN_PX);
+    assert.equal(composerFieldHeight(36), COMPOSER_FIELD_MIN_PX);
+    assert.equal(composerFieldHeight(60), 60);
+    assert.equal(composerFieldHeight(132), COMPOSER_FIELD_MAX_PX);
+    assert.equal(composerFieldHeight(200), COMPOSER_FIELD_MAX_PX);
+    assert.equal(composerFieldHeight(Number.NaN), COMPOSER_FIELD_MIN_PX);
+    assert.equal(COMPOSER_FIELD_MAX_PX, 132);
+  });
+});
+
+describe("pin to latest", () => {
+  it("pins even when the keyboard is closed, so a growing field keeps the last message in view", () => {
+    const list = { scrollHeight: 800, scrollTop: 120 };
+    assert.equal(pinMessageListToLatest(list), true);
+    assert.equal(list.scrollTop, 800);
+    assert.equal(pinMessageListToLatest(null), false);
+  });
+});

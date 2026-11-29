@@ -1794,8 +1794,8 @@ html[data-keyboard-pad] body {
 html.ether-thread-open,
 html.ether-thread-open body,
 html.ether-thread-open #root {
-  height: 100%;
-  max-height: 100%;
+  height: var(--thread-frame-extent, 100%);
+  max-height: var(--thread-frame-extent, 100%);
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -1812,7 +1812,7 @@ html.ether-thread-open[data-keyboard-pad] body {
   padding-bottom: 0;
 }
 html.ether-thread-open body {
-  height: 100% !important;
+  height: var(--thread-frame-extent, 100%) !important;
 }
 
 /* A project chat opens with its Command Center expanded, and the panel never
@@ -1824,8 +1824,8 @@ html[data-keyboard-open] .ether-thread-shell .ether-project-panel:not(:focus-wit
 }
 html.ether-thread-open #root > .min-h-screen.bg-background {
   min-height: 0 !important;
-  height: 100% !important;
-  max-height: 100% !important;
+  height: var(--thread-frame-extent, 100%) !important;
+  max-height: var(--thread-frame-extent, 100%) !important;
   overflow: hidden !important;
 }
 .ether-thread-shell {

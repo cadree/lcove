@@ -1,7 +1,8 @@
 import { callRpc } from '@/lib/rpc';
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { keyboardPaddingStyle, pinMessageListToEnd } from '@/lib/liveKeyboard';
+import { pinMessageListToEnd, pinMessageListToLatest } from '@/lib/liveKeyboard';
 import { useNativeKeyboardInset } from '@/hooks/useNativeKeyboardInset';
+import { useThreadShellStyle } from '@/hooks/useThreadShellStyle';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -80,6 +81,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesListRef = useRef<HTMLDivElement>(null);
   const keyboardInset = useNativeKeyboardInset();
+  const threadShellStyle = useThreadShellStyle();
   const [playingAudio, setPlayingAudio] = useState<string | null>(null);
   const [showProjectInfo, setShowProjectInfo] = useState(false);
   const [reportMessageId, setReportMessageId] = useState<string | null>(null);
@@ -168,11 +170,31 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
   // The keyboard overlays the page; it must not shrink this column (see
   // html.ether-thread-open in index.css, which holds off the body padding and
-  // Capacitor's body resize). This shell is the only thing that pads for it.
-  // The composer keeps its own safe-area pad.
+  // Capacitor's body resize). The shell follows the visual viewport (and
+  // pads or sizes itself for the keyboard). The composer keeps its own
+  // safe-area pad.
   useEffect(() => {
     pinMessageListToEnd(messagesListRef.current, keyboardInset);
   }, [keyboardInset]);
+
+  // Keep the latest message in view as the composer grows or the shell
+  // resizes to follow the visual viewport.
+  useEffect(() => {
+    pinMessageListToLatest(messagesListRef.current);
+  }, [threadShellStyle]);
+
+  useEffect(() => {
+    const list = messagesListRef.current;
+    if (!list) return;
+    const shell = list.closest(".ether-thread-shell");
+    const composer = shell?.querySelector("[data-testid=message-composer]");
+    const pin = () => pinMessageListToLatest(list);
+    const observer = new ResizeObserver(pin);
+    observer.observe(list);
+    if (composer) observer.observe(composer);
+    if (shell && shell !== list) observer.observe(shell);
+    return () => observer.disconnect();
+  }, [conversationId]);
 
   // Mark messages as read when viewing
   useEffect(() => {
@@ -255,7 +277,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   return (
     <div
       className="ether-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden bg-background"
-      style={keyboardPaddingStyle(keyboardInset)}
+      style={threadShellStyle}
     >
       {/* Header stays in this column; safe-area padding is on the shell. */}
       <div data-testid="chat-thread-header" className="relative z-20 flex shrink-0 items-center gap-2 bg-background px-2 py-1.5">

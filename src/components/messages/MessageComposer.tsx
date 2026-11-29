@@ -1,10 +1,10 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { MAX_MESSAGE_PHOTOS, planAttachment, removePhoto, type Attachment } from '@/lib/messagePhotos';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Image, Camera, Mic, X, Loader2, Smile, Paperclip, Reply } from 'lucide-react';
 import { useNativeKeyboardInset } from '@/hooks/useNativeKeyboardInset';
-import { composerBottomPad } from '@/lib/liveKeyboard';
+import { composerBottomPad, composerFieldHeight } from '@/lib/liveKeyboard';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -50,6 +50,14 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
   useEffect(() => {
     if (replyTo) textareaRef.current?.focus();
   }, [replyTo]);
+
+  // Grow with the draft up to five lines, then scroll inside the field.
+  useLayoutEffect(() => {
+    const field = textareaRef.current;
+    if (!field) return;
+    field.style.height = "0px";
+    field.style.height = `${composerFieldHeight(field.scrollHeight)}px`;
+  }, [content]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files ?? []);
@@ -212,7 +220,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
 
       {/* One full-width pill: pink camera on the left, Message... left-aligned, attach and emoji on the right. Send replaces those right icons. */}
       <div className="relative flex items-end">
-        <div className="flex min-h-9 min-w-0 flex-1 items-end rounded-full border-0 bg-muted py-0 pl-0.5 pr-0.5 shadow-none">
+        <div className="flex min-h-9 min-w-0 flex-1 items-end rounded-[1.75rem] border-0 bg-muted py-0 pl-0.5 pr-0.5 shadow-none">
           <Button
             type="button"
             size="icon"
@@ -228,8 +236,9 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
             value={content}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
-            className="min-h-9 max-h-32 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-left shadow-none placeholder:text-left hover:border-transparent focus-visible:border-transparent focus-visible:ring-0"
+            className="min-h-9 max-h-[132px] min-w-0 flex-1 resize-none overflow-x-hidden overflow-y-auto whitespace-pre-wrap break-words border-0 bg-transparent px-2 py-1.5 text-left shadow-none placeholder:text-left hover:border-transparent focus-visible:border-transparent focus-visible:ring-0"
             rows={1}
+            wrap="soft"
           />
           {canSend ? (
             <Button

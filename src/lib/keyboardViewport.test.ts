@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nativeKeyboardVisibleHeight, needsReveal, revealDelta, webKeyboardInset } from "./keyboardViewport.ts";
+import { nativeKeyboardVisibleHeight, needsReveal, revealDelta, threadFrameExtent, threadShellStyle, webKeyboardInset } from "./keyboardViewport.ts";
 import { feedVideoSource } from "./videoWindow.ts";
 
 test("keyboard height comes from the visual viewport, ignoring toolbar jitter", () => {
@@ -51,4 +51,37 @@ test("the submit button rides along with the focused field when both fit", async
   assert.deepEqual(revealTarget(field, { top: 100, bottom: 144 }, 450), field);
   // On a 508px visible area the pair needs a scroll that shows the button too.
   assert.ok(revealDelta(revealTarget({ top: 430, bottom: 474 }, { top: 500, bottom: 548 }, 508), 0, 508) >= 60);
+});
+
+test("the thread shell follows a visual-viewport pan and does not subtract the keyboard twice", () => {
+  // iOS panned the focused composer to the top of the visual area.
+  assert.deepEqual(threadShellStyle(462, 508, 844, 336), {
+    position: "fixed",
+    top: 462,
+    left: 0,
+    width: "100%",
+    height: 508,
+  });
+  // Same pan when the web inset reports 0 (window already matches the visual height).
+  assert.deepEqual(threadShellStyle(462, 508, 844, 0), {
+    position: "fixed",
+    top: 462,
+    left: 0,
+    width: "100%",
+    height: 508,
+  });
+  // Overlay keyboard, no pan: pad once, same as today.
+  assert.deepEqual(threadShellStyle(0, 844, 844, 336), { paddingBottom: 336 });
+  // resize:body already shrank the visual viewport; do not pad again.
+  assert.deepEqual(threadShellStyle(0, 508, 844, 336), { height: 508 });
+  // Keyboard closed.
+  assert.deepEqual(threadShellStyle(0, 844, 844, 0), {});
+  assert.deepEqual(threadShellStyle(Number.NaN, Number.NaN, Number.NaN, Number.NaN), {});
+
+  // A 462px pan on an 844px window would put a 508px shell at 970.
+  assert.equal(threadFrameExtent(462, 508, 844, 336), 970);
+  // No pan, or a pan that still fits, leaves the document alone.
+  assert.equal(threadFrameExtent(0, 508, 844, 336), undefined);
+  assert.equal(threadFrameExtent(200, 508, 844, 336), undefined);
+  assert.equal(threadFrameExtent(0, 844, 844, 0), undefined);
 });
