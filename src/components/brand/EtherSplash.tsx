@@ -3,7 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import wordmark from "@/assets/ether-wordmark-splash.webp";
 import { splashIntroMs } from "@/lib/etherSplash";
-import { SPLASH_LIFT_MS, SPLASH_MAX_WAIT_MS, onFirstScreenReady, splashLiftDelay } from "@/lib/bootReady";
+import { SPLASH_MAX_WAIT_MS, onFirstScreenReady, splashLiftDelay, splashLiftMs } from "@/lib/bootReady";
 import { NATIVE_HIDE_FADE_MS, SPLASH_MARK_WIDTH_CSS, applySplashHandoff } from "@/lib/splashHandoff";
 import { shotSessionEnabled } from "@/lib/shotSession";
 
@@ -25,6 +25,7 @@ export function EtherSplash() {
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nativeHandoff = typeof window !== "undefined" && Capacitor.isNativePlatform();
   const introMs = splashIntroMs({ reduced, nativeHandoff });
+  const liftMs = splashLiftMs({ reduced });
 
   useLayoutEffect(() => {
     applySplashHandoff();
@@ -74,12 +75,14 @@ export function EtherSplash() {
     const lift = () => {
       if (lifted) return;
       lifted = true;
-      document.getElementById("boot-splash")?.classList.add("is-lifting");
+      const boot = document.getElementById("boot-splash");
+      boot?.style.setProperty("--splash-lift-ms", `${liftMs}ms`);
+      boot?.classList.add("is-lifting");
       setLifting(true);
       removeTimer = window.setTimeout(() => {
         document.getElementById("boot-splash")?.remove();
         setGone(true);
-      }, SPLASH_LIFT_MS + 40);
+      }, liftMs + 40);
     };
     const stopWaiting = onFirstScreenReady(() => {
       const delay = splashLiftDelay({
@@ -98,7 +101,7 @@ export function EtherSplash() {
       window.clearTimeout(removeTimer);
       window.clearTimeout(capTimer);
     };
-  }, [introMs, skip]);
+  }, [introMs, liftMs, skip]);
 
   if (hasBoot || gone || skip) return null;
 

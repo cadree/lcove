@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   SPLASH_HOLD_MS,
+  SPLASH_LIFT_MS,
   SPLASH_MAX_WAIT_MS,
   SPLASH_REDUCED_HOLD_MS,
+  SPLASH_REDUCED_LIFT_MS,
   landingHeld,
   markFirstScreenReady,
   onFirstScreenReady,
   splashLiftDelay,
+  splashLiftMs,
 } from "./bootReady.ts";
 
 describe("splashLiftDelay", () => {
@@ -27,6 +30,12 @@ describe("splashLiftDelay", () => {
   });
   it("gives up at the cap so a stuck app cannot hold the splash", () => {
     assert.equal(splashLiftDelay({ elapsedMs: SPLASH_MAX_WAIT_MS, ready: false, reduced: false }), 0);
+  });
+  it("uses a shorter opacity-only lift when motion is reduced", () => {
+    assert.equal(splashLiftMs({ reduced: false }), SPLASH_LIFT_MS);
+    assert.equal(splashLiftMs({ reduced: true }), SPLASH_REDUCED_LIFT_MS);
+    assert.equal(SPLASH_LIFT_MS, 600);
+    assert.ok(SPLASH_REDUCED_LIFT_MS < SPLASH_LIFT_MS);
   });
 });
 
