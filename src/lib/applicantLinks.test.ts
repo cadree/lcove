@@ -4,6 +4,7 @@ import {
   applicantLinksError,
   applicantSocialLabel,
   applicantSocialUrl,
+  listPublicSocialLinks,
   normalizeApplicantLink,
   openExternalHttpUrl,
   onExternalHttpUrlClick,
@@ -73,4 +74,28 @@ test("openExternalHttpUrl only opens a safe http(s) tab", () => {
     if (original) (globalThis as { window: typeof original }).window = original;
     else delete (globalThis as { window?: unknown }).window;
   }
+});
+
+test("listPublicSocialLinks keeps only safe http(s) URLs in a stable order", () => {
+  assert.deepEqual(listPublicSocialLinks(null), []);
+  assert.deepEqual(listPublicSocialLinks({ instagram: "  " }), []);
+  const links = listPublicSocialLinks({
+    website: "portfolio.example.com",
+    instagram: "@ada",
+    twitter: "@ada",
+    social_profile: "https://instagram.com/ada",
+    tiktok: "javascript:alert(1)",
+    youtube: "@StudioName",
+    linkedin: "ada-loves",
+    extra: "https://evil.example",
+  });
+  assert.deepEqual(links.map((link) => link.key), ["instagram", "twitter", "youtube", "linkedin", "website"]);
+  assert.equal(links[0].href, "https://instagram.com/ada");
+  assert.equal(links[0].label, "Instagram");
+  assert.equal(links.find((link) => link.key === "twitter")?.href, "https://x.com/ada");
+  assert.equal(links.find((link) => link.key === "website")?.href, "https://portfolio.example.com/");
+  assert.equal(links.find((link) => link.key === "website")?.label, "Website");
+  assert.equal(links.some((link) => link.key === "social_profile"), false);
+  assert.equal(links.some((link) => link.key === "tiktok"), false);
+  assert.equal(links.some((link) => link.key === "extra"), false);
 });

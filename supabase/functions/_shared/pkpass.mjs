@@ -232,7 +232,7 @@ export function passImages() {
   ];
 }
 
-/** Ether ID icons only. No logo image, so the pass does not show the old pink bar. */
+/** Ether ID lock-screen icons. The stack header wordmark is etherIdLogoFiles() in the art module, not solidPng. */
 export function etherIdPassImages() {
   return [
     { name: "icon.png", data: etherMarkPng(29, 29) },

@@ -17,6 +17,13 @@ export const STRIP_FILES = [
   { name: "strip@3x.png", width: 1125, height: 432, factor: 2 },
 ];
 
+// Wallet stack header. 160×50 points, drawn at 6× like the strip.
+export const LOGO_FILES = [
+  { name: "logo.png", width: 160, height: 50, factor: 6 },
+  { name: "logo@2x.png", width: 320, height: 100, factor: 3 },
+  { name: "logo@3x.png", width: 480, height: 150, factor: 2 },
+];
+
 const WARM = [16, 14, 12];
 const INK = [8, 8, 10];
 const CREAM = [236, 231, 220];
@@ -509,9 +516,9 @@ function renderStrip(fonts, copy, photo) {
   return buf;
 }
 
-function downsample(src, factor) {
-  const dw = WIDTH / factor;
-  const dh = HEIGHT / factor;
+function downsample(src, srcW, srcH, factor) {
+  const dw = srcW / factor;
+  const dh = srcH / factor;
   const out = new Uint8Array(dw * dh * 4);
   const area = factor * factor;
   for (let y = 0; y < dh; y += 1) {
@@ -523,7 +530,7 @@ function downsample(src, factor) {
       const y0 = y * factor;
       const x0 = x * factor;
       for (let sy = 0; sy < factor; sy += 1) {
-        let index = ((y0 + sy) * WIDTH + x0) * 4;
+        let index = ((y0 + sy) * srcW + x0) * 4;
         for (let sx = 0; sx < factor; sx += 1) {
           r += src[index];
           g += src[index + 1];
@@ -540,6 +547,62 @@ function downsample(src, factor) {
     }
   }
   return out;
+}
+
+
+function renderLogo(fonts) {
+  const width = 160 * SCALE;
+  const height = 50 * SCALE;
+  const buf = new Uint8Array(width * height * 4);
+  fillRect(buf, width, height, 0, 0, width, height, WARM);
+  const run = fit(fonts, "serif", "ETHER", 22 * SCALE, 16 * SCALE, 0.08, CREAM, width - 12 * SCALE);
+  markRedE(run);
+  const ink = inkExtent(run);
+  const padX = 6 * SCALE;
+  const topY = Math.round((height - (ink.bottom - ink.top)) / 2);
+  const placed = placeRun(run, padX - ink.left, topY);
+  paintRun(buf, width, height, placed.run, placed.x, placed.baseline);
+  return { buf, width, height, ink: placed.ink };
+}
+
+/**
+ * Brand wordmark for the Wallet stack header. Cream ETHER with the red
+ * second E, on the same warm black as the pass. No logoText — that would
+ * duplicate the mark.
+ */
+export async function etherIdLogoFiles() {
+  const fonts = await loadFonts();
+  const encode = await pngEncode();
+  const { buf, width, height } = renderLogo(fonts);
+  return LOGO_FILES.map((file) => ({
+    name: file.name,
+    data: encode({
+      width: file.width,
+      height: file.height,
+      data: downsample(buf, width, height, file.factor),
+      depth: 8,
+      channels: 4,
+    }),
+  }));
+}
+
+/** Warm-black 160×50 header with no wordmark. Used for before/after mocks. */
+export async function etherIdLogoBlankFiles() {
+  const encode = await pngEncode();
+  const width = 160 * SCALE;
+  const height = 50 * SCALE;
+  const buf = new Uint8Array(width * height * 4);
+  fillRect(buf, width, height, 0, 0, width, height, WARM);
+  return LOGO_FILES.map((file) => ({
+    name: file.name,
+    data: encode({
+      width: file.width,
+      height: file.height,
+      data: downsample(buf, width, height, file.factor),
+      depth: 8,
+      channels: 4,
+    }),
+  }));
 }
 
 /**
@@ -568,7 +631,7 @@ export async function etherIdStripFiles(card, avatarBytes) {
     data: encode({
       width: file.width,
       height: file.height,
-      data: downsample(canvas, file.factor),
+      data: downsample(canvas, WIDTH, HEIGHT, file.factor),
       depth: 8,
       channels: 4,
     }),

@@ -5,7 +5,7 @@ import { missingWalletSecrets, walletConfigured, PUSH_SECRET_NAME, matchEtherIdR
 import { etherIdPassJson } from "../_shared/ether-id-pass-json.mjs";
 import { issuePassLink, passLinkParts, verifyPassLink } from "../_shared/ether-id-pass-link.mjs";
 import { fetchEtherIdAvatar } from "../_shared/ether-id-pass-photo.mjs";
-import { etherIdStripFiles } from "../_shared/ether-id-pass-art.mjs";
+import { etherIdLogoFiles, etherIdStripFiles } from "../_shared/ether-id-pass-art.mjs";
 import { buildPkpass, etherIdPassImages } from "../_shared/pkpass.mjs";
 import { pushPassUpdate, signApnsJwt } from "../_shared/apns.mjs";
 
@@ -90,10 +90,12 @@ async function signedPass(card: Record<string, unknown>, passRow: {
   });
   const avatar = await fetchEtherIdAvatar(card.avatar_url);
   const strips = await etherIdStripFiles(card, avatar);
+  const logos = await etherIdLogoFiles();
   const bytes = await buildPkpass(
     [
       { name: "pass.json", data: JSON.stringify(pass) },
       ...etherIdPassImages(),
+      ...logos,
       ...strips,
     ],
     {
