@@ -182,7 +182,7 @@ const Feed = () => {
   });
   const visiblePosts = lanePosts.slice(0, shown);
   return <PageLayout>
-      <div className="px-4 sm:px-6 pt-3">
+      <div className="mx-auto w-full max-w-[540px] px-4 sm:px-6 pt-3" data-testid="home-feed-column">
         <header className="mb-3 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex min-w-0 items-center gap-2">
             <Link to="/feed" className="inline-flex min-h-11 shrink-0 items-center" aria-label="Ether home">
