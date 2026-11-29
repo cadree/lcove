@@ -1103,6 +1103,7 @@ button.novi-peek:focus-visible {
   }
 }
 
+/* Launch splash: glow breath, then a 5% zoom-through dissolve into the first screen. */
 .ether-splash {
   position: fixed;
   inset: 0;
@@ -1118,13 +1119,13 @@ button.novi-peek:focus-visible {
   width: min(calc(100vh * 1046 / 2732 * 840 / 800), 26rem);
   height: auto;
   max-width: 100%;
-  animation: ether-splash-intro 1000ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
+  animation: ether-splash-intro 720ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
 }
 
-/* The native LaunchScreen already shows the mark. Pulse only; never fade in from 0. */
+/* The native LaunchScreen already shows the mark. Glow breath only; never fade in from 0. */
 .ether-splash.is-native .ether-splash-mark {
-  animation-name: ether-splash-pulse;
-  animation-duration: 720ms;
+  animation-name: ether-splash-breath;
+  animation-duration: 480ms;
 }
 
 .ether-splash.is-reduced .ether-splash-mark {
@@ -1146,7 +1147,22 @@ html.ether-splash-inset #boot-splash img {
 
 /* Added by EtherSplash once the first screen is ready and the intro has finished. */
 .ether-splash.is-lifting {
-  animation: ether-splash-lift 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ether-splash-lift var(--splash-lift-ms, 600ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ether-splash.is-lifting .ether-splash-mark {
+  animation: ether-splash-lift-mark var(--splash-lift-ms, 600ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html.ether-splash-inset .ether-splash.is-lifting .ether-splash-mark,
+html.ether-splash-inset #boot-splash.is-lifting img {
+  animation-name: ether-splash-lift-mark-inset;
+}
+
+.ether-splash.is-reduced.is-lifting .ether-splash-mark,
+.ether-splash.is-reduced.is-lifting #boot-splash img,
+html.ether-splash-inset .ether-splash.is-reduced.is-lifting .ether-splash-mark {
+  animation: none;
 }
 
 @keyframes ether-splash-fade-in {
@@ -1158,15 +1174,15 @@ html.ether-splash-inset #boot-splash img {
   }
 }
 
-@keyframes ether-splash-pulse {
+@keyframes ether-splash-breath {
   0%,
   100% {
     opacity: 1;
     filter: brightness(1);
   }
   50% {
-    opacity: 0.82;
-    filter: brightness(1.08);
+    opacity: 1;
+    filter: brightness(1.06) drop-shadow(0 0 12px rgba(255, 92, 163, 0.28));
   }
 }
 
@@ -1175,13 +1191,13 @@ html.ether-splash-inset #boot-splash img {
     opacity: 0;
     filter: brightness(1);
   }
-  28% {
+  33.333% {
     opacity: 1;
     filter: brightness(1);
   }
-  64% {
-    opacity: 0.82;
-    filter: brightness(1.08);
+  66.667% {
+    opacity: 1;
+    filter: brightness(1.06) drop-shadow(0 0 12px rgba(255, 92, 163, 0.28));
   }
   100% {
     opacity: 1;
@@ -1198,6 +1214,28 @@ html.ether-splash-inset #boot-splash img {
   }
 }
 
+@keyframes ether-splash-lift-mark {
+  from {
+    transform: scale(1);
+    filter: blur(0);
+  }
+  to {
+    transform: scale(1.05);
+    filter: blur(5px);
+  }
+}
+
+@keyframes ether-splash-lift-mark-inset {
+  from {
+    transform: translateY(calc((env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)) / 2)) scale(1);
+    filter: blur(0);
+  }
+  to {
+    transform: translateY(calc((env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)) / 2)) scale(1.05);
+    filter: blur(5px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ether-splash-mark {
     animation-name: ether-splash-fade-in;
@@ -1208,6 +1246,12 @@ html.ether-splash-inset #boot-splash img {
     animation: none;
     opacity: 1;
     filter: none;
+  }
+  .ether-splash.is-lifting {
+    --splash-lift-ms: 240ms;
+  }
+  .ether-splash.is-lifting .ether-splash-mark {
+    animation: none;
   }
 }
 

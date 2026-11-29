@@ -6,12 +6,18 @@
  */
 
 /** Default intro length when the caller has not passed one (web, no reduced motion). */
-export const SPLASH_HOLD_MS = 1000;
+export const SPLASH_HOLD_MS = 720;
 export const SPLASH_REDUCED_HOLD_MS = 200;
-/** The overlay fade itself. */
-export const SPLASH_LIFT_MS = 360;
+/** The overlay fade itself. A longer ease-out so the first screen is revealed, not cut. */
+export const SPLASH_LIFT_MS = 600;
+/** Reduced-motion exit: opacity only, no scale or blur. */
+export const SPLASH_REDUCED_LIFT_MS = 240;
 /** Never hold the splash past this, whatever the app is doing. */
 export const SPLASH_MAX_WAIT_MS = 4000;
+
+export function splashLiftMs(input: { reduced?: boolean } = {}): number {
+  return input.reduced ? SPLASH_REDUCED_LIFT_MS : SPLASH_LIFT_MS;
+}
 
 /**
  * How long to wait before starting the fade, or null to keep waiting.
