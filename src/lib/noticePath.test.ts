@@ -18,3 +18,12 @@ test("unknown types and odd paths open nothing", () => {
   assert.equal(noticePath({ type: "credit", data: null }), null);
   assert.equal(noticePath({ type: "credit" }), null);
 });
+
+test("listening party notices open the party page", () => {
+  const id = "fc763621-2cb7-45ae-b764-26d6708f936a";
+  assert.equal(noticePath({ type: "listening_party", data: { url: `/party/${id}`, party_id: id } }), `/party/${id}`);
+  assert.equal(noticePath({ type: "listening_party", data: { path: `/party/${id}` } }), `/party/${id}`);
+  assert.equal(noticePath({ type: "listening_party", data: { url: "https://etherbylcove.com/party/"+id } }), null);
+  assert.equal(noticePath({ type: "listening_party", data: { url: "/feed" } }), null);
+  assert.equal(noticePath({ type: "message", data: { url: `/party/${id}` } }), null);
+});

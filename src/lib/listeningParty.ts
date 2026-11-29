@@ -147,6 +147,22 @@ export function partyPhase(startsAt: string | null | undefined, now: number): Pa
   return now >= at - DOORS_MS ? "doors" : "early";
 }
 
+export const JOIN_LISTENING_PARTY_LABEL = "Join listening party";
+
+/** Label on the invite card button. */
+export function partyInviteButtonLabel(opts: { isHost: boolean; inThis: boolean }): string {
+  if (opts.isHost) return "Open party";
+  if (opts.inThis) return "Back to party";
+  return JOIN_LISTENING_PARTY_LABEL;
+}
+
+/** Guest can start listening now: the party is open, and it is live or has no start time. */
+export function partyIsJoinableNow(view: Pick<PartyView, "open" | "starts_at"> | null | undefined, now: number): boolean {
+  if (!view?.open) return false;
+  const phase = partyPhase(view.starts_at, now);
+  return phase === "unscheduled" || phase === "live";
+}
+
 /** "2d 3h", "1h 05m", "4m 09s", "12s". */
 export function countdownLabel(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));

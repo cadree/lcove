@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { albumPartyTracks, parsePartyView, partyChatLine, partyArtistLine, partyCard, partyGuestCount, partyStep } from "./listeningParty.ts";
+import { albumPartyTracks, parsePartyView, partyChatLine, partyArtistLine, partyCard, partyGuestCount, partyInviteButtonLabel, partyIsJoinableNow, partyStep } from "./listeningParty.ts";
 import { decodeListenCard, encodeListenCard, listenFallbackText } from "./listenTogether.ts";
 import { messagePreview } from "./shareCard.ts";
 import { partyUrlTtlSeconds } from "../../supabase/functions/_shared/listening-party.mjs";
@@ -127,4 +127,19 @@ test("party chat shows text as is and never the raw card payload", () => {
   assert.deepEqual(partyChatLine(null, true), { text: "Sent a photo", card: false });
   const view = parsePartyView({ id: PARTY, kind: "track", title: "T", host_id: "h", host_name: "H", open: true, tracks: [], guests: [], conversation_id: "c1" });
   assert.equal(view?.conversation_id, "c1");
+});
+
+test("the invite button says Join listening party for a guest", () => {
+  assert.equal(partyInviteButtonLabel({ isHost: false, inThis: false }), "Join listening party");
+  assert.equal(partyInviteButtonLabel({ isHost: true, inThis: false }), "Open party");
+  assert.equal(partyInviteButtonLabel({ isHost: false, inThis: true }), "Back to party");
+});
+
+test("a guest can join an open unscheduled or live party, not an ended or early one", () => {
+  const now = Date.parse("2026-11-29T17:22:00Z");
+  assert.equal(partyIsJoinableNow({ open: true, starts_at: null }, now), true);
+  assert.equal(partyIsJoinableNow({ open: true, starts_at: "2026-11-29T17:00:00Z" }, now), true);
+  assert.equal(partyIsJoinableNow({ open: true, starts_at: "2026-11-29T18:00:00Z" }, now), false);
+  assert.equal(partyIsJoinableNow({ open: false, starts_at: null }, now), false);
+  assert.equal(partyPhase(null, now), "unscheduled");
 });
