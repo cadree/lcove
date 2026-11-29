@@ -1,6 +1,6 @@
 import { useConversations } from "@/hooks/useConversations";
 import { toast } from "sonner";
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { MessageCircle, ArrowLeft } from 'lucide-react';
@@ -57,7 +57,9 @@ const Messages = () => {
 
   // Lock the document while a thread is open so the header cannot scroll
   // under the iOS status bar, and so only the message list scrolls.
-  useEffect(() => {
+  // useLayoutEffect applies this before paint, so a cold open from Messages
+  // does not get one frame of Capacitor body-resize / page scroll.
+  useLayoutEffect(() => {
     if (!selectedConversation) return;
     document.documentElement.classList.add('ether-thread-open');
     return () => document.documentElement.classList.remove('ether-thread-open');

@@ -20,8 +20,9 @@ export function KeyboardAvoider() {
     let disposed = false;
 
     const visible = () => {
-      const top = viewport?.offsetTop ?? 0;
-      const height = viewport?.height ?? window.innerHeight;
+      const live = window.visualViewport ?? viewport;
+      const top = live?.offsetTop ?? 0;
+      const height = live?.height ?? window.innerHeight;
       // With Keyboard.resize="body" the WebView can already be smaller.
       // Use the pre-keyboard height to avoid subtracting twice.
       return { top, height: nativeKeyboardVisibleHeight(height, fullHeight, nativeKeyboard) };
@@ -29,6 +30,12 @@ export function KeyboardAvoider() {
 
     let inset = 0;
     const reveal = () => {
+      // A DM thread pins its shell to the visual viewport. Scrolling the
+      // page or using scrollIntoView would throw the header off-screen.
+      if (document.documentElement.classList.contains("ether-thread-open")) {
+        if (window.scrollY) window.scrollTo(0, 0);
+        return;
+      }
       const focused = document.activeElement;
       if (!isTextEntry(focused)) return;
       const { top, height } = visible();
@@ -54,7 +61,8 @@ export function KeyboardAvoider() {
 
     const update = () => {
       if (!nativeKeyboard) fullHeight = window.innerHeight;
-      inset = nativeKeyboard || (viewport ? webKeyboardInset(window.innerHeight, viewport.height, viewport.offsetTop) : 0);
+      const live = window.visualViewport ?? viewport;
+      inset = nativeKeyboard || (live ? webKeyboardInset(window.innerHeight, live.height, live.offsetTop) : 0);
       root.style.setProperty("--keyboard-inset", `${inset}px`);
       root.toggleAttribute("data-keyboard-open", inset > 0);
       const focused = document.activeElement;
