@@ -126,7 +126,7 @@ export type PublicSocialLink = {
 /**
  * Public, http(s)-only links from a stored social_links object.
  * Handles become site URLs. Invalid or non-http values are dropped.
- * Duplicate hrefs (for example instagram and social_profile) appear once.
+ * Duplicate links (for example instagram and social_profile) appear once.
  */
 export function listPublicSocialLinks(
   links: Record<string, string | undefined> | null | undefined,
