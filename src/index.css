@@ -1114,17 +1114,79 @@ button.novi-peek:focus-visible {
   pointer-events: none;
 }
 
-/* Added by EtherSplash once the first screen is ready. */
-.ether-splash.is-lifting {
-  animation: ether-splash-lift 240ms linear forwards;
+.ether-splash-mark {
+  width: min(calc(100vh * 1046 / 2732 * 840 / 800), 26rem);
+  height: auto;
+  max-width: 100%;
+  animation: ether-splash-intro 1000ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
 }
 
-.ether-splash-mark {
-  animation: ether-splash-flicker linear forwards;
+/* The native LaunchScreen already shows the mark. Pulse only; never fade in from 0. */
+.ether-splash.is-native .ether-splash-mark {
+  animation-name: ether-splash-pulse;
+  animation-duration: 720ms;
 }
 
 .ether-splash.is-reduced .ether-splash-mark {
+  animation-name: ether-splash-fade-in;
+  animation-duration: 200ms;
+}
+
+.ether-splash.is-reduced.is-native .ether-splash-mark {
   animation: none;
+  opacity: 1;
+  filter: none;
+}
+
+/* contentInset "always" can inset the WebView; lift the mark to the window center. */
+html.ether-splash-inset .ether-splash-mark,
+html.ether-splash-inset #boot-splash img {
+  transform: translateY(calc((env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)) / 2));
+}
+
+/* Added by EtherSplash once the first screen is ready and the intro has finished. */
+.ether-splash.is-lifting {
+  animation: ether-splash-lift 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ether-splash-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ether-splash-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.82;
+    filter: brightness(1.08);
+  }
+}
+
+@keyframes ether-splash-intro {
+  0% {
+    opacity: 0;
+    filter: brightness(1);
+  }
+  28% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  64% {
+    opacity: 0.82;
+    filter: brightness(1.08);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
 }
 
 @keyframes ether-splash-lift {
@@ -1136,28 +1198,16 @@ button.novi-peek:focus-visible {
   }
 }
 
-@keyframes ether-splash-flicker {
-  0%,
-  9% {
-    opacity: 1;
-    filter: brightness(1);
+@media (prefers-reduced-motion: reduce) {
+  .ether-splash-mark {
+    animation-name: ether-splash-fade-in;
+    animation-duration: 200ms;
   }
-  20% {
-    opacity: 0.16;
-    filter: brightness(0.4);
-  }
-  32% {
+  html.ether-native .ether-splash-mark,
+  .ether-splash.is-native .ether-splash-mark {
+    animation: none;
     opacity: 1;
-    filter: brightness(1.12);
-  }
-  55% {
-    opacity: 1;
-    filter: brightness(1.28);
-  }
-  73%,
-  100% {
-    opacity: 1;
-    filter: brightness(1);
+    filter: none;
   }
 }
 

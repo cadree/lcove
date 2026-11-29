@@ -30,7 +30,12 @@ const config: CapacitorConfig = {
   appName: NATIVE_APP_NAME,
   webDir: "dist",
   ios: {
-    contentInset: "always",
+    // Takes effect only in the next App Store / TestFlight binary. Live
+    // updates cannot change this. "always" on 1.0.6 / 1.0.5 insets the
+    // WebView and is the main cause of the launch wordmark jumping down.
+    // Already queued for that native build; the web splash compensates on
+    // current binaries and stops once the viewport is full-screen.
+    contentInset: "never",
     preferredContentMode: "mobile",
     allowsLinkPreview: false,
   },
@@ -48,7 +53,7 @@ const config: CapacitorConfig = {
     },
     StatusBar: {
       style: "DARK",
-      backgroundColor: "#080808",
+      backgroundColor: "#08080A",
     },
     Keyboard: {
       resize: "body",

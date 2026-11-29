@@ -1,35 +1,64 @@
-export const POWER_MS = 880;
-export const REDUCED_MS = 320;
+export const FADE_IN_MS = 280;
+export const PULSE_MS = 720;
+export const REDUCED_FADE_IN_MS = 200;
 
-export type SplashFrame = { logo: number; brightness: number; veil: number };
+/** Web launch: fade in, then one soft pulse. */
+export const INTRO_MS = FADE_IN_MS + PULSE_MS;
+/** Native launch: the mark is already on screen, so only the pulse runs. */
+export const NATIVE_INTRO_MS = PULSE_MS;
+export const REDUCED_INTRO_MS = REDUCED_FADE_IN_MS;
+export const NATIVE_REDUCED_INTRO_MS = 0;
+
+/** Softest point of the pulse. Never a full blink. */
+export const PULSE_LOGO_FLOOR = 0.82;
+export const PULSE_BRIGHTNESS_PEAK = 1.08;
+
+export type SplashMotion = { reduced: boolean; nativeHandoff: boolean };
+
+export type SplashFrame = { logo: number; brightness: number };
 
 function mix(a: number, b: number, t: number) {
-  return a + (b - a) * t;
+  const p = Math.min(1, Math.max(0, t));
+  return a + (b - a) * p;
 }
 
-/** One short flicker, then the veil lifts. A warm load stays under a second and a half. */
-export function splashFrame(t: number, reduced: boolean): SplashFrame {
-  if (reduced) {
-    if (t <= 70) return { logo: 1, brightness: 1, veil: 1 };
-    const p = Math.min(1, (t - 70) / (REDUCED_MS - 70));
-    return { logo: 1, brightness: 1, veil: 1 - p };
+function easeInOut(t: number) {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+export function splashIntroMs(motion: SplashMotion): number {
+  if (motion.reduced) return motion.nativeHandoff ? NATIVE_REDUCED_INTRO_MS : REDUCED_INTRO_MS;
+  return motion.nativeHandoff ? NATIVE_INTRO_MS : INTRO_MS;
+}
+
+/** Mark opacity and brightness during the intro. The overlay fade is separate. */
+export function splashFrame(t: number, motion: SplashMotion = { reduced: false, nativeHandoff: false }): SplashFrame {
+  if (motion.reduced) {
+    if (motion.nativeHandoff) return { logo: 1, brightness: 1 };
+    if (t <= 0) return { logo: 0, brightness: 1 };
+    const p = Math.min(1, t / REDUCED_FADE_IN_MS);
+    return { logo: p, brightness: 1 };
   }
 
-  let logo = 1;
-  let brightness = 1;
-  if (t < 80) {
-    logo = 1;
-    brightness = 1;
-  } else if (t < 280) {
-    const p = (t - 80) / (280 - 80);
-    logo = p < 0.5 ? mix(1, 0.16, p / 0.5) : mix(0.16, 1, (p - 0.5) / 0.5);
-    brightness = p < 0.5 ? mix(1, 0.4, p / 0.5) : mix(0.4, 1.12, (p - 0.5) / 0.5);
-  } else if (t < 640) {
-    const p = (t - 280) / (640 - 280);
-    logo = 1;
-    brightness = p < 0.55 ? mix(1.12, 1.28, p / 0.55) : mix(1.28, 1, (p - 0.55) / 0.45);
+  if (motion.nativeHandoff) {
+    return pulseFrame(t);
   }
 
-  const veil = t < 640 ? 1 : Math.max(0, 1 - (t - 640) / (POWER_MS - 640));
-  return { logo, brightness, veil };
+  if (t <= 0) return { logo: 0, brightness: 1 };
+  if (t < FADE_IN_MS) {
+    return { logo: mix(0, 1, easeInOut(t / FADE_IN_MS)), brightness: 1 };
+  }
+  return pulseFrame(t - FADE_IN_MS);
+}
+
+function pulseFrame(t: number): SplashFrame {
+  if (t <= 0) return { logo: 1, brightness: 1 };
+  if (t >= PULSE_MS) return { logo: 1, brightness: 1 };
+  const p = easeInOut(t / PULSE_MS);
+  // One rise and fall: 0 → 1 → 0 over the pulse.
+  const hill = p < 0.5 ? p / 0.5 : 1 - (p - 0.5) / 0.5;
+  return {
+    logo: mix(1, PULSE_LOGO_FLOOR, hill),
+    brightness: mix(1, PULSE_BRIGHTNESS_PEAK, hill),
+  };
 }

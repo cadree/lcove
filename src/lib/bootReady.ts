@@ -5,23 +5,29 @@
  * first screen says when it is ready and the splash waits for it.
  */
 
-/** The flicker has finished by here. Same moment the old fixed veil began. */
-export const SPLASH_HOLD_MS = 640;
-export const SPLASH_REDUCED_HOLD_MS = 70;
-/** The fade itself. */
-export const SPLASH_LIFT_MS = 240;
+/** Default intro length when the caller has not passed one (web, no reduced motion). */
+export const SPLASH_HOLD_MS = 1000;
+export const SPLASH_REDUCED_HOLD_MS = 200;
+/** The overlay fade itself. */
+export const SPLASH_LIFT_MS = 360;
 /** Never hold the splash past this, whatever the app is doing. */
 export const SPLASH_MAX_WAIT_MS = 4000;
 
 /**
  * How long to wait before starting the fade, or null to keep waiting.
- * Waits for the first screen and for the flicker to finish; gives up at the cap.
+ * Waits for the first screen and for the intro motion to finish; gives up at the cap. Pass introMs so a native handoff or reduced-motion launch is not held for a web fade-in it did not play.
  */
-export function splashLiftDelay(input: { elapsedMs: number; ready: boolean; reduced: boolean }): number | null {
-  const { elapsedMs, ready, reduced } = input;
+export function splashLiftDelay(input: {
+  elapsedMs: number;
+  ready: boolean;
+  reduced?: boolean;
+  introMs?: number;
+}): number | null {
+  const { elapsedMs, ready } = input;
   if (elapsedMs >= SPLASH_MAX_WAIT_MS) return 0;
   if (!ready) return null;
-  const hold = reduced ? SPLASH_REDUCED_HOLD_MS : SPLASH_HOLD_MS;
+  const hold =
+    input.introMs ?? (input.reduced ? SPLASH_REDUCED_HOLD_MS : SPLASH_HOLD_MS);
   return Math.max(0, hold - elapsedMs);
 }
 
