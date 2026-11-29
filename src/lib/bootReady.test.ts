@@ -15,12 +15,15 @@ describe("splashLiftDelay", () => {
     assert.equal(splashLiftDelay({ elapsedMs: 0, ready: false, reduced: false }), null);
     assert.equal(splashLiftDelay({ elapsedMs: SPLASH_HOLD_MS + 500, ready: false, reduced: false }), null);
   });
-  it("lets the flicker finish even when the screen is ready early", () => {
-    assert.equal(splashLiftDelay({ elapsedMs: 100, ready: true, reduced: false }), SPLASH_HOLD_MS - 100);
+  it("lets the intro finish even when the screen is ready early", () => {
+    assert.equal(splashLiftDelay({ elapsedMs: 100, ready: true, introMs: 1000 }), 900);
     assert.equal(splashLiftDelay({ elapsedMs: 10, ready: true, reduced: true }), SPLASH_REDUCED_HOLD_MS - 10);
   });
-  it("lifts at once when the screen is ready after the flicker", () => {
-    assert.equal(splashLiftDelay({ elapsedMs: 1500, ready: true, reduced: false }), 0);
+  it("lifts at once when the screen is ready after the intro", () => {
+    assert.equal(splashLiftDelay({ elapsedMs: 1500, ready: true, introMs: 1000 }), 0);
+  });
+  it("does not add a wait when the intro is already over or was skipped", () => {
+    assert.equal(splashLiftDelay({ elapsedMs: 40, ready: true, introMs: 0 }), 0);
   });
   it("gives up at the cap so a stuck app cannot hold the splash", () => {
     assert.equal(splashLiftDelay({ elapsedMs: SPLASH_MAX_WAIT_MS, ready: false, reduced: false }), 0);

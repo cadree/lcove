@@ -2,14 +2,15 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import wordmark from "@/assets/ether-wordmark-splash.webp";
-import { POWER_MS, REDUCED_MS } from "@/lib/etherSplash";
+import { splashIntroMs } from "@/lib/etherSplash";
 import { SPLASH_LIFT_MS, SPLASH_MAX_WAIT_MS, onFirstScreenReady, splashLiftDelay } from "@/lib/bootReady";
+import { NATIVE_HIDE_FADE_MS, SPLASH_MARK_WIDTH_CSS, applySplashHandoff } from "@/lib/splashHandoff";
 import { shotSessionEnabled } from "@/lib/shotSession";
 
 async function hideNativeSplash() {
   if (!Capacitor.isNativePlatform()) return;
   try {
-    await SplashScreen.hide({ fadeOutDuration: 0 });
+    await SplashScreen.hide({ fadeOutDuration: NATIVE_HIDE_FADE_MS });
   } catch {
     // Web and tests have no native splash to dismiss.
   }
@@ -22,9 +23,11 @@ export function EtherSplash() {
   const skip = shotSessionEnabled();
   const reduced =
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const total = reduced ? REDUCED_MS : POWER_MS;
+  const nativeHandoff = typeof window !== "undefined" && Capacitor.isNativePlatform();
+  const introMs = splashIntroMs({ reduced, nativeHandoff });
 
   useLayoutEffect(() => {
+    applySplashHandoff();
     const boot = document.getElementById("boot-splash");
     if (!boot) return;
     setHasBoot(true);
@@ -36,19 +39,34 @@ export function EtherSplash() {
     // moving the LCP to after JavaScript.
     boot.classList.add("ether-splash");
     if (reduced) boot.classList.add("is-reduced");
+    if (nativeHandoff) boot.classList.add("is-native");
     const img = boot.querySelector("img");
     img?.classList.add("ether-splash-mark");
-    if (img) img.style.animationDuration = `${total}ms`;
-  }, [reduced, skip, total]);
+    if (img) img.style.animationDuration = `${introMs}ms`;
+  }, [introMs, nativeHandoff, reduced, skip]);
 
   useEffect(() => {
-    void hideNativeSplash();
     if (skip) {
+      void hideNativeSplash();
       setGone(true);
       return;
     }
-    // The splash stays until the first screen has rendered, so it never lifts
-    // onto the landing page or a loading line. The cap keeps it from sticking.
+    let cancelled = false;
+    let hideTimer = 0;
+    const reveal = async () => {
+      // Let the web mark paint in place, and let a late safe-area inset settle,
+      // before fading the native splash. A 0ms hide was a hard cut onto a
+      // mark that then blinked and jumped down.
+      applySplashHandoff();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (cancelled) return;
+      await hideNativeSplash();
+    };
+    hideTimer = window.setTimeout(() => {
+      void reveal();
+    }, 0);
+
     const startedAt = performance.now();
     let liftTimer = 0;
     let removeTimer = 0;
@@ -64,23 +82,36 @@ export function EtherSplash() {
       }, SPLASH_LIFT_MS + 40);
     };
     const stopWaiting = onFirstScreenReady(() => {
-      const delay = splashLiftDelay({ elapsedMs: performance.now() - startedAt, ready: true, reduced });
+      const delay = splashLiftDelay({
+        elapsedMs: performance.now() - startedAt,
+        ready: true,
+        introMs,
+      });
       liftTimer = window.setTimeout(lift, delay ?? 0);
     });
     const capTimer = window.setTimeout(lift, SPLASH_MAX_WAIT_MS);
     return () => {
+      cancelled = true;
       stopWaiting();
+      window.clearTimeout(hideTimer);
       window.clearTimeout(liftTimer);
       window.clearTimeout(removeTimer);
       window.clearTimeout(capTimer);
     };
-  }, [skip, reduced]);
+  }, [introMs, skip]);
 
   if (hasBoot || gone || skip) return null;
 
   return (
     <div
-      className={["ether-splash", reduced ? "is-reduced" : "", lifting ? "is-lifting" : ""].filter(Boolean).join(" ")}
+      className={[
+        "ether-splash",
+        reduced ? "is-reduced" : "",
+        nativeHandoff ? "is-native" : "",
+        lifting ? "is-lifting" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-hidden="true"
     >
       <img
@@ -90,8 +121,8 @@ export function EtherSplash() {
         height={269}
         fetchPriority="high"
         decoding="async"
-        className="ether-splash-mark block h-auto w-[min(86vw,26rem)] max-w-full object-contain"
-        style={{ animationDuration: `${total}ms` }}
+        className="ether-splash-mark block object-contain"
+        style={{ width: `min(${SPLASH_MARK_WIDTH_CSS}, 26rem)`, animationDuration: `${introMs}ms` }}
       />
     </div>
   );
