@@ -22,6 +22,10 @@ function shotCard(token: string): EtherIdPublic | null {
     status,
     member_since: "2026-10-01",
     member_since_label: "October 2026",
+    social_links: {
+      instagram: "@maya",
+      website: "https://maya.example",
+    },
   };
 }
 

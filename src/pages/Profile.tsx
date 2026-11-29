@@ -607,6 +607,7 @@ const Profile = () => {
           roleLabel={userCreativeRoles[0]?.name || "Creator"}
           postCount={displayPosts.length}
           founding={profile?.founding}
+          socialLinks={profile?.social_links}
         />
         {isOwnProfile && user && (
           <AddProfilePhotoPrompt profile={profile} userId={user.id} className="mx-4 mt-3" />

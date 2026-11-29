@@ -8,6 +8,7 @@ export interface EtherIdPublic {
   status: EtherIdStatus;
   member_since: string | null;
   member_since_label: string | null;
+  social_links?: Record<string, string | undefined> | null;
 }
 
 export interface EtherIdCard extends EtherIdPublic {
@@ -188,6 +189,7 @@ export const PUBLIC_VERIFY_KEYS = [
   "status",
   "member_since",
   "member_since_label",
+  "social_links",
 ] as const;
 
 export function isPublicVerifyCard(value: Record<string, unknown>) {

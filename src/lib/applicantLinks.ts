@@ -96,3 +96,57 @@ export function onExternalHttpUrlClick(
   event.stopPropagation();
   openExternalHttpUrl(url);
 }
+
+const PUBLIC_SOCIAL_ORDER = [
+  "instagram",
+  "twitter",
+  "tiktok",
+  "youtube",
+  "linkedin",
+  "website",
+  "social_profile",
+] as const;
+
+const PUBLIC_SOCIAL_SHORT_LABELS: Record<string, string> = {
+  instagram: "Instagram",
+  twitter: "X",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+  linkedin: "LinkedIn",
+  website: "Website",
+  social_profile: "Social",
+};
+
+export type PublicSocialLink = {
+  key: string;
+  label: string;
+  href: string;
+};
+
+/**
+ * Public, http(s)-only links from a stored social_links object.
+ * Handles become site URLs. Invalid or non-http values are dropped.
+ * Duplicate links (for example instagram and social_profile) appear once.
+ */
+export function listPublicSocialLinks(
+  links: Record<string, string | undefined> | null | undefined,
+): PublicSocialLink[] {
+  if (!links) return [];
+  const seen = new Set<string>();
+  const out: PublicSocialLink[] = [];
+  for (const key of PUBLIC_SOCIAL_ORDER) {
+    const value = links[key];
+    if (!value?.trim()) continue;
+    const href = applicantSocialUrl(key, value);
+    if (!href) continue;
+    const dedupe = href.replace(/\/$/, "").toLowerCase();
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    out.push({
+      key,
+      label: PUBLIC_SOCIAL_SHORT_LABELS[key] ?? applicantSocialLabel(key),
+      href,
+    });
+  }
+  return out;
+}

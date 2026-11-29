@@ -200,6 +200,11 @@ describe("routes", () => {
     assert.equal(toneForPath("/id"), "pink");
     assert.equal(toneForPath("/id/v/eid1.abc.1.sig"), "pink");
   });
+
+  it("renders public social links on the verify face", () => {
+    assert.match(etherIdFace, /ProfileSocialLinks/);
+    assert.match(etherIdFace, /card\.social_links/);
+  });
 });
 
 describe("verify payload", () => {
@@ -211,6 +216,15 @@ describe("verify payload", () => {
       status: "Active",
       member_since: "2026-10-01",
       member_since_label: "October 2026",
+    }), true);
+    assert.equal(isPublicVerifyCard({
+      display_name: "Maya",
+      username: "maya",
+      avatar_url: null,
+      status: "Active",
+      member_since: "2026-10-01",
+      member_since_label: "October 2026",
+      social_links: { instagram: "@maya" },
     }), true);
     assert.equal(isPublicVerifyCard({ display_name: "Maya", user_id: "secret", birthday_label: "March 4" }), false);
   });
@@ -232,5 +246,21 @@ describe("ether id migration inventory", () => {
     const qualified = migration.match(/\b(?:extensions|public)\.(?:gen_random_bytes|crypt|gen_salt|digest|hmac)\s*\(/g) ?? [];
     assert.ok(calls.length > 0);
     assert.equal(calls.length, qualified.length);
+  });
+});
+
+const socialMigration = readFileSync(
+  new URL("../../supabase/migrations/20261129120000_ether_id_public_social_links.sql", import.meta.url),
+  "utf8",
+);
+
+describe("public card social links migration", () => {
+  it("adds social_links to the verify payload and keeps user id off it", () => {
+    assert.match(socialMigration, /'social_links', v_social/);
+    assert.match(socialMigration, /p\.deleted_at IS NULL/);
+    assert.match(socialMigration, /p\.access_status IS DISTINCT FROM 'banned'/);
+    assert.doesNotMatch(socialMigration, /'user_id'/);
+    assert.doesNotMatch(socialMigration, /'birthday'/);
+    assert.match(socialMigration, /GRANT EXECUTE ON FUNCTION public\.ether_id_public_card\(uuid\) TO service_role/);
   });
 });

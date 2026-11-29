@@ -11,6 +11,7 @@ import {
   type EtherIdCard,
   type EtherIdPublic,
 } from "@/lib/etherId";
+import { ProfileSocialLinks } from "@/components/profile/ProfileSocialLinks";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -81,6 +82,7 @@ function PublicEtherId({ card }: { card: EtherIdPublic }) {
       <p className={`mt-4 inline-flex min-h-11 items-center border px-3 text-sm font-semibold ${statusClass(card.status)}`}>
         {card.status}
       </p>
+      <ProfileSocialLinks links={card.social_links} className="mt-4" />
       <dl className="mt-5 space-y-3 text-sm">
         <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2">
           <dt className="text-muted-foreground">Member since</dt>

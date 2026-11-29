@@ -24,6 +24,7 @@ import { ReportDialog } from '@/components/safety/ReportDialog';
 import { FriendsDrawer } from '@/components/friends/FriendsDrawer';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { YourDashboard } from '@/components/profile/YourDashboard';
+import { ProfileSocialLinks } from '@/components/profile/ProfileSocialLinks';
 
 // Component to show verification badge inline
 function ProfileVerificationBadge({ userId }: { userId: string }) {
@@ -55,6 +56,7 @@ interface ProfileHeaderProps {
   roleLabel?: string;
   postCount?: number;
   founding?: boolean;
+  socialLinks?: Record<string, string | undefined> | null;
 }
 
 export function ProfileHeader({
@@ -74,6 +76,7 @@ export function ProfileHeader({
   roleLabel = "Creator",
   postCount = 0,
   founding = false,
+  socialLinks,
 }: ProfileHeaderProps) {
   const { user } = useAuth();
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -220,6 +223,7 @@ export function ProfileHeader({
             </p>
           </div>
         </div>
+        <ProfileSocialLinks links={socialLinks} className="mt-3" />
 
         {isOwnProfile && (
           <Link to="/quests" className="mt-3 block">

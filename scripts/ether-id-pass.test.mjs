@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 import { missingWalletSecrets, matchEtherIdRoute, walletConfigured } from "../supabase/functions/_shared/ether-id-config.mjs";
 import { decodeEtherIdPhoto, etherIdThumbnailFiles, fetchEtherIdAvatar, fetchEtherIdThumbnail } from "../supabase/functions/_shared/ether-id-pass-photo.mjs";
-import { etherIdStripFiles, etherIdStripTextBoxes, STRIP_FILES, STRIP_PHOTO } from "../supabase/functions/_shared/ether-id-pass-art.mjs";
+import { etherIdLogoFiles, etherIdStripFiles, etherIdStripTextBoxes, LOGO_FILES, STRIP_FILES, STRIP_PHOTO } from "../supabase/functions/_shared/ether-id-pass-art.mjs";
 import { decode as decodePng } from "fast-png";
 import { etherIdPassJson, etherIdStripCopy, memberOfPass, sincePass, walletStatus } from "../supabase/functions/_shared/ether-id-pass-json.mjs";
 import { buildPkpass, etherIdPassImages, etherMarkPng, solidPng } from "../supabase/functions/_shared/pkpass.mjs";
@@ -183,6 +183,45 @@ describe("ether id images", () => {
     assert.equal(icon.includes(Buffer.from([245, 166, 207])), false);
     const names = etherIdPassImages().map((file) => file.name);
     assert.deepEqual(names, ["icon.png", "icon@2x.png", "icon@3x.png"]);
+  });
+
+  it("puts a cream ETHER wordmark with a red second E in the stack header", async () => {
+    const logos = await etherIdLogoFiles();
+    assert.deepEqual(logos.map((file) => file.name), LOGO_FILES.map((file) => file.name));
+    const oneX = logos[0];
+    assert.equal(oneX.data[0], 137);
+    assert.equal(oneX.data[1], 80);
+    const { decode } = await import("fast-png");
+    const png = decode(oneX.data);
+    assert.equal(png.width, 160);
+    assert.equal(png.height, 50);
+    const pixels = png.data;
+    let cream = 0;
+    let red = 0;
+    let pink = 0;
+    let inkLeft = 160;
+    let inkRight = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i];
+      const g = pixels[i + 1];
+      const b = pixels[i + 2];
+      const isCream = r > 200 && g > 190 && b > 180;
+      const isRed = r > 150 && g < 60 && b < 80;
+      const isPink = r > 200 && g > 140 && b > 180 && g < 200;
+      if (isCream) cream += 1;
+      if (isRed) red += 1;
+      if (isPink) pink += 1;
+      if (isCream || isRed) {
+        const x = (i / 4) % 160;
+        inkLeft = Math.min(inkLeft, x);
+        inkRight = Math.max(inkRight, x);
+      }
+    }
+    assert.ok(cream > 80, "cream wordmark ink");
+    assert.ok(red > 10, "red accent on the second E");
+    assert.equal(pink, 0);
+    assert.ok(inkLeft < 20, "wordmark starts in the left of the 160pt header");
+    assert.ok(inkRight - inkLeft > 80, "ETHER is wide enough to read in the stack");
   });
 });
 
