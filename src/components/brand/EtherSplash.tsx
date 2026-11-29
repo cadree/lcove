@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import wordmark from "@/assets/ether-wordmark-splash.webp";
-import { splashIntroMs } from "@/lib/etherSplash";
+import { LIFT_VEIL_HOLD_MS, splashHoldMs, splashIntroMs } from "@/lib/etherSplash";
 import { SPLASH_MAX_WAIT_MS, onFirstScreenReady, splashLiftDelay, splashLiftMs } from "@/lib/bootReady";
 import { NATIVE_HIDE_FADE_MS, SPLASH_MARK_WIDTH_CSS, applySplashHandoff } from "@/lib/splashHandoff";
 import { shotSessionEnabled } from "@/lib/shotSession";
@@ -25,6 +25,7 @@ export function EtherSplash() {
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nativeHandoff = typeof window !== "undefined" && Capacitor.isNativePlatform();
   const introMs = splashIntroMs({ reduced, nativeHandoff });
+  const holdMs = splashHoldMs({ reduced, nativeHandoff });
   const liftMs = splashLiftMs({ reduced });
 
   useLayoutEffect(() => {
@@ -54,6 +55,42 @@ export function EtherSplash() {
     }
     let cancelled = false;
     let hideTimer = 0;
+    let liftTimer = 0;
+    let removeTimer = 0;
+    let fadeTimer = 0;
+    let lifted = false;
+    let screenReady = false;
+    const startedAt = performance.now();
+    let introUntil = startedAt + holdMs;
+
+    const lift = () => {
+      if (lifted) return;
+      lifted = true;
+      const boot = document.getElementById("boot-splash");
+      boot?.style.setProperty("--splash-lift-ms", `${liftMs}ms`);
+      if (!reduced && liftMs > LIFT_VEIL_HOLD_MS) {
+        boot?.style.setProperty("--splash-lift-hold-ms", `${LIFT_VEIL_HOLD_MS}ms`);
+        boot?.style.setProperty("--splash-lift-fade-ms", `${liftMs - LIFT_VEIL_HOLD_MS}ms`);
+      }
+      boot?.classList.remove("is-breathing");
+      boot?.classList.add("is-lifting");
+      setLifting(true);
+      removeTimer = window.setTimeout(() => {
+        document.getElementById("boot-splash")?.remove();
+        setGone(true);
+      }, liftMs + 40);
+    };
+    const armLift = () => {
+      if (lifted || !screenReady) return;
+      const delay = splashLiftDelay({
+        elapsedMs: performance.now() - startedAt,
+        ready: true,
+        introMs: introUntil - startedAt,
+      });
+      window.clearTimeout(liftTimer);
+      liftTimer = window.setTimeout(lift, delay ?? 0);
+    };
+
     const reveal = async () => {
       // Let the web mark paint in place, and let a late safe-area inset settle,
       // before fading the native splash. A 0ms hide was a hard cut onto a
@@ -62,35 +99,31 @@ export function EtherSplash() {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       if (cancelled) return;
+      const hideStarted = performance.now();
       await hideNativeSplash();
+      if (cancelled) return;
+      // Start the breath only after the 240ms LaunchScreen fade has finished,
+      // so the glow is not hidden under the native overlay. The lift follows.
+      if (nativeHandoff && !reduced) {
+        const remaining = Math.max(0, NATIVE_HIDE_FADE_MS - (performance.now() - hideStarted));
+        if (remaining > 0) {
+          await new Promise<void>((resolve) => {
+            fadeTimer = window.setTimeout(resolve, remaining);
+          });
+        }
+        if (cancelled) return;
+        document.getElementById("boot-splash")?.classList.add("is-breathing");
+        introUntil = performance.now() + introMs;
+        armLift();
+      }
     };
     hideTimer = window.setTimeout(() => {
       void reveal();
     }, 0);
 
-    const startedAt = performance.now();
-    let liftTimer = 0;
-    let removeTimer = 0;
-    let lifted = false;
-    const lift = () => {
-      if (lifted) return;
-      lifted = true;
-      const boot = document.getElementById("boot-splash");
-      boot?.style.setProperty("--splash-lift-ms", `${liftMs}ms`);
-      boot?.classList.add("is-lifting");
-      setLifting(true);
-      removeTimer = window.setTimeout(() => {
-        document.getElementById("boot-splash")?.remove();
-        setGone(true);
-      }, liftMs + 40);
-    };
     const stopWaiting = onFirstScreenReady(() => {
-      const delay = splashLiftDelay({
-        elapsedMs: performance.now() - startedAt,
-        ready: true,
-        introMs,
-      });
-      liftTimer = window.setTimeout(lift, delay ?? 0);
+      screenReady = true;
+      armLift();
     });
     const capTimer = window.setTimeout(lift, SPLASH_MAX_WAIT_MS);
     return () => {
@@ -99,9 +132,10 @@ export function EtherSplash() {
       window.clearTimeout(hideTimer);
       window.clearTimeout(liftTimer);
       window.clearTimeout(removeTimer);
+      window.clearTimeout(fadeTimer);
       window.clearTimeout(capTimer);
     };
-  }, [introMs, liftMs, skip]);
+  }, [holdMs, introMs, liftMs, nativeHandoff, reduced, skip]);
 
   if (hasBoot || gone || skip) return null;
 
