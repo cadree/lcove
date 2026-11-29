@@ -124,7 +124,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
   return (
     <div
       data-testid="message-composer"
-      className="shrink-0 bg-background px-2 pt-1"
+      className="shrink-0 bg-background px-2 pt-0.5"
       style={{ paddingBottom: composerBottomPad(keyboardInset) }}
     >
       {replyTo && (
@@ -212,7 +212,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
 
       {/* One full-width pill: pink camera on the left, Message... left-aligned, attach and emoji on the right. Send replaces those right icons. */}
       <div className="relative flex items-end">
-        <div className="flex min-h-11 min-w-0 flex-1 items-end rounded-full border-0 bg-muted py-0.5 pl-0.5 pr-0.5 shadow-none">
+        <div className="flex min-h-9 min-w-0 flex-1 items-end rounded-full border-0 bg-muted py-0 pl-0.5 pr-0.5 shadow-none">
           <Button
             type="button"
             size="icon"
@@ -228,7 +228,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
             value={content}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
-            className="min-h-11 max-h-32 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-left shadow-none placeholder:text-left hover:border-transparent focus-visible:border-transparent focus-visible:ring-0"
+            className="min-h-9 max-h-32 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-left shadow-none placeholder:text-left hover:border-transparent focus-visible:border-transparent focus-visible:ring-0"
             rows={1}
           />
           {canSend ? (
@@ -250,7 +250,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
                 size="icon"
                 aria-label="Attach a file"
                 onClick={() => pickMedia("image/*,video/*,audio/*")}
-                className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground"
+                className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
               >
                 <Paperclip className="h-5 w-5" />
               </Button>
@@ -261,7 +261,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
                 aria-label="Insert emoji"
                 aria-expanded={emojiOpen}
                 onClick={() => setEmojiOpen((open) => !open)}
-                className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground"
+                className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
               >
                 <Smile className="h-5 w-5" />
               </Button>

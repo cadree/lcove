@@ -34,7 +34,7 @@ export function pinMessageListToEnd(
 }
 
 /** Tight gap under the composer when the keyboard already cleared the home indicator. */
-export const COMPOSER_GAP_PX = 8;
+export const COMPOSER_GAP_PX = 4;
 
 /**
  * Bottom padding for the composer itself.
