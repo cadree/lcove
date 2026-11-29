@@ -64,6 +64,7 @@ const PREFIXES = [
   "/client/",
   "/sign-contract",
   "/profile/",
+  "/party/",
   "/id/",
   "/blog/",
   "/cinema/",

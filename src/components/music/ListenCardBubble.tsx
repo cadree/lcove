@@ -1,13 +1,17 @@
-import { Link } from "react-router-dom";
+import type { MouseEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Headphones, LogOut, Pause, Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LOCKED_MUSIC_BUCKET } from "@/lib/lockedMusic";
 import { joinMode, type ListenCard } from "@/lib/listenTogether";
 import { joinListening, leaveListening, startHosting } from "@/lib/listenRealtime";
-import { playTrack, togglePlayer, type PlayerTrack } from "@/lib/musicPlayer";
+import { playTrack, primePlayer, togglePlayer, type PlayerTrack } from "@/lib/musicPlayer";
+import { partyInviteButtonLabel, partyIsJoinableNow, partyPhase } from "@/lib/listeningParty";
+import { joinParty } from "@/lib/partyStart";
 import { useListenMe } from "@/hooks/useListenMe";
 import { useListenState, useRoomListeners } from "@/hooks/useListenTogether";
+import { partyQueue, useListeningParty, usePartyOpeningTrack } from "@/hooks/useListeningParty";
 import { useMusicPlayer } from "@/hooks/useMusicPlayer";
 import { ListeningNow } from "@/components/music/ListeningNow";
 
@@ -54,11 +58,36 @@ export function ListenCardBubble({ card }: { card: ListenCard }) {
 function PartyCardBubble({ card }: { card: ListenCard }) {
   const me = useListenMe();
   const live = useListenState();
+  const navigate = useNavigate();
   const others = useRoomListeners(card.session, me?.userId);
   const isHost = me?.userId === card.hostId;
   const inThis = live?.card.session === card.session;
   const hostHere = others.some((o) => o.userId === card.hostId);
   const startsLater = !!card.startsAt && Date.parse(card.startsAt) > Date.now();
+  const party = useListeningParty(card.party);
+  const view = party.data ?? null;
+  const joinable = partyIsJoinableNow(view, Date.now()) && !isHost && !inThis;
+  const opening = usePartyOpeningTrack(view, !!me && joinable);
+  const status = !view
+    ? (startsLater ? `Starts ${new Date(card.startsAt!).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : inThis ? "You are in this party" : isHost ? "Your party" : hostHere ? "Live now" : card.startsAt ? "On now" : "Starts when the host is live")
+    : !view.open
+      ? "This party has ended."
+      : partyPhase(view.starts_at, Date.now()) === "early" && view.starts_at
+        ? `Starts ${new Date(view.starts_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
+        : inThis ? "You are in this party" : isHost ? "Your party" : hostHere ? "Live now" : "Starts when the host is live";
+
+  const openParty = (event: MouseEvent) => {
+    event.preventDefault();
+    primePlayer();
+    if (me && view && opening.data && joinable && (partyPhase(view.starts_at, Date.now()) === "live" || hostHere)) {
+      joinParty(card, me, opening.data, partyQueue(view), {
+        schedule: view.starts_at ? { startsAt: view.starts_at, durations: view.tracks.map((t) => t.duration) } : undefined,
+        hostHere,
+      });
+    }
+    navigate(card.href);
+  };
+
   return (
     <div className="mb-1 w-[min(72vw,272px)] overflow-hidden rounded-[20px] border border-white/10 bg-[#1d1a22] p-3 text-[#faf5f0] shadow-[0_14px_30px_-20px_rgba(0,0,0,.8)]" data-testid="party-card">
       <div className="flex items-center gap-3">
@@ -72,15 +101,15 @@ function PartyCardBubble({ card }: { card: ListenCard }) {
         </span>
       </div>
       <div className="mt-2.5 min-h-5">
-        {others.length > 0 ? (
+        {others.length > 0 && view?.open !== false ? (
           <ListeningNow others={others} />
         ) : (
-          <span className="text-[11px] text-white/50" data-testid="party-card-status">{inThis ? "You are in this party" : startsLater ? `Starts ${new Date(card.startsAt!).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : isHost ? "Your party" : hostHere ? "Live now" : card.startsAt ? "On now" : "Starts when the host is live"}</span>
+          <span className="text-[11px] text-white/50" data-testid="party-card-status">{status}</span>
         )}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Link to={card.href} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[#ff9fc8] px-4 text-[13px] font-semibold text-[#1d1a22]" data-testid="party-open">
-          <Headphones className="h-4 w-4" /> {isHost ? "Open party" : inThis ? "Back to party" : "Join the party"}
+        <Link to={card.href} onClick={openParty} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[#ff9fc8] px-4 text-[13px] font-semibold text-[#1d1a22]" data-testid="party-open">
+          <Headphones className="h-4 w-4" /> {partyInviteButtonLabel({ isHost, inThis })}
         </Link>
       </div>
     </div>

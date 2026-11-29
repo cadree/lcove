@@ -132,6 +132,8 @@ describe("app routes", () => {
     assert.equal(isPublicPath(`/product/${id}`), true);
     assert.equal(isPublicPath(`/live/${id}`), true);
     assert.equal(isKnownPath(`/live/${id}`), true);
+    assert.equal(isKnownPath(`/party/${id}`), true);
+    assert.equal(isKnownPath("/party"), false);
     assert.equal(isPublicPath("/live"), false);
     assert.equal(isKnownPath("/live"), true);
     assert.equal(isPublicPath("/feed"), false);

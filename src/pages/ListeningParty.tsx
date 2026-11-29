@@ -11,7 +11,7 @@ import { useListenMe } from "@/hooks/useListenMe";
 import { useListenState, useRoomListeners } from "@/hooks/useListenTogether";
 import { useMusicPlayer } from "@/hooks/useMusicPlayer";
 import { partyQueue, useEndListeningParty, useListeningParty, usePartyOpeningTrack } from "@/hooks/useListeningParty";
-import { countdownLabel, partyCard, partyGuestCount, partyPhase, partyPlayerId, scheduleStep, type PartyView } from "@/lib/listeningParty";
+import { countdownLabel, JOIN_LISTENING_PARTY_LABEL, partyCard, partyGuestCount, partyPhase, partyPlayerId, scheduleStep, type PartyView } from "@/lib/listeningParty";
 import { leaveListening } from "@/lib/listenRealtime";
 import { hostParty, joinParty } from "@/lib/partyStart";
 import { formatTime, pausePlayer, playTrack, primePlayer, togglePlayer } from "@/lib/musicPlayer";
@@ -106,12 +106,20 @@ export function PartyBody({ view }: { view: PartyView }) {
     setReady(true);
   };
   useEffect(() => {
-    if (!ready || phase !== "live" || inThis || autoStarted.current || !opening.data || !me || !view.open || setDone) return;
+    if (inThis || autoStarted.current || !opening.data || !me || !view.open || setDone) return;
+    if (isHost) {
+      if (!ready || phase !== "live") return;
+      autoStarted.current = true;
+      start();
+      return;
+    }
+    // Unscheduled parties are already "on" once the host is live; join without a second tap.
+    const canJoin = phase === "live" || (phase === "unscheduled" && hostHere);
+    if (!canJoin) return;
     autoStarted.current = true;
-    if (isHost) start();
-    else join();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once when the start time arrives
-  }, [ready, phase, inThis, opening.data, me, view.open, setDone]);
+    join();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once when the start time arrives or the host is live
+  }, [ready, phase, inThis, opening.data, me, view.open, setDone, isHost, hostHere]);
   const playAt = async (index: number) => {
     const id = queue.trackIds[index];
     if (!id || !isHost || !inThis) return;
@@ -208,7 +216,7 @@ export function PartyBody({ view }: { view: PartyView }) {
           )}
           {view.open && !isHost && !inThis && (!scheduled || phase === "live") && (
             <Button className="min-h-11 flex-1" disabled={!opening.data || (scheduled ? setDone && !hostHere : !hostHere)} onClick={join} data-testid="party-join">
-              {opening.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Headphones className="mr-2 h-4 w-4" />} Join the party
+              {opening.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Headphones className="mr-2 h-4 w-4" />} {JOIN_LISTENING_PARTY_LABEL}
             </Button>
           )}
           {view.open && !isHost && inThis && (
