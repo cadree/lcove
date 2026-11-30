@@ -12,7 +12,7 @@ test('membership review accepts either public link, checks website-only email, n
    CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz);
    CREATE TABLE public.user_roles(user_id uuid,role text);
    CREATE TABLE public.notifications(user_id uuid,type text,title text,body text,data jsonb);
-   CREATE TABLE public.profiles(user_id uuid PRIMARY KEY,display_name text,city text,city_display text,access_status text DEFAULT 'pending',onboarding_completed boolean DEFAULT false,social_links jsonb DEFAULT '{}');
+   CREATE TABLE public.profiles(user_id uuid PRIMARY KEY,display_name text,avatar_url text,city text,city_display text,access_status text DEFAULT 'pending',onboarding_completed boolean DEFAULT false,social_links jsonb DEFAULT '{}');
    CREATE TABLE public.test_queue(queue text,payload jsonb);
    CREATE FUNCTION pgmq.send(q text,p jsonb) RETURNS bigint LANGUAGE plpgsql AS $$ BEGIN INSERT INTO public.test_queue VALUES(q,p); RETURN 1; END $$;
    INSERT INTO auth.users VALUES
@@ -30,11 +30,12 @@ test('membership review accepts either public link, checks website-only email, n
    '20261117050833_membership_review_alerts.sql',
    '20261117052021_protect_pending_review_links.sql',
    '20261117054500_one_link_verified_contact.sql',
+   '20261130033000_application_links_handles_and_profile_rules.sql',
   ]) await db.exec(await readFile(`supabase/migrations/${migration}`,'utf8'));
 
   const id='00000000-0000-4000-8000-000000000003';
   await db.query('INSERT INTO profiles(user_id,display_name) VALUES($1,$2)',[id,'Test applicant']);
-  const submit=links=>db.query('UPDATE profiles SET onboarding_completed=true,social_links=$2::jsonb WHERE user_id=$1',[id,JSON.stringify(links)]);
+  const submit=links=>db.query('UPDATE profiles SET onboarding_completed=true,avatar_url=$3,social_links=$2::jsonb WHERE user_id=$1',[id,JSON.stringify(links),'https://cdn.example/a.jpg']);
   for (const links of [
    {}, {social_profile:'javascript:alert(1)'}, {website:'https://127.0.0.1'},
    {social_profile:'https://instagram.com/ada',website:'javascript:alert(1)'},
@@ -62,8 +63,8 @@ test('membership review accepts either public link, checks website-only email, n
   // Website-only applicant is accepted when their signup email was confirmed.
   const site='00000000-0000-4000-8000-000000000004';
   await db.query("INSERT INTO profiles(user_id,display_name) VALUES($1,'Portfolio applicant')",[site]);
-  await db.query("UPDATE profiles SET onboarding_completed=true,social_links=$2::jsonb WHERE user_id=$1",
-    [site,JSON.stringify({website:'https://portfolio.example.com'})]);
+  await db.query("UPDATE profiles SET onboarding_completed=true,avatar_url=$3,social_links=$2::jsonb WHERE user_id=$1",
+    [site,JSON.stringify({website:'https://portfolio.example.com'}),'https://cdn.example/b.jpg']);
   emails=(await db.query('SELECT payload FROM test_queue')).rows.map(x=>x.payload);
   assert.equal(emails.length,4);
   assert.equal((await db.query('SELECT count(*)::int n FROM notifications')).rows[0].n,4);
@@ -72,8 +73,8 @@ test('membership review accepts either public link, checks website-only email, n
   // Website-only without a verified account email is NOT accepted.
   const unverified='00000000-0000-4000-8000-000000000005';
   await db.query("INSERT INTO profiles(user_id,display_name) VALUES($1,'Unverified applicant')",[unverified]);
-  await assert.rejects(db.query("UPDATE profiles SET onboarding_completed=true,social_links=$2::jsonb WHERE user_id=$1",
-    [unverified,JSON.stringify({website:'https://portfolio.example.com'})]),/Verify your account email/);
+  await assert.rejects(db.query("UPDATE profiles SET onboarding_completed=true,avatar_url=$3,social_links=$2::jsonb WHERE user_id=$1",
+    [unverified,JSON.stringify({website:'https://portfolio.example.com'}),'https://cdn.example/c.jpg']),/Verify your account email/);
   assert.equal((await db.query('SELECT count(*)::int n FROM test_queue')).rows[0].n,4);
  } finally {await db.close();}
 });

@@ -17,3 +17,11 @@ test("an email in the name field asks for a name and is never pre-filled", () =>
   assert.equal(prefillName(" Ada Lovelace "), "Ada Lovelace");
   assert.equal(prefillName(undefined), "");
 });
+
+test("a normal name or alias passes, and email-shaped values are rejected", () => {
+  assert.equal(displayNameError("Ada"), null);
+  assert.equal(displayNameError("AJ"), null);
+  assert.equal(displayNameError("L-Cove"), null);
+  assert.equal(displayNameError("someone@ether.app"), "Use your name here, not your email.");
+  assert.equal(displayNameError("Name@Company"), "Use your name here, not your email.");
+});
