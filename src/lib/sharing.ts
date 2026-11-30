@@ -114,6 +114,25 @@ export function storyAdvanceHeld(input: {
   return input.replyFocused || input.shareOpen || Boolean(input.sending) || Boolean(input.hasDraft);
 }
 
+/**
+ * Pause the story video while the advance is held (share sheet, reply, draft).
+ * Leaving it playing under the share sheet's backdrop-filter smears and flickers on iOS.
+ */
+export function applyStoryVideoHold(
+  video: { paused: boolean; pause(): void; play(): Promise<void> } | null,
+  held: boolean,
+): void {
+  if (!video) return;
+  if (held) {
+    if (!video.paused) video.pause();
+    return;
+  }
+  if (video.paused) void video.play().catch(() => {});
+}
+
+/** Solid dim with no backdrop-filter: iOS smears story video under backdrop-blur. */
+export const storyShareOverlayClass = "bg-black/70 backdrop-blur-none";
+
 /** Profile opened from the story header. The poster's own story uses the same path. */
 export function storyAuthorProfilePath(userId: string | null | undefined): string | null {
   const id = userId?.trim();

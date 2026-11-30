@@ -5,7 +5,9 @@ import {
   excludeBlocked,
   keepDeliveredMessages,
   pickDirectConversation,
+  applyStoryVideoHold,
   storyAdvanceHeld,
+  storyShareOverlayClass,
   storyAuthorButtonLabel,
   storyAuthorProfilePath,
   storyReplyInsert,
@@ -77,6 +79,24 @@ test("story playback waits while a reply or the share sheet is open", () => {
   assert.equal(storyAdvanceHeld({ replyFocused: false, shareOpen: true }), true);
   assert.equal(storyAdvanceHeld({ replyFocused: false, shareOpen: false, sending: true }), true);
   assert.equal(storyAdvanceHeld({ replyFocused: false, shareOpen: false, hasDraft: true }), true);
+});
+
+test("share sheet hold pauses the story video and resumes it when released", () => {
+  const plays: string[] = [];
+  const video = {
+    paused: false,
+    pause() { this.paused = true; },
+    play() { this.paused = false; plays.push("play"); return Promise.resolve(); },
+  };
+  applyStoryVideoHold(video, true);
+  assert.equal(video.paused, true);
+  applyStoryVideoHold(video, true);
+  assert.equal(plays.length, 0);
+  applyStoryVideoHold(video, false);
+  assert.equal(video.paused, false);
+  assert.deepEqual(plays, ["play"]);
+  applyStoryVideoHold(null, true);
+  assert.equal(storyShareOverlayClass.includes("backdrop-blur-none"), true);
 });
 
 test("story header opens the poster's profile and does not advance", () => {

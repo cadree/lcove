@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useShareRecipients, useMyReposts, useSharingActions } from '@/hooks/useSharing';
-import { canRepostMedia, shareUrlFor, type SharePerson, type ShareTarget } from '@/lib/sharing';
+import { canRepostMedia, shareUrlFor, storyShareOverlayClass, type SharePerson, type ShareTarget } from '@/lib/sharing';
 import { copyText, openNativeShare, smsShareHref } from '@/lib/shareLink';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -133,7 +133,11 @@ export function ShareSheet({
 
   return (
     <Sheet open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-      <SheetContent side="bottom" className="z-[80] max-h-[85vh] rounded-t-[28px] px-4 pb-6 pt-3">
+      <SheetContent
+        side="bottom"
+        overlayClassName={target?.kind === 'story' ? storyShareOverlayClass : undefined}
+        className="z-[80] max-h-[85vh] rounded-t-[28px] px-4 pb-6 pt-3"
+      >
         {/* The built-in X sits at top-3, 44px tall; this row matches it so the title and X share a line. */}
         <SheetHeader className="min-h-11 justify-center space-y-0 pr-12 text-left">
           <SheetTitle>Send</SheetTitle>

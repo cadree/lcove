@@ -13,7 +13,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 import { notifyStoryLike } from '@/lib/notifications';
 import { storyStartIndex } from '@/lib/likeNotice';
-import { storyAdvanceHeld, storyAuthorButtonLabel, storyAuthorProfilePath, storyMediaFit } from '@/lib/sharing';
+import { applyStoryVideoHold, storyAdvanceHeld, storyAuthorButtonLabel, storyAuthorProfilePath, storyMediaFit } from '@/lib/sharing';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -77,6 +77,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
   const heldRef = useRef(false);
   const replyFocusedRef = useRef(false);
   const shareOpenRef = useRef(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const replyRef = useRef('');
 
   const currentStory = stories[currentIndex];
@@ -154,6 +155,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
   }, [storyId, isOwner, user, storyHasViewed, recordStoryView]);
 
   const handleNext = useCallback(() => {
+    if (shareOpenRef.current) return;
     if (currentIndex < stories.length - 1) {
       setCurrentIndex((prev) => prev + 1);
       setProgress(0);
@@ -188,6 +190,10 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
   }, [sendStoryReply.isPending]);
 
   useEffect(() => {
+    applyStoryVideoHold(videoRef.current, paused);
+  }, [paused, storyId, storyMediaType]);
+
+  useEffect(() => {
     if (paused) return;
     const duration = storyMediaType === 'video' ? 15000 : 5000;
     const interval = 50;
@@ -209,6 +215,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
   }, [storyMediaType, handleNext, paused]);
 
   const handlePrev = useCallback(() => {
+    if (shareOpenRef.current) return;
     if (currentIndex > 0) {
       setCurrentIndex((prev) => prev - 1);
       setProgress(0);
@@ -278,6 +285,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target;
       if (target instanceof HTMLElement && target.closest('input, textarea')) return;
+      if (shareOpenRef.current) return;
       if (e.key === 'ArrowLeft') handlePrev();
       if (e.key === 'ArrowRight') handleNext();
       if (e.key === 'Escape') onClose();
@@ -321,7 +329,6 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
       aria-modal="true"
       aria-label="Story"
       className="fixed inset-0 z-50 overscroll-contain bg-background/95 backdrop-blur-xl"
-      onClick={onClose}
     >
       <div
         className="absolute inset-0 flex items-center justify-center"
@@ -331,8 +338,8 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
         // shrinks into the space above it so the reply box stays visible.
         style={{
           paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: keyboardInset ? 0 : 'env(safe-area-inset-bottom, 0px)',
-          bottom: keyboardInset || 0,
+          paddingBottom: shareOpen || keyboardInset ? 0 : 'env(safe-area-inset-bottom, 0px)',
+          bottom: shareOpen ? 0 : keyboardInset || 0,
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -440,11 +447,15 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
                   )}
                   {currentStory.media_type === 'video' ? (
                     <video
+                      ref={videoRef}
                       src={currentStory.media_url}
                       className="relative z-[1] h-full w-full object-contain"
                       autoPlay
                       muted
                       playsInline
+                      onPlay={() => {
+                        if (heldRef.current) videoRef.current?.pause();
+                      }}
                     />
                   ) : (
                     <img
@@ -456,11 +467,15 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
                 </div>
               ) : currentStory.media_type === 'video' ? (
                 <video
+                  ref={videoRef}
                   src={currentStory.media_url}
                   className="w-full h-full object-cover"
                   autoPlay
                   muted
                   playsInline
+                  onPlay={() => {
+                    if (heldRef.current) videoRef.current?.pause();
+                  }}
                 />
               ) : (
                 <img
