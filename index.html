@@ -32,17 +32,21 @@
           var native = location.protocol === "capacitor:" || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
           if (!native) return;
           document.documentElement.classList.add("ether-native");
-          var screenH = (window.screen && screen.height) || 0;
-          var inner = window.innerHeight || 0;
-          if (screenH && inner && screenH - inner > 8) document.documentElement.classList.add("ether-splash-inset");
+          var w = (window.screen && screen.width) || 0;
+          var h = (window.screen && screen.height) || 0;
+          if (w && h) {
+            var markW = Math.max(w, h) / 2732 * 1046 * 840 / 804;
+            document.documentElement.style.setProperty("--splash-win-w", w + "px");
+            document.documentElement.style.setProperty("--splash-win-h", h + "px");
+            document.documentElement.style.setProperty("--splash-mark-width", markW + "px");
+          }
         } catch (e) {}
       })();
     </script>
     <style>
       #boot-splash{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#08080a;pointer-events:none}
-      #boot-splash img{width:min(calc(100vh * 1046 / 2732 * 840 / 800),26rem);height:auto;max-width:100%}
+      #boot-splash img{width:min(var(--splash-mark-width, calc(100lvh * 1046 / 2732 * 840 / 804)),26rem);height:auto;max-width:100%;margin-top:var(--splash-shift-y, 0px)}
       html:not(.ether-native) #boot-splash img{opacity:0}
-      html.ether-splash-inset #boot-splash img{transform:translateY(calc((env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)) / 2))}
     </style>
     <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

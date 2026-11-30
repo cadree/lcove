@@ -28,7 +28,7 @@ export type SplashMotion = { reduced: boolean; nativeHandoff: boolean };
 
 export type SplashFrame = { logo: number; brightness: number; glow: number };
 
-export type SplashLiftFrame = { veil: number; scale: number; blur: number };
+export type SplashLiftFrame = { veil: number; mark: number; scale: number; blur: number };
 
 function mix(a: number, b: number, t: number) {
   const p = Math.min(1, Math.max(0, t));
@@ -90,13 +90,14 @@ function breathFrame(t: number): SplashFrame {
 
 /** Overlay veil, mark scale, and blur once the intro has finished and the lift starts. */
 export function splashLiftFrame(t: number, liftMs: number): SplashLiftFrame {
-  if (t <= 0) return { veil: 1, scale: 1, blur: 0 };
-  if (t >= liftMs) return { veil: 0, scale: LIFT_SCALE_END, blur: LIFT_BLUR_PX };
+  if (t <= 0) return { veil: 1, mark: 1, scale: 1, blur: 0 };
+  if (t >= liftMs) return { veil: 0, mark: 0, scale: LIFT_SCALE_END, blur: LIFT_BLUR_PX };
   const p = easeOutSoft(t / liftMs);
   const hold = liftMs > LIFT_VEIL_HOLD_MS ? LIFT_VEIL_HOLD_MS : 0;
   const veil = hold && t <= hold ? 1 : 1 - easeOutSoft((t - hold) / (liftMs - hold));
   return {
     veil,
+    mark: veil,
     scale: mix(1, LIFT_SCALE_END, p),
     blur: mix(0, LIFT_BLUR_PX, p),
   };

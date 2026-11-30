@@ -90,6 +90,7 @@ describe("splashLiftFrame", () => {
     assert.equal(LIFT_VEIL_HOLD_MS, 240);
     const start = splashLiftFrame(0, liftMs);
     assert.equal(start.veil, 1);
+    assert.equal(start.mark, 1);
     assert.equal(start.scale, 1);
     assert.equal(start.blur, 0);
 
@@ -103,8 +104,11 @@ describe("splashLiftFrame", () => {
     assert.ok(midFade.scale > held.scale);
     assert.ok(midFade.blur > held.blur);
 
+    assert.equal(held.mark, held.veil);
+    assert.equal(midFade.mark, midFade.veil);
     const end = splashLiftFrame(liftMs, liftMs);
     assert.equal(end.veil, 0);
+    assert.equal(end.mark, 0);
     assert.equal(end.scale, LIFT_SCALE_END);
     assert.ok(end.scale >= 1.04 && end.scale <= 1.06);
     assert.equal(end.blur, LIFT_BLUR_PX);

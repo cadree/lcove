@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import wordmark from "@/assets/ether-wordmark-splash.webp";
-import { LIFT_VEIL_HOLD_MS, splashHoldMs, splashIntroMs } from "@/lib/etherSplash";
+import { splashHoldMs, splashIntroMs } from "@/lib/etherSplash";
 import { SPLASH_MAX_WAIT_MS, onFirstScreenReady, splashLiftDelay, splashLiftMs } from "@/lib/bootReady";
 import { NATIVE_HIDE_FADE_MS, SPLASH_MARK_WIDTH_CSS, applySplashHandoff } from "@/lib/splashHandoff";
 import { shotSessionEnabled } from "@/lib/shotSession";
@@ -67,11 +67,6 @@ export function EtherSplash() {
       if (lifted) return;
       lifted = true;
       const boot = document.getElementById("boot-splash");
-      boot?.style.setProperty("--splash-lift-ms", `${liftMs}ms`);
-      if (!reduced && liftMs > LIFT_VEIL_HOLD_MS) {
-        boot?.style.setProperty("--splash-lift-hold-ms", `${LIFT_VEIL_HOLD_MS}ms`);
-        boot?.style.setProperty("--splash-lift-fade-ms", `${liftMs - LIFT_VEIL_HOLD_MS}ms`);
-      }
       boot?.classList.remove("is-breathing");
       boot?.classList.add("is-lifting");
       setLifting(true);
