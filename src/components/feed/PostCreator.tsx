@@ -1,4 +1,4 @@
-import { useState, useRef, useId } from 'react';
+import { useState, useRef, useId, useLayoutEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Image, Link2, Video, X, Loader2, Send } from 'lucide-react';
 import { usePosts } from '@/hooks/usePosts';
@@ -11,6 +11,7 @@ import { InlineError } from '@/components/ui/inline-error';
 import { writeError } from '@/lib/writeError';
 import { assertCleanText } from '@/lib/objectionableText';
 import type { EmbedDraft } from '@/lib/videoEmbed';
+import { openComposerLinkField } from '@/lib/composerLinkField';
 import { VideoCoverPicker, type CoverChoice } from '@/components/media/VideoCoverPicker';
 interface PostCreatorProps {
   avatarUrl?: string | null;
@@ -42,6 +43,16 @@ const PostCreator = ({
   const errorId = useId();
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const linkInputRef = useRef<HTMLInputElement>(null);
+  const [linkFocusRequested, setLinkFocusRequested] = useState(false);
+  useLayoutEffect(() => {
+    if (!linkFocusRequested) return;
+    if (openComposerLinkField(linkInputRef.current)) setLinkFocusRequested(false);
+  }, [linkFocusRequested, isExpanded, linkUrl, embed]);
+  const openLinkField = () => {
+    setIsExpanded(true);
+    setLinkFocusRequested(true);
+  };
   if (!user) return null;
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, type: 'photo' | 'video') => {
     const file = e.target.files?.[0];
@@ -137,6 +148,7 @@ const PostCreator = ({
       {(isExpanded || linkUrl || embed) && (
         <div className="mt-4">
           <VideoLinkField
+            ref={linkInputRef}
             url={linkUrl}
             onUrlChange={(value) => {
               setLinkUrl(value);
@@ -163,7 +175,7 @@ const PostCreator = ({
             <Video className="w-4 h-4" />
             Video
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setIsExpanded(true)} className="text-muted-foreground hover:text-foreground gap-2 min-h-11">
+          <Button type="button" variant="ghost" size="sm" onClick={openLinkField} className="text-muted-foreground hover:text-foreground gap-2 min-h-11">
             <Link2 className="w-4 h-4" />
             Link
           </Button>
