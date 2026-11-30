@@ -8,32 +8,72 @@ import { writeError } from "@/lib/writeError";
 import { assertCleanText, OBJECTIONABLE_MESSAGE } from "@/lib/objectionableText";
 import { VideoCoverPicker, type CoverChoice } from "@/components/media/VideoCoverPicker";
 import { usePosts } from "@/hooks/usePosts";
-import type { ProfilePost } from "@/types/post";
+import { MediaArrangeEditor, type ArrangeItem } from "@/components/media/MediaArrangeEditor";
+import { postMediaItems, type PostMediaItem } from "@/lib/postMedia";
+import { embedFromPost, type StoredEmbedFields } from "@/lib/videoEmbed";
+
+export interface EditablePost extends StoredEmbedFields {
+  id: string;
+  content: string | null;
+  media_url: string | null;
+  media_type: string | null;
+  thumbnail_url?: string | null;
+  media_items?: unknown;
+}
 
 interface Props {
-  post: ProfilePost;
+  post: EditablePost;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-/** Edit a post's caption, and the cover of a video post. */
+type EditItem = ArrangeItem & { item: PostMediaItem };
+
+function editItems(post: EditablePost): EditItem[] {
+  if (embedFromPost(post)) return [];
+  return postMediaItems(post).map((item, index) => ({
+    key: `${index}:${item.url}`,
+    src: item.url,
+    type: item.type,
+    poster: item.thumbnail_url ?? null,
+    focus_x: item.focus_x,
+    focus_y: item.focus_y,
+    fit: item.fit,
+    item,
+  }));
+}
+
+function layoutKey(items: EditItem[]): string {
+  return items.map((entry) => `${entry.key}|${entry.focus_x}|${entry.focus_y}|${entry.fit}`).join(",");
+}
+
+/** Edit a post's caption, the cover of a video post, and the order and framing of its photos and videos. */
 export function EditPostDialog({ post, open, onOpenChange }: Props) {
   const { updatePost } = usePosts();
   const [caption, setCaption] = useState(post.content ?? "");
   const [cover, setCover] = useState<CoverChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [media, setMedia] = useState<EditItem[]>(() => editItems(post));
+  const [framing, setFraming] = useState<string | null>(null);
   const errorId = useId();
-  const isVideo = post.media_type === "video" && Boolean(post.media_url);
+  const original = editItems(post);
+  // The cover belongs to the first item, so it is offered while a video leads.
+  const isVideo = media.length ? media[0].type === "video" : post.media_type === "video" && Boolean(post.media_url);
+  const coverVideoUrl = media.length ? media[0].src : post.media_url;
+  const coverExisting = media.length ? media[0].poster : post.thumbnail_url;
 
   useEffect(() => {
     if (!open) return;
     setCaption(post.content ?? "");
     setError(null);
+    setMedia(editItems(post));
+    setFraming(null);
     setCover((current) => {
       if (current) URL.revokeObjectURL(current.url);
       return null;
     });
-  }, [open, post.id, post.content]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, post.id, post.content, post.media_url, post.media_items]);
 
   const chooseCover = (next: CoverChoice | null) => {
     setCover((current) => {
@@ -46,10 +86,14 @@ export function EditPostDialog({ post, open, onOpenChange }: Props) {
     try {
       setError(null);
       assertCleanText(caption);
+      const layoutChanged = layoutKey(media) !== layoutKey(original);
       await updatePost.mutateAsync({
         id: post.id,
         content: caption,
-        cover: cover?.file ?? null,
+        cover: isVideo ? cover?.file ?? null : null,
+        mediaItems: layoutChanged
+          ? media.map((entry) => ({ ...entry.item, focus_x: entry.focus_x, focus_y: entry.focus_y, fit: entry.fit }))
+          : undefined,
         inlineError: true,
       });
       chooseCover(null);
@@ -66,16 +110,30 @@ export function EditPostDialog({ post, open, onOpenChange }: Props) {
           <p className="eyebrow">Edit</p>
           <DialogTitle className="ether-title text-left text-3xl font-medium">Post</DialogTitle>
           <DialogDescription className="sr-only">
-            {isVideo ? "Update the caption or the video cover" : "Update the caption"}
+            {media.length > 1
+              ? "Reorder and frame the photos and videos, and update the caption"
+              : isVideo ? "Update the caption or the video cover" : "Update the caption"}
           </DialogDescription>
         </div>
-        <div className="space-y-4 px-5 py-5">
-          {isVideo && post.media_url && (
+        <div className="max-h-[calc(100dvh-9rem)] space-y-4 overflow-y-auto px-5 py-5">
+          {media.length > 0 && (
+            <MediaArrangeEditor
+              items={media}
+              onChange={(next) => {
+                if (next[0]?.key !== media[0]?.key) chooseCover(null);
+                setMedia(next);
+              }}
+              selectedKey={framing}
+              onSelect={(key) => setFraming((current) => (current === key ? null : key))}
+            />
+          )}
+          {isVideo && coverVideoUrl && (
             <VideoCoverPicker
-              videoUrl={post.media_url}
+              key={coverVideoUrl}
+              videoUrl={coverVideoUrl}
               cover={cover}
               onChange={chooseCover}
-              existingUrl={post.thumbnail_url}
+              existingUrl={coverExisting}
             />
           )}
           <div className="space-y-2">

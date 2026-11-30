@@ -14,7 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { compactCount } from '@/lib/feedEngagement';
 import { motion } from 'framer-motion';
-import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Trash2, Flag, Repeat2, Play, Maximize2, Volume2, VolumeX } from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Trash2, Flag, Repeat2, Play, Maximize2, Volume2, VolumeX, Pencil } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { usePostInteractions } from '@/hooks/usePostInteractions';
 import { useFeedCardState } from '@/hooks/feedCardState';
@@ -44,6 +44,9 @@ import { EmbedPlayer } from '@/components/feed/EmbedPlayer';
 import { embedFromPost, type StoredEmbedFields } from '@/lib/videoEmbed';
 import { FeedVideo } from '@/components/media/FeedVideo';
 import { UploadingBadge } from '@/components/uploads/UploadingBadge';
+import { PostMediaCarousel } from '@/components/media/PostMediaCarousel';
+import { EditPostDialog } from '@/components/profile/EditPostDialog';
+import { hasStoredLayout, mediaFitClass, mediaFitStyle, postMediaItems } from '@/lib/postMedia';
 
 interface Post extends StoredEmbedFields {
   id: string;
@@ -52,6 +55,7 @@ interface Post extends StoredEmbedFields {
   media_url: string | null;
   media_type: 'photo' | 'video' | 'text' | null;
   thumbnail_url?: string | null;
+  media_items?: unknown;
   created_at: string;
   profile?: {
     display_name: string | null;
@@ -96,6 +100,8 @@ const FeedPost = ({ post }: { post: Post }) => {
   const [reportOpen, setReportOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [repostOpen, setRepostOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [slide, setSlide] = useState(0);
   const isOwner = user?.id === post.user_id;
   const viewRef = useRecordPostView(post.id, post.user_id);
   const viewCounts = useOwnPostViewCounts(isOwner);
@@ -104,6 +110,10 @@ const FeedPost = ({ post }: { post: Post }) => {
   const alreadyReposted = myReposts.has(post.id);
   const insight = ownerOnlyInsight(isOwner, viewCounts?.[post.id], likesCount);
   const embed = embedFromPost(post);
+  const items = postMediaItems(post);
+  const multi = items.length > 1;
+  // Only a post that stored its own layout gets inline focus/fit; old posts render as before.
+  const lead = hasStoredLayout(post) ? items[0] : null;
 
   const authorName = post.profile ? (post.profile.display_name || 'User') : 'Private profile';
 
@@ -152,6 +162,18 @@ const FeedPost = ({ post }: { post: Post }) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="bg-card border-border/50">
+        {isOwner && !post.upload_job_id && (
+          <DropdownMenuItem
+            className="gap-2"
+            onSelect={(event) => {
+              event.preventDefault();
+              setEditOpen(true);
+            }}
+          >
+            <Pencil className="w-4 h-4" />
+            Edit post
+          </DropdownMenuItem>
+        )}
         {isOwner && (
           <DropdownMenuItem
             onSelect={(event) => {
@@ -283,7 +305,40 @@ const FeedPost = ({ post }: { post: Post }) => {
         </div>
       ) : post.media_url && post.media_type !== 'text' && (
         <div className="relative mx-auto w-full overflow-hidden rounded-[28px] border border-border bg-black shadow-[0_18px_40px_-24px_rgba(0,0,0,.6)]">
-          {post.media_type === 'video' ? (
+          {multi ? (
+            <div className="relative mx-auto block aspect-[4/5] w-full overflow-hidden bg-black" data-testid="feed-post-carousel">
+              {post.upload_job_id && <UploadingBadge jobId={post.upload_job_id} />}
+              <PostMediaCarousel
+                items={items}
+                className="h-full w-full"
+                onIndexChange={setSlide}
+                renderSlide={(item, index) => item.type === 'video' ? (
+                  <FeedVideo
+                    src={item.url}
+                    poster={item.thumbnail_url ?? undefined}
+                    frameAt={1}
+                    playWhenVisible
+                    muted={muted}
+                    onClick={toggleVideo}
+                    aria-label={`Video ${index + 1}`}
+                    className={`absolute inset-0 h-full w-full cursor-pointer ${mediaFitClass(item)}`}
+                    style={mediaFitStyle(item)}
+                  />
+                ) : (
+                  <button type="button" className="absolute inset-0 block h-full w-full" onClick={() => { setSlide(index); setLightbox(true); }} aria-label={`View photo ${index + 1} full size`}>
+                    <img
+                      src={item.url}
+                      alt=""
+                      className={`absolute inset-0 h-full w-full bg-black ${mediaFitClass(item)}`}
+                      style={mediaFitStyle(item)}
+                      loading="lazy"
+                      draggable={false}
+                    />
+                  </button>
+                )}
+              />
+            </div>
+          ) : post.media_type === 'video' ? (
             <div className="relative mx-auto block aspect-[4/5] w-full overflow-hidden bg-black">
               {post.upload_job_id && <UploadingBadge jobId={post.upload_job_id} />}
               {/* Plays muted in place while on screen; a tap plays or pauses it right here. */}
@@ -297,7 +352,8 @@ const FeedPost = ({ post }: { post: Post }) => {
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
                 aria-label={playing ? 'Pause video' : 'Play video'}
-                className="absolute inset-0 h-full w-full cursor-pointer object-cover"
+                className={`absolute inset-0 h-full w-full cursor-pointer ${lead ? mediaFitClass(lead) : 'object-cover'}`}
+                style={lead ? mediaFitStyle(lead) : undefined}
               />
               {!playing && (
                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center" data-testid="feed-video-paused">
@@ -319,7 +375,8 @@ const FeedPost = ({ post }: { post: Post }) => {
                 <img
                   src={post.media_url}
                   alt=""
-                  className="absolute inset-0 h-full w-full bg-muted object-cover"
+                  className={`absolute inset-0 h-full w-full ${lead ? `bg-black ${mediaFitClass(lead)}` : 'bg-muted object-cover'}`}
+                  style={lead ? mediaFitStyle(lead) : undefined}
                   loading="lazy"
                 />
               </span>
@@ -331,7 +388,7 @@ const FeedPost = ({ post }: { post: Post }) => {
             {authorChip}
             <div className="flex flex-col items-end gap-2">
               {menu}
-              {post.media_type === 'video' && (
+              {(multi ? items[slide]?.type === 'video' : post.media_type === 'video') && (
                 <>
                   <button
                     type="button"
@@ -365,7 +422,17 @@ const FeedPost = ({ post }: { post: Post }) => {
             <DialogContent className="max-w-[min(100vw-1.5rem,720px)] border-border bg-background p-3 pt-14">
               <DialogTitle className="sr-only">Full size media</DialogTitle>
               <DialogDescription className="sr-only">The post photo or video at full size</DialogDescription>
-              {post.media_type === 'video' ? (
+              {multi ? (
+                <PostMediaCarousel
+                  items={items}
+                  startIndex={slide}
+                  className="h-[80vh] max-h-[80vh] w-full"
+                  dotsClassName="bottom-2"
+                  renderSlide={(item, _index, active) => item.type === 'video'
+                    ? <video src={item.url} poster={item.thumbnail_url ?? undefined} className="absolute inset-0 h-full w-full object-contain" controls playsInline autoPlay={active} />
+                    : <img src={item.url} alt="" className="absolute inset-0 h-full w-full object-contain" />}
+                />
+              ) : post.media_type === 'video' ? (
                 <video src={post.media_url} className="max-h-[80vh] w-full object-contain" controls playsInline autoPlay />
               ) : (
                 <img src={post.media_url} alt="" className="max-h-[80vh] w-full object-contain" />
@@ -454,6 +521,22 @@ const FeedPost = ({ post }: { post: Post }) => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {isOwner && editOpen && (
+        <EditPostDialog
+          post={{
+            id: post.id,
+            content: post.content,
+            media_url: post.media_url,
+            media_type: post.media_type,
+            thumbnail_url: post.thumbnail_url ?? null,
+            media_items: post.media_items,
+            embed_provider: post.embed_provider ?? null,
+            embed_video_id: post.embed_video_id ?? null,
+          }}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+        />
+      )}
       <RepostComposer
         open={repostOpen}
         onOpenChange={setRepostOpen}

@@ -59,6 +59,9 @@ jobs:
       - name: Chat reactions and photos database checks
         run: npm run test:chat-db
 
+      - name: Multi-photo post database checks
+        run: npm run test:post-media-db
+
       - name: Creative bridge database checks
         run: npm run test:bridge-db
 

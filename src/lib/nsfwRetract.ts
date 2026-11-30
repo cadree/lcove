@@ -24,7 +24,7 @@ export type FlaggedImageDb = {
       eq: (column: string, value: string) => Promise<RowResult>;
     };
     select: (columns: string) => {
-      contains: (column: string, value: string[]) => Promise<{
+      contains: (column: string, value: unknown[]) => Promise<{
         data: Array<Record<string, unknown>> | null;
         error: { message: string } | null;
       }>;
@@ -78,11 +78,19 @@ const STRING_REFS: StringRef[] = [
 ];
 
 // A list of pictures: drop the flagged one from a shop item's gallery, but
-// delete a chat message whose photos include it (same as a one-photo message).
-type ArrayRef = { table: string; column: string; action: "prune" | "delete" };
+// delete a chat message whose photos include it (same as a one-photo message),
+// and a post whose photo list (posts.media_items, objects with a url) has it.
+type ArrayRef = {
+  table: string;
+  column: string;
+  action: "prune" | "delete";
+  /** The containment value for one URL. Plain URL lists by default. */
+  match?: (publicUrl: string) => unknown;
+};
 const ARRAY_REFS: ArrayRef[] = [
   { table: "store_items", column: "images", action: "prune" },
   { table: "messages", column: "media_urls", action: "delete" },
+  { table: "posts", column: "media_items", action: "delete", match: (url) => ({ url }) },
 ];
 
 const RETRY_DELAYS_MS = [0, 700, 1_800, 4_000];
@@ -116,7 +124,7 @@ async function sweepOnce(client: FlaggedImageDb, pattern: string, publicUrl: str
 
   for (const ref of ARRAY_REFS) {
     try {
-      const { data, error } = await client.from(ref.table).select(`id, ${ref.column}`).contains(ref.column, [publicUrl]);
+      const { data, error } = await client.from(ref.table).select(`id, ${ref.column}`).contains(ref.column, [ref.match ? ref.match(publicUrl) : publicUrl]);
       if (error) {
         console.error(`Image takedown skipped ${ref.table}.${ref.column}`, error.message);
         continue;

@@ -1,6 +1,7 @@
 import { FeedVideo } from "@/components/media/FeedVideo";
 import { motion } from "framer-motion";
-import { Play, ImageIcon, Repeat2, Eye, Heart } from "lucide-react";
+import { Play, ImageIcon, Repeat2, Eye, Heart, Layers } from "lucide-react";
+import { hasStoredLayout, objectPosition, postMediaItems } from "@/lib/postMedia";
 import { formatDistanceToNow } from "date-fns";
 import { ProfilePost } from "@/types/post";
 import { profilePostSegments } from "@/lib/profilePosts";
@@ -173,6 +174,9 @@ function MediaTile({
   isOwner: boolean;
   onPostClick: (post: ProfilePost) => void;
 }) {
+  const items = postMediaItems(post);
+  const multi = items.length > 1;
+  const lead = hasStoredLayout(post) ? items[0] : null;
   return (
     <motion.button
       initial={{ opacity: 0 }}
@@ -195,17 +199,25 @@ function MediaTile({
       ) : post.media_url && post.media_type === "video" ? (
         <>
           <VideoTile post={post} ownerId={isOwner ? post.user_id : undefined} />
-          <div className="absolute top-2 right-2">
-            <Play className="w-4 h-4 text-white drop-shadow-lg" fill="white" />
-          </div>
+          {!multi && (
+            <div className="absolute top-2 right-2">
+              <Play className="w-4 h-4 text-white drop-shadow-lg" fill="white" />
+            </div>
+          )}
         </>
       ) : (
         <img
           src={post.media_url ?? undefined}
           alt={post.content || "Post"}
           className="w-full h-full object-cover"
+          style={lead ? { objectPosition: objectPosition(lead) } : undefined}
           loading="lazy"
         />
+      )}
+      {multi && (
+        <span className="absolute right-2 top-2" data-testid="grid-multi-badge" aria-label={`${items.length} photos and videos`}>
+          <Layers className="h-4 w-4 text-white drop-shadow-lg" />
+        </span>
       )}
       {post.repost && (
         <span className="absolute left-1 top-1 rounded-[2px] bg-background/80 p-1 text-foreground">
