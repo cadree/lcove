@@ -1,11 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Flame, Sparkles, Info } from 'lucide-react';
 import { SquircleIcon } from '@/components/world/SquircleIcon';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
+import {
+  EARNED_CREDIT_INFO_BODY,
+  EARNED_CREDIT_INFO_KICKER,
+  EARNED_CREDIT_INFO_TITLE,
+  GENESIS_CREDIT_INFO_BODY,
+  GENESIS_CREDIT_INFO_KICKER,
+  GENESIS_CREDIT_INFO_TITLE,
+} from '@/lib/walletLcInfo';
 
 interface CreditBalanceCardProps {
   type: 'genesis' | 'earned';
@@ -21,6 +29,10 @@ export const CreditBalanceCard: React.FC<CreditBalanceCardProps> = ({
   className,
 }) => {
   const isGenesis = type === 'genesis';
+  const [infoOpen, setInfoOpen] = useState(false);
+  const infoTitle = isGenesis ? GENESIS_CREDIT_INFO_TITLE : EARNED_CREDIT_INFO_TITLE;
+  const infoKicker = isGenesis ? GENESIS_CREDIT_INFO_KICKER : EARNED_CREDIT_INFO_KICKER;
+  const infoBody = isGenesis ? GENESIS_CREDIT_INFO_BODY : EARNED_CREDIT_INFO_BODY;
 
   return (
     <motion.div
@@ -37,28 +49,15 @@ export const CreditBalanceCard: React.FC<CreditBalanceCardProps> = ({
                 {isGenesis ? 'Genesis Credit' : 'Earned Credit'}
               </CardTitle>
             </div>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button className="inline-flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground">
-                    <Info className="h-4 w-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="left" className="max-w-xs">
-                  {isGenesis ? (
-                    <p className="text-sm">
-                      <span className="font-medium">Starter Credit</span> – Given to new members to kickstart collaboration. 
-                      Burned when spent; recipient receives Earned Credit. Cannot be withdrawn.
-                    </p>
-                  ) : (
-                    <p className="text-sm">
-                      <span className="font-medium">Contribution Credit</span> – Earned through verified contributions. 
-                      Full utility inside the community. Counts toward reputation.
-                    </p>
-                  )}
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <button
+              type="button"
+              data-testid={isGenesis ? "genesis-credit-info" : "earned-credit-info"}
+              aria-label={`About ${infoTitle}`}
+              className="relative z-10 inline-flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+              onClick={() => setInfoOpen(true)}
+            >
+              <Info className="h-4 w-4" />
+            </button>
           </div>
         </CardHeader>
         
@@ -85,6 +84,21 @@ export const CreditBalanceCard: React.FC<CreditBalanceCardProps> = ({
           </div>
         </CardContent>
       </Card>
+      <Sheet open={infoOpen} onOpenChange={setInfoOpen}>
+        <SheetContent
+          side="bottom"
+          className="px-4"
+          style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom, 0px))" }}
+        >
+          <SheetHeader className="space-y-2 pr-12 text-left">
+            <p className="kicker">{infoKicker}</p>
+            <SheetTitle className="ether-title text-[22px]">{infoTitle}</SheetTitle>
+            <SheetDescription className="text-sm text-muted-foreground leading-relaxed">
+              {infoBody}
+            </SheetDescription>
+          </SheetHeader>
+        </SheetContent>
+      </Sheet>
     </motion.div>
   );
 };
