@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import { Link2, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,10 @@ interface VideoLinkFieldProps {
   onDraft: (draft: EmbedDraft | null) => void;
 }
 
-export function VideoLinkField({ url, onUrlChange, onDraft }: VideoLinkFieldProps) {
+export const VideoLinkField = forwardRef<HTMLInputElement, VideoLinkFieldProps>(function VideoLinkField(
+  { url, onUrlChange, onDraft },
+  ref,
+) {
   const onDraftRef = useRef(onDraft);
   onDraftRef.current = onDraft;
   const [preview, setPreview] = useState<EmbedPreview | null>(null);
@@ -77,13 +80,14 @@ export function VideoLinkField({ url, onUrlChange, onDraft }: VideoLinkFieldProp
   }, [url]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 scroll-mt-8 scroll-mb-32">
       <label className="flex items-center gap-2 text-sm text-muted-foreground" htmlFor={fieldId}>
         <Link2 className="h-4 w-4" />
         YouTube or Vimeo link
       </label>
       <div className="flex gap-2">
         <Input
+          ref={ref}
           id={fieldId}
           value={url}
           onChange={(event) => onUrlChange(event.target.value)}
@@ -125,4 +129,5 @@ export function VideoLinkField({ url, onUrlChange, onDraft }: VideoLinkFieldProp
       )}
     </div>
   );
-}
+});
+VideoLinkField.displayName = "VideoLinkField";

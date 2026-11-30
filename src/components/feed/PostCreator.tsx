@@ -1,4 +1,4 @@
-import { useState, useRef, useId } from 'react';
+import { useState, useRef, useId, useLayoutEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Image, Link2, Video, X, Loader2, Send } from 'lucide-react';
 import { usePosts } from '@/hooks/usePosts';
@@ -11,6 +11,8 @@ import { InlineError } from '@/components/ui/inline-error';
 import { writeError } from '@/lib/writeError';
 import { assertCleanText } from '@/lib/objectionableText';
 import type { EmbedDraft } from '@/lib/videoEmbed';
+import { openComposerLinkField } from '@/lib/composerLinkField';
+import { scrollClearOfFixedBottom } from '@/lib/fixedBottomClearance';
 import { VideoCoverPicker, type CoverChoice } from '@/components/media/VideoCoverPicker';
 interface PostCreatorProps {
   avatarUrl?: string | null;
@@ -42,6 +44,23 @@ const PostCreator = ({
   const errorId = useId();
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const linkInputRef = useRef<HTMLInputElement>(null);
+  const [linkFocusRequested, setLinkFocusRequested] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!linkFocusRequested) return;
+    if (openComposerLinkField(linkInputRef.current)) setLinkFocusRequested(false);
+  }, [linkFocusRequested, isExpanded, linkUrl, embed]);
+  // Only when the user focuses or expands the composer — never on idle load,
+  // so the feed header is not pushed off the top of every visit.
+  useLayoutEffect(() => {
+    if (!isExpanded && !preview && !embed && !linkUrl) return;
+    scrollClearOfFixedBottom(actionsRef.current);
+  }, [isExpanded, preview, embed, linkUrl]);
+  const openLinkField = () => {
+    setIsExpanded(true);
+    setLinkFocusRequested(true);
+  };
   if (!user) return null;
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, type: 'photo' | 'video') => {
     const file = e.target.files?.[0];
@@ -90,7 +109,7 @@ const PostCreator = ({
     setMediaType('text');
     chooseCover(null);
   };
-  return <motion.div layout className="glass-strong p-4 mb-6 rounded-3xl">
+  return <motion.div layout className="glass-strong p-4 mb-6 rounded-3xl scroll-mb-28">
       {/* Header */}
       <div className="flex items-start gap-3">
         <Avatar className="w-10 h-10 border-2 border-border">
@@ -137,6 +156,7 @@ const PostCreator = ({
       {(isExpanded || linkUrl || embed) && (
         <div className="mt-4">
           <VideoLinkField
+            ref={linkInputRef}
             url={linkUrl}
             onUrlChange={(value) => {
               setLinkUrl(value);
@@ -152,8 +172,8 @@ const PostCreator = ({
         </div>
       )}
 
-      {/* Actions - Always visible */}
-      <div className="flex items-center justify-between mt-4 pt-4 border-t border-border/50">
+      {/* Actions - Always visible. scroll-mb keeps the row above the tab bar when scrolled into view. */}
+      <div ref={actionsRef} data-testid="composer-actions" className="flex items-center justify-between mt-4 pt-4 border-t border-border/50 scroll-mb-28">
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={() => photoInputRef.current?.click()} className="text-muted-foreground hover:text-foreground gap-2 min-h-11">
             <Image className="w-4 h-4" />
@@ -163,7 +183,7 @@ const PostCreator = ({
             <Video className="w-4 h-4" />
             Video
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setIsExpanded(true)} className="text-muted-foreground hover:text-foreground gap-2 min-h-11">
+          <Button type="button" variant="ghost" size="sm" onClick={openLinkField} className="text-muted-foreground hover:text-foreground gap-2 min-h-11">
             <Link2 className="w-4 h-4" />
             Link
           </Button>

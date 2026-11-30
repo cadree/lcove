@@ -190,6 +190,8 @@
     overscroll-behavior: contain;
     /* iOS safe area support */
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    /* Keep scroll-into-view targets clear of the fixed 84px tab bar. */
+    scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px) + 8px);
   }
 
   #root {
