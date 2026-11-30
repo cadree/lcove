@@ -2,7 +2,7 @@ import { FeedVideo } from "@/components/media/FeedVideo";
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
-import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Handshake, Sparkles, Send, X, Award, HandHeart, type LucideIcon } from 'lucide-react';
+import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Handshake, Sparkles, Send, X, Award, HandHeart, ListChecks, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Notification, NotificationType } from '@/hooks/useNotifications';
@@ -40,6 +40,7 @@ const notificationMark: Record<NotificationType, { icon: LucideIcon; fill: IconF
   member_application: { icon: Users, fill: 'pink' },
   membership_accepted: { icon: Sparkles, fill: 'pink' },
   referral_accepted: { icon: HandHeart, fill: 'gold' },
+  trip_task: { icon: ListChecks, fill: 'cyan' },
 };
 
 export const NotificationItem: React.FC<NotificationItemProps> = ({
@@ -112,6 +113,14 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
         navigate(connectedPath(other));
         return;
       }
+      const chat = notification.data?.conversation_id;
+      if (typeof chat === 'string' && /^[0-9a-f-]{36}$/i.test(chat)) {
+        navigate(`/messages?chat=${chat}`);
+        return;
+      }
+    }
+    if (notification.type === 'trip_task') {
+      // A trip task or supply someone finished: open the chat it belongs to.
       const chat = notification.data?.conversation_id;
       if (typeof chat === 'string' && /^[0-9a-f-]{36}$/i.test(chat)) {
         navigate(`/messages?chat=${chat}`);

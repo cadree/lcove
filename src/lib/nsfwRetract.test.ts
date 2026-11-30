@@ -44,11 +44,12 @@ function fakeDb(rows: Record<string, Array<Record<string, unknown>>>): { client:
           },
         }),
         select: () => ({
-          contains: async (column) => {
-            calls.push({ op: "contains", table, column });
+          contains: async (column, value) => {
+            calls.push({ op: "contains", table, column, values: value });
             const matched = (rows[table] ?? []).filter((row) => {
               const list = row[column];
-              return Array.isArray(list) && list.some((url) => String(url).includes("user/photo.jpg"));
+              const urlOf = (entry: unknown) => (entry && typeof entry === "object" ? (entry as { url?: unknown }).url : entry);
+              return Array.isArray(list) && list.some((entry) => String(urlOf(entry)).includes("user/photo.jpg"));
             });
             return { data: matched, error: null };
           },
@@ -100,6 +101,22 @@ describe("retractFlaggedImage", () => {
     assert.deepEqual(rows.messages.map((row) => row.id), ["m-clean"]);
     assert.equal(calls.some((call) => call.op === "delete-row" && call.table === "messages" && call.id === "m-third"), true);
     assert.equal(calls.some((call) => call.op === "update" && call.table === "messages"), false);
+  });
+
+  it("deletes a multi-photo post when a later photo is flagged", async () => {
+    const item = (url: string) => ({ url, type: "photo", focus_x: 50, focus_y: 50, fit: "cover" });
+    const rows: Record<string, Array<Record<string, unknown>>> = {
+      posts: [
+        { id: "p-collage", media_url: "https://cdn.test/a.jpg", media_items: [item("https://cdn.test/a.jpg"), item("https://cdn.test/media/user/photo.jpg")] },
+        { id: "p-clean", media_url: "https://cdn.test/a.jpg", media_items: [item("https://cdn.test/a.jpg"), item("https://cdn.test/b.jpg")] },
+      ],
+    };
+    const { client, calls } = fakeDb(rows);
+    const cleared = await retractFlaggedImage(client, "https://cdn.test/media/user/photo.jpg", "user/photo.jpg", [0], 0);
+    assert.equal(cleared, 1);
+    assert.deepEqual(rows.posts.map((row) => row.id), ["p-clean"]);
+    const lookup = calls.find((call) => call.op === "contains" && call.table === "posts");
+    assert.deepEqual(lookup?.values, [{ url: "https://cdn.test/media/user/photo.jpg" }]);
   });
 
   it("keeps looking when the post is inserted after the upload returns", async () => {

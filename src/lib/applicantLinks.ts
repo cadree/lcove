@@ -19,14 +19,29 @@ export function normalizeApplicantLink(value: string): string | null {
   }
 }
 
+export const APPLICANT_LINKS_REQUIRED =
+  "Add a public social profile or a website/portfolio for review.";
+export const APPLICANT_SOCIAL_INVALID =
+  "Enter an Instagram handle or a public social URL, such as @yourname or instagram.com/yourname.";
+export const APPLICANT_WEBSITE_INVALID = "Enter a valid website or portfolio URL.";
+
 /** Either a public social profile OR portfolio/website is required. */
 export function applicantLinksError(social: string, website: string): string | null {
-  if (!social.trim() && !website.trim()) {
-    return "Add a public social profile or a website/portfolio for review.";
+  const socialValue = social.trim();
+  const websiteValue = website.trim();
+  if (!socialValue && !websiteValue) return APPLICANT_LINKS_REQUIRED;
+  if (socialValue && applicantSocialUrl("social_profile", socialValue) === null) {
+    return APPLICANT_SOCIAL_INVALID;
   }
-  if (normalizeApplicantLink(social) === null) return "Enter a valid public social media URL.";
-  if (normalizeApplicantLink(website) === null) return "Enter a valid website or portfolio URL.";
+  if (websiteValue && applicantSocialUrl("website", websiteValue) === null) {
+    return APPLICANT_WEBSITE_INVALID;
+  }
   return null;
+}
+
+/** Normalize a filled social or website field for storage. Empty stays empty. */
+export function storedApplicantLink(key: string, value: string): string {
+  return applicantSocialUrl(key, value) || "";
 }
 
 const SOCIAL_SITES: Record<string, { href: (handle: string) => string; handle: RegExp }> = {

@@ -14,6 +14,9 @@ export const PROFILE_POST_COLUMNS =
 /** With the video cover column from 20261114150000. */
 export const PROFILE_POST_COLUMNS_COVER = `${PROFILE_POST_COLUMNS}, thumbnail_url`;
 
+/** With the photo/video list from 20261130140000. */
+export const PROFILE_POST_COLUMNS_MEDIA = `${PROFILE_POST_COLUMNS_COVER}, media_items`;
+
 export interface ProfilePostRow extends StoredEmbedFields {
   id: string;
   user_id: string;
@@ -27,6 +30,7 @@ export interface ProfilePostRow extends StoredEmbedFields {
   comments_enabled?: boolean | null;
   folder_id?: string | null;
   thumbnail_url?: string | null;
+  media_items?: unknown;
 }
 
 /** Profile posts include caption-only posts and video-link posts. media_url is not required. */
@@ -120,6 +124,7 @@ export function profilePostFromRow(
     embed_thumbnail_url: post.embed_thumbnail_url ?? null,
     embed_title: post.embed_title ?? null,
     thumbnail_url: post.thumbnail_url ?? null,
+    media_items: post.media_items ?? null,
     profile: author ?? { display_name: null, avatar_url: null },
     grid_key: post.id,
     repost: null as null,
@@ -135,6 +140,8 @@ type ProfileColumnResult<T> = {
 export async function withProfilePostColumns<T>(
   run: (columns: string) => PromiseLike<ProfileColumnResult<T>>,
 ): Promise<ProfileColumnResult<T>> {
+  const withMedia = await run(PROFILE_POST_COLUMNS_MEDIA);
+  if (!withMedia.error || !/media_items/.test(withMedia.error.message ?? "")) return withMedia;
   const withCover = await run(PROFILE_POST_COLUMNS_COVER);
   if (!withCover.error || !/thumbnail_url/.test(withCover.error.message ?? "")) return withCover;
   const full = await run(PROFILE_POST_COLUMNS);

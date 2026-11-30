@@ -236,6 +236,7 @@ serve(async (req) => {
     if (notification_type && prefs) {
       const typePreferenceMap: Record<string, string> = {
         message: "messages_enabled",
+        trip_task: "messages_enabled",
         like: "likes_enabled",
         comment: "comments_enabled",
         follow: "follows_enabled",

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  APPLICANT_LINKS_REQUIRED,
+  APPLICANT_SOCIAL_INVALID,
+  APPLICANT_WEBSITE_INVALID,
   applicantLinksError,
   applicantSocialLabel,
   applicantSocialUrl,
@@ -8,13 +11,41 @@ import {
   normalizeApplicantLink,
   openExternalHttpUrl,
   onExternalHttpUrlClick,
+  storedApplicantLink,
 } from "./applicantLinks.ts";
 
 test("member application requires at least one public review link", () => {
-  assert.match(applicantLinksError("", "") || "", /Add a public social profile/);
+  assert.equal(applicantLinksError("", ""), APPLICANT_LINKS_REQUIRED);
+  assert.equal(applicantLinksError("   ", "  "), APPLICANT_LINKS_REQUIRED);
   assert.equal(applicantLinksError("instagram.com/ada", ""), null);
   assert.equal(applicantLinksError("", "https://portfolio.example.com/"), null);
   assert.equal(applicantLinksError("https://social.example.com/ada", "portfolio.example.com"), null);
+});
+
+test("Instagram only is enough, and common Instagram inputs are accepted", () => {
+  for (const social of [
+    "@ada",
+    "ada",
+    "ada.loves",
+    "instagram.com/ada",
+    "https://instagram.com/ada",
+    "https://www.instagram.com/ada",
+    "www.instagram.com/ada/",
+  ]) {
+    assert.equal(applicantLinksError(social, ""), null, social);
+  }
+  assert.equal(storedApplicantLink("social_profile", "@ada"), "https://instagram.com/ada");
+  assert.equal(storedApplicantLink("social_profile", "ada"), "https://instagram.com/ada");
+  assert.equal(storedApplicantLink("social_profile", "instagram.com/ada"), "https://instagram.com/ada");
+  assert.equal(applicantLinksError("not a url", ""), APPLICANT_SOCIAL_INVALID);
+  assert.equal(applicantLinksError("javascript:alert(1)", ""), APPLICANT_SOCIAL_INVALID);
+});
+
+test("website only is enough, and neither or an invalid website fails", () => {
+  assert.equal(applicantLinksError("", "portfolio.example.com"), null);
+  assert.equal(applicantLinksError("", "https://portfolio.example.com/"), null);
+  assert.equal(applicantLinksError("", "@ada"), APPLICANT_WEBSITE_INVALID);
+  assert.equal(applicantLinksError("instagram.com/ada", "javascript:alert(1)"), APPLICANT_WEBSITE_INVALID);
 });
 
 test("applicant links use safe web URLs with no local host or credentials", () => {

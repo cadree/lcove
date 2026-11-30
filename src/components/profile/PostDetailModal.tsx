@@ -54,6 +54,8 @@ import { writeError } from "@/lib/writeError";
 import { PostCredits } from "@/components/credits/PostCredits";
 import { EditPostDialog } from "@/components/profile/EditPostDialog";
 import { isTextOnlyPost } from "@/lib/profilePosts";
+import { PostMediaCarousel } from "@/components/media/PostMediaCarousel";
+import { postMediaItems } from "@/lib/postMedia";
 
 interface PostDetailModalProps {
   post: ProfilePost | null;
@@ -107,6 +109,7 @@ export function PostDetailModal({
   const insight = ownerOnlyInsight(ownsPost, viewCounts?.[post.id], likesCount);
   const embed = embedFromPost(post);
   const textOnly = isTextOnlyPost(post);
+  const detailItems = embed ? [] : postMediaItems(post);
   const displayName = post.profile?.display_name || 'Anonymous';
   const avatarUrl = post.profile?.avatar_url;
   const timeAgo = formatDistanceToNow(new Date(post.created_at), { addSuffix: true });
@@ -201,6 +204,15 @@ export function PostDetailModal({
             <div className="md:w-[60%] bg-black flex items-center justify-center relative pt-14 md:pt-0">
               {embed ? (
                 <EmbedPlayer embed={embed} title={post.embed_title || post.content} className="max-h-[60vh] md:max-h-[80vh]" />
+              ) : detailItems.length > 1 ? (
+                <PostMediaCarousel
+                  items={detailItems}
+                  className="h-[60vh] w-full md:h-[80vh]"
+                  dotsClassName="bottom-3"
+                  renderSlide={(item, _index, active) => item.type === 'video'
+                    ? <video src={item.url} poster={item.thumbnail_url ?? undefined} controls autoPlay={active} playsInline className="absolute inset-0 h-full w-full object-contain" />
+                    : <img src={item.url} alt={post.content || 'Post'} className="absolute inset-0 h-full w-full object-contain" />}
+                />
               ) : post.media_type === 'video' ? (
                 <video
                   src={post.media_url || undefined}

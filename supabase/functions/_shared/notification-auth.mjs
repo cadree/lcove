@@ -181,6 +181,31 @@ export function authorizeUserNotification({ callerId, recipientId, notificationT
     };
   }
 
+  if (notificationType === "trip_task") {
+    // A trip task or supply the caller just finished. The database already chose who hears about
+    // it (organizer plus the people it concerns, minus the completer, message prefs and mutes) and
+    // stored that as a trip_task notice; only those people can be pushed, for 15 minutes.
+    if (!isUuid(payload.item_id)) return deny(400, "item_id is required");
+    const task = facts?.tripTask;
+    if (!task || !task.done || task.completedBy !== callerId) return deny(403, "Forbidden");
+    const notice = task.notice;
+    if (!notice || notice.push !== true || notice.completedBy !== callerId) return deny(403, "Forbidden");
+    const now = Date.now();
+    const doneAt = Date.parse(task.completedAt ?? "");
+    const noticeAt = Date.parse(notice.createdAt ?? "");
+    if (!Number.isFinite(doneAt) || now - doneAt > 15 * 60_000) return deny(403, "Forbidden");
+    if (!Number.isFinite(noticeAt) || now - noticeAt > 15 * 60_000) return deny(403, "Forbidden");
+    const next = { item_id: payload.item_id };
+    if (isUuid(notice.tripId)) next.trip_id = notice.tripId;
+    if (isUuid(notice.conversationId)) next.conversation_id = notice.conversationId;
+    return {
+      ok: true,
+      title: singleLine(notice.title, 120) || "Task done",
+      body: singleLine(notice.body, 200) || `${name} finished a task`,
+      data: next,
+    };
+  }
+
   if (notificationType === "comment") {
     if (!isUuid(payload.post_id)) return deny(400, "post_id is required");
     if (!facts?.comment || facts.comment.ownerId !== recipientId) return deny(403, "Forbidden");
@@ -286,6 +311,38 @@ export async function loadUserNotificationFacts(supabase, { callerId, recipientI
           itemType: invite.item_type,
           itemId: invite.item_id,
           title: item?.title ?? null,
+        }
+      : null;
+  } else if (notificationType === "trip_task" && isUuid(payload.item_id) && isUuid(recipientId)) {
+    const item = await one(supabase, "creative_trip_board", [["id", payload.item_id]]);
+    const { data: rows } = item
+      ? await supabase
+          .from("notifications")
+          .select("*")
+          .eq("user_id", recipientId)
+          .eq("type", "trip_task")
+          .eq("data->>item_id", item.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+      : { data: null };
+    const notice = Array.isArray(rows) ? rows[0] : null;
+    const stored = notice?.data && typeof notice.data === "object" ? notice.data : {};
+    facts.tripTask = item
+      ? {
+          done: item.done === true,
+          completedBy: item.completed_by ?? null,
+          completedAt: item.completed_at ?? null,
+          notice: notice
+            ? {
+                push: stored.push === true,
+                completedBy: stored.completed_by ?? null,
+                tripId: stored.trip_id ?? null,
+                conversationId: stored.conversation_id ?? null,
+                title: notice.title,
+                body: notice.body,
+                createdAt: notice.created_at,
+              }
+            : null,
         }
       : null;
   } else if (notificationType === "live_stream" && isUuid(payload.stream_id)) {
