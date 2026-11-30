@@ -12,6 +12,7 @@ import { writeError } from '@/lib/writeError';
 import { assertCleanText } from '@/lib/objectionableText';
 import type { EmbedDraft } from '@/lib/videoEmbed';
 import { openComposerLinkField } from '@/lib/composerLinkField';
+import { scrollClearOfFixedBottom } from '@/lib/fixedBottomClearance';
 import { VideoCoverPicker, type CoverChoice } from '@/components/media/VideoCoverPicker';
 interface PostCreatorProps {
   avatarUrl?: string | null;
@@ -45,10 +46,29 @@ const PostCreator = ({
   const videoInputRef = useRef<HTMLInputElement>(null);
   const linkInputRef = useRef<HTMLInputElement>(null);
   const [linkFocusRequested, setLinkFocusRequested] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!linkFocusRequested) return;
     if (openComposerLinkField(linkInputRef.current)) setLinkFocusRequested(false);
   }, [linkFocusRequested, isExpanded, linkUrl, embed]);
+  useLayoutEffect(() => {
+    let raf = 0;
+    const started = performance.now();
+    const run = () => {
+      scrollClearOfFixedBottom(actionsRef.current);
+      if (performance.now() - started < 700) raf = requestAnimationFrame(run);
+    };
+    run();
+    const main = document.querySelector("main");
+    const ro = new ResizeObserver(() => scrollClearOfFixedBottom(actionsRef.current));
+    if (main) ro.observe(main);
+    window.addEventListener("resize", run);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", run);
+    };
+  }, [isExpanded, preview, embed, linkUrl]);
   const openLinkField = () => {
     setIsExpanded(true);
     setLinkFocusRequested(true);
@@ -101,7 +121,7 @@ const PostCreator = ({
     setMediaType('text');
     chooseCover(null);
   };
-  return <motion.div layout className="glass-strong p-4 mb-6 rounded-3xl">
+  return <motion.div layout className="glass-strong p-4 mb-6 rounded-3xl scroll-mb-28">
       {/* Header */}
       <div className="flex items-start gap-3">
         <Avatar className="w-10 h-10 border-2 border-border">
@@ -164,8 +184,8 @@ const PostCreator = ({
         </div>
       )}
 
-      {/* Actions - Always visible */}
-      <div className="flex items-center justify-between mt-4 pt-4 border-t border-border/50">
+      {/* Actions - Always visible. scroll-mb keeps the row above the tab bar when scrolled into view. */}
+      <div ref={actionsRef} data-testid="composer-actions" className="flex items-center justify-between mt-4 pt-4 border-t border-border/50 scroll-mb-28">
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={() => photoInputRef.current?.click()} className="text-muted-foreground hover:text-foreground gap-2 min-h-11">
             <Image className="w-4 h-4" />
