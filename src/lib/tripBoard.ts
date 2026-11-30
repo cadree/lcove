@@ -1,5 +1,5 @@
 /** Trip board shapes and grouping. Pure, so the layout rules are testable. */
-export type BoardKind = "stop" | "photo" | "packing" | "shopping";
+export type BoardKind = "stop" | "photo" | "packing" | "shopping" | "task";
 
 export interface BoardItem {
   id: string;
@@ -13,6 +13,11 @@ export interface BoardItem {
   done: boolean;
   created_by: string | null;
   created_at: string;
+  /** EE-48: who said "I'll do it", who finished it, and the sub chat a task belongs to. */
+  claimed_by?: string | null;
+  completed_by?: string | null;
+  completed_at?: string | null;
+  subchat_id?: string | null;
 }
 
 /** Itinerary stops grouped by day (undated last), each day in time order. */
@@ -30,7 +35,7 @@ export function itineraryDays(items: BoardItem[]): { day: string | null; stops: 
 }
 
 /** A checklist: open items first (oldest first), then done ones. */
-export function checklist(items: BoardItem[], kind: "packing" | "shopping"): BoardItem[] {
+export function checklist(items: BoardItem[], kind: "packing" | "shopping" | "task"): BoardItem[] {
   return items
     .filter((i) => i.kind === kind)
     .sort((a, b) => Number(a.done) - Number(b.done) || a.created_at.localeCompare(b.created_at));
@@ -55,4 +60,28 @@ export function tripDays(start: string, end: string): string[] {
     d.setUTCDate(d.getUTCDate() + 1);
   }
   return out;
+}
+
+export type ClaimState = "open" | "mine" | "theirs" | "done";
+
+/** Where a task or supply stands for me. */
+export function claimState(item: Pick<BoardItem, "done" | "claimed_by">, me: string | undefined): ClaimState {
+  if (item.done) return "done";
+  if (!item.claimed_by) return "open";
+  return item.claimed_by === me ? "mine" : "theirs";
+}
+
+/** What I can do with it: claim an open one, drop or finish mine; the organizer can also clear or finish anyone's. */
+export function claimActions(state: ClaimState, organizer: boolean): { claim: boolean; drop: boolean; finish: boolean; reopen: boolean } {
+  return {
+    claim: state === "open",
+    drop: state === "mine" || (state === "theirs" && organizer),
+    finish: state === "open" || state === "mine" || (state === "theirs" && organizer),
+    reopen: state === "done",
+  };
+}
+
+/** Tasks for one sub chat (or the whole trip when no sub chat is given): open first, then done. */
+export function tasksFor(items: BoardItem[], subchat: string | null = null): BoardItem[] {
+  return checklist(items, "task").filter((i) => subchat === null || i.subchat_id === subchat);
 }

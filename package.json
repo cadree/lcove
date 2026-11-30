@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "test:webhook": "node scripts/stripe-webhook-fixtures.test.mjs",
     "test:chat-db": "node scripts/message-reactions-photos-db.test.mjs",
+    "test:trip-groups-db": "node scripts/trip-groups-db.test.mjs",
     "test:unit": "node --experimental-strip-types --test \"src/**/*.test.ts\"",
     "test:discovery-db": "node scripts/creative-discovery-db.test.mjs",
     "test:music-db": "node scripts/music-catalog-db.test.mjs",

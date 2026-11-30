@@ -72,10 +72,12 @@ export function useConversations() {
       if (partError) throw partError;
 
       const participationIds = new Set((participations ?? []).map((row) => row.conversation_id));
+      // Chats I can read without being in them: project chats I own, and sub chats of a
+      // trip I organize. RLS decides; this only asks for chats that can be oversight.
       const { data: projectChats, error: projectChatError } = await supabase
         .from('conversations')
         .select('id')
-        .not('project_id', 'is', null);
+        .or('project_id.not.is.null,parent_conversation_id.not.is.null');
       if (projectChatError) throw projectChatError;
 
       const oversightIds = (projectChats ?? [])

@@ -59,6 +59,9 @@ jobs:
       - name: Chat reactions and photos database checks
         run: npm run test:chat-db
 
+      - name: Trip privacy, chat roles and sub chats database checks
+        run: npm run test:trip-groups-db
+
       - name: Creative bridge database checks
         run: npm run test:bridge-db
 

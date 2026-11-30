@@ -36,6 +36,10 @@ import { Badge } from '@/components/ui/badge';
 import { OnlineIndicator } from '@/components/ui/online-indicator';
 import MessageComposer from './MessageComposer';
 import { CreateSubgroupDialog } from './CreateSubgroupDialog';
+import { ChatMembersSheet } from './ChatMembersSheet';
+import { NewTripSubchatDialog } from '@/components/travel/TripSubchatsPanel';
+import { useTripSubchats } from '@/hooks/useTripSubchats';
+import { TripSubchatTasks } from '@/components/travel/TripSubchatTasks';
 import ProjectCommandCenter from './ProjectCommandCenter';
 import { toast } from 'sonner';
 import { ReportDialog } from '@/components/safety/ReportDialog';
@@ -128,6 +132,21 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const project = conversation?.project;
   const isParticipant = conversation?.participants?.some((participant) => participant.user_id === user?.id) ?? !conversation?.oversight;
   const isSubgroup = Boolean(conversation?.parent_conversation_id);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [editMyRole, setEditMyRole] = useState(false);
+  const [tripSubchatOpen, setTripSubchatOpen] = useState(false);
+  // Trip chats: the organizer created the main chat; a sub chat's parent is that main chat.
+  const parentConversation = conversations.find((c) => c.id === conversation?.parent_conversation_id);
+  const tripMainChat = travelTripId ? (isSubgroup ? parentConversation : conversation) : undefined;
+  const tripOrganizerId = tripMainChat?.created_by;
+  const isTripOrganizer = !!user && !!tripOrganizerId && tripOrganizerId === user.id;
+  const { data: tripSubchats = [] } = useTripSubchats(travelTripId);
+  const canSetAnyRole = !!user && (conversation?.created_by === user.id || isTripOrganizer || isOwner);
+  const myRole = conversation?.participants?.find((p) => p.user_id === user?.id)?.project_role_name || null;
+  const openMembers = (self: boolean) => {
+    setEditMyRole(self);
+    setMembersOpen(true);
+  };
 
   const { data: subgroups = [] } = useQuery({
     queryKey: ['project-subgroups', projectId],
@@ -144,6 +163,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     },
     enabled: !!projectId && !!isProjectChat,
   });
+  const chips = isProjectChat ? subgroups : travelTripId ? tripSubchats : [];
+  const showChips = (isProjectChat || !!travelTripId) && (chips.length > 0 || isSubgroup);
 
   const getConversationName = () => {
     if (!conversation) return 'Chat';
@@ -329,11 +350,25 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                 return `${onlineCount} of ${participants.length} online`;
               })()}
             </p>
+          ) : conversation?.type === 'group' && isParticipant ? (
+            <button
+              type="button"
+              data-testid="chat-my-role"
+              className="block max-w-full truncate text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => openMembers(true)}
+            >
+              {myRole ? `Your role: ${myRole}` : 'Add your role'}
+            </button>
           ) : null}
         </div>
 
-        <div className="flex gap-1">
-          {travelTripId && <Button variant="outline" className="min-h-11" onClick={() => navigate(`/travel?trip=${travelTripId}`)}>Trip plan & budget</Button>}
+        <div className="flex shrink-0 gap-1">
+          {travelTripId && (
+            <Button variant="outline" className="min-h-11 shrink-0 px-3" aria-label="Trip plan & budget" onClick={() => navigate(`/travel?trip=${travelTripId}`)}>
+              <span className="sm:hidden">Trip</span>
+              <span className="hidden sm:inline">Trip plan & budget</span>
+            </Button>
+          )}
           {isProjectChat && (
             <Button 
               variant="ghost" 
@@ -368,9 +403,19 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   {isMuted ? 'Unmute notifications' : 'Mute notifications'}
                 </DropdownMenuItem>
               )}
+              {conversation?.type === 'group' && (
+                <DropdownMenuItem onClick={() => openMembers(false)}>
+                  Members and roles
+                </DropdownMenuItem>
+              )}
               {isProjectChat && isParticipant && !isSubgroup && (
                 <DropdownMenuItem onClick={() => setSubgroupOpen(true)}>
                   New subgroup
+                </DropdownMenuItem>
+              )}
+              {!!travelTripId && isParticipant && !isSubgroup && (
+                <DropdownMenuItem onClick={() => setTripSubchatOpen(true)}>
+                  New sub chat
                 </DropdownMenuItem>
               )}
               {isSubgroup && isParticipant && (
@@ -452,7 +497,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
         </div>
       )}
 
-      {isProjectChat && (subgroups.length > 0 || isSubgroup) && (
+      {showChips && (
         <div className="flex gap-2 overflow-x-auto border-b border-border px-4 py-2">
           {isSubgroup && conversation?.parent_conversation_id && (
             <Button
@@ -465,7 +510,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               Main chat
             </Button>
           )}
-          {subgroups.map((subgroup) => (
+          {chips.map((subgroup) => (
             <Button
               key={subgroup.id}
               type="button"
@@ -484,6 +529,22 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
         <p className="mono-label border-b border-border px-4 py-2 text-[9px] text-muted-foreground">
           You can read this chat as the project owner.
         </p>
+      )}
+      {!isParticipant && !isProjectChat && isTripOrganizer && (
+        <p className="mono-label border-b border-border px-4 py-2 text-[9px] text-muted-foreground">
+          You can read this sub chat as the trip organizer.
+        </p>
+      )}
+
+      {isSubgroup && travelTripId && (
+        <TripSubchatTasks
+          tripId={travelTripId}
+          subchatId={conversationId}
+          organizer={isTripOrganizer}
+          people={Object.fromEntries((parentConversation?.participants || conversation?.participants || []).map((p) => [p.user_id, p.profile?.display_name || 'Member']))}
+          subchats={tripSubchats}
+          canEdit={isParticipant || isTripOrganizer}
+        />
       )}
 
       {/* Messages */}
@@ -868,6 +929,31 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           mainConversationId={conversationId}
           members={conversation?.participants || []}
           onCreated={(id) => navigate(`/messages?chat=${id}`)}
+        />
+      )}
+      {travelTripId && !isSubgroup && (
+        <NewTripSubchatDialog
+          open={tripSubchatOpen}
+          onOpenChange={setTripSubchatOpen}
+          tripId={travelTripId}
+          travelers={(conversation?.participants || []).map((p) => ({
+            user_id: p.user_id,
+            display_name: p.profile?.display_name || 'Member',
+            role: p.project_role_name ?? null,
+          }))}
+          onCreated={(id) => navigate(`/messages?chat=${id}`)}
+        />
+      )}
+      {conversation?.type === 'group' && (
+        <ChatMembersSheet
+          open={membersOpen}
+          onOpenChange={setMembersOpen}
+          conversationId={conversationId}
+          members={conversation.participants || []}
+          me={user?.id}
+          boss={canSetAnyRole}
+          bossIds={[conversation.created_by, tripOrganizerId].filter((id): id is string => !!id)}
+          editSelf={editMyRole && isParticipant}
         />
       )}
       <PhotoViewer photos={viewer?.photos ?? null} startIndex={viewer?.index ?? 0} onClose={() => setViewer(null)} />
