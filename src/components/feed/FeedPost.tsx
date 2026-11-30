@@ -37,7 +37,7 @@ import { fileCode } from '@/lib/noviQuests';
 import { ReportDialog } from '@/components/safety/ReportDialog';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ShareSheet } from '@/components/share/ShareSheet';
-import { useOwnPostViewCounts, useRecordPostView } from '@/hooks/usePostViews';
+import { recordPostView, useOwnPostViewCounts, useRecordPostView } from '@/hooks/usePostViews';
 import { useMyReposts, useSharingActions } from '@/hooks/useSharing';
 import { canRepostMedia, ownerOnlyInsight, repostedByLabel } from '@/lib/sharing';
 import { EmbedPlayer } from '@/components/feed/EmbedPlayer';
@@ -218,7 +218,7 @@ const FeedPost = ({ post }: { post: Post }) => {
     <div className={`flex items-center rounded-full ${hasMedia ? 'border border-white/20 bg-black/35 text-white backdrop-blur-md' : 'bg-muted text-foreground'}`}>
       <motion.button
         whileTap={{ scale: 0.9 }}
-        onClick={() => toggleLike(likeTarget)}
+        onClick={() => { recordPostView(post.id, post.user_id, user?.id); toggleLike(likeTarget); }}
         disabled={!user || isLiking}
         aria-label={hasLiked ? `Unlike (${likesCount} likes)` : `Like (${likesCount} likes)`}
         aria-pressed={hasLiked}

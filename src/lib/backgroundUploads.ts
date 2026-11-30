@@ -3,7 +3,7 @@ import { uploadWithProgress } from "@/integrations/supabase/client";
 import { createUploadQueue, type UploadJob, type UploadSpec } from "@/lib/uploadQueue";
 
 export const uploadQueue = createUploadQueue({
-  transport: { send: (file, onProgress) => uploadWithProgress(file.bucket, file.path, file.file, onProgress) },
+  transport: { send: (file, onProgress, signal) => uploadWithProgress(file.bucket, file.path, file.file, onProgress, signal) },
 });
 
 if (typeof window !== "undefined") {

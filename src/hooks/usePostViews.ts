@@ -14,7 +14,10 @@ export function useOwnPostViewCounts(enabled = true) {
     enabled: Boolean(user) && enabled,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_own_post_view_counts', { p_post_ids: null });
-      if (error) return {} as Record<string, number>;
+      if (error) {
+        console.error('Could not load post view counts', error);
+        return {} as Record<string, number>;
+      }
       const counts: Record<string, number> = {};
       for (const row of data ?? []) counts[row.post_id] = Number(row.view_count);
       return counts;
@@ -30,7 +33,11 @@ export function useOwnViewDashboard(enabled = true) {
     enabled: Boolean(user) && enabled,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_own_view_dashboard');
-      if (error || !data?.[0]) return emptyDashboard;
+      if (error) {
+        console.error('Could not load the view dashboard', error);
+        return emptyDashboard;
+      }
+      if (!data?.[0]) return emptyDashboard;
       const row = data[0];
       return {
         views_30d: Number(row.views_30d),
@@ -38,6 +45,14 @@ export function useOwnViewDashboard(enabled = true) {
         video_views_30d: Number(row.video_views_30d),
       };
     },
+  });
+}
+
+/** Count a view when someone else actually sees or acts on a post. */
+export function recordPostView(postId: string | undefined, ownerId: string | undefined, viewerId: string | undefined) {
+  if (!postId || !shouldRecordPostView(viewerId, ownerId) || shotSessionEnabled()) return;
+  void supabase.rpc('record_post_view', { p_post_id: postId }).then(({ error }) => {
+    if (error) console.error('Could not record a post view', error);
   });
 }
 
@@ -49,12 +64,14 @@ export function useRecordPostView(postId: string | undefined, ownerId: string | 
   useEffect(() => {
     const node = ref.current;
     if (!node || !postId || !shouldRecordPostView(user?.id, ownerId) || shotSessionEnabled()) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
+    const mark = () => {
       if (sent.current === postId) return;
       sent.current = postId;
-      void supabase.rpc('record_post_view', { p_post_id: postId });
-    }, { threshold: 0.5 });
+      recordPostView(postId, ownerId, user?.id);
+    };
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio > 0)) mark();
+    }, { threshold: [0, 0.15, 0.5] });
     observer.observe(node);
     return () => observer.disconnect();
   }, [postId, ownerId, user?.id]);

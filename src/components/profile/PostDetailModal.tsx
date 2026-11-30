@@ -43,7 +43,7 @@ import { usePostInteractions } from "@/hooks/usePostInteractions";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { ShareSheet } from "@/components/share/ShareSheet";
-import { useOwnPostViewCounts } from "@/hooks/usePostViews";
+import { recordPostView, useOwnPostViewCounts } from "@/hooks/usePostViews";
 import { useSharingActions } from "@/hooks/useSharing";
 import { ownerOnlyInsight, repostedByLabel, shouldRecordPostView } from "@/lib/sharing";
 import { supabase } from "@/integrations/supabase/client";
@@ -101,7 +101,7 @@ export function PostDetailModal({
 
   useEffect(() => {
     if (!open || !post || !shouldRecordPostView(user?.id, post.user_id)) return;
-    void supabase.rpc('record_post_view', { p_post_id: post.id });
+    recordPostView(post.id, post.user_id, user?.id);
   }, [open, post, user?.id]);
 
   if (!post) return null;

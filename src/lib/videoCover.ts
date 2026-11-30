@@ -48,6 +48,26 @@ function once(target: EventTarget, event: string, timeoutMs: number): Promise<bo
 }
 
 /**
+ * iOS will not decode a frame for an off-screen or unplayed <video>, so a
+ * seek leaves a black box. A muted play/pause forces a decode.
+ */
+export async function primeVideo(video: HTMLVideoElement, timeoutMs = 1500): Promise<void> {
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute("playsinline", "");
+  video.setAttribute("webkit-playsinline", "");
+  if (video.readyState >= 2 && video.videoWidth > 0) return;
+  try {
+    await Promise.race([
+      video.play().then(() => undefined).catch(() => undefined),
+      new Promise<void>((resolve) => { window.setTimeout(resolve, timeoutMs); }),
+    ]);
+  } finally {
+    if (!video.paused) video.pause();
+  }
+}
+
+/**
  * Reads a frame near 1s from a local file or a CORS-enabled URL, off screen.
  * Gives up after `timeoutMs` so posting never waits long on it.
  */
@@ -62,12 +82,7 @@ export async function autoCover(source: Blob | string, timeoutMs = 6000): Promis
   try {
     video.src = url;
     if (!(await once(video, "loadedmetadata", timeoutMs))) return null;
-    // iOS stops at metadata for a video that is not on screen and never decodes a
-    // frame to draw, so the cover came back empty. A muted play/pause makes it decode.
-    if (video.readyState < 2) {
-      await Promise.race([video.play().catch(() => undefined), new Promise((resolve) => window.setTimeout(resolve, 1000))]);
-      video.pause();
-    }
+    await primeVideo(video, Math.min(1000, timeoutMs));
     const ready = once(video, "seeked", timeoutMs);
     video.currentTime = coverSeekTime(video.duration);
     if (!(await ready) && video.readyState < 2) return null;

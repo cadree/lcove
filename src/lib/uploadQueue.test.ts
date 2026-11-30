@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createUploadQueue, isRetryable, pillText, UploadError, type UploadFile, type UploadJob } from "./uploadQueue.ts";
+import { createUploadQueue, isRetryable, pillText, UPLOAD_STALL_MESSAGE, UploadError, type UploadFile, type UploadJob } from "./uploadQueue.ts";
 
 const file = (path: string, size = 10): UploadFile => ({ bucket: "media", path, file: new Blob([new Uint8Array(size)]) });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -105,8 +105,30 @@ test("status codes decide retry", () => {
 });
 
 test("pill text summarises several jobs", () => {
-  const job = (over: Partial<UploadJob>): UploadJob => ({ id: "x", label: "Photo post", status: "uploading", progress: 0.5, error: null, retryable: true, attempts: 1, ...over });
-  assert.equal(pillText([job({}), job({ progress: 0.3 })]), "Posting 2 uploads · 40%");
+  const job = (over: Partial<UploadJob>): UploadJob => ({ id: "x", label: "Photo post", status: "uploading", progress: 0.5, error: null, retryable: true, attempts: 1, phase: "uploading", ...over });
+  assert.equal(pillText([job({}), job({ progress: 0.3 })]), "Uploading 2 uploads · 40%");
+  assert.equal(pillText([job({ phase: "compressing", progress: 0.2 })]), "Compressing photo post · 20%");
   assert.equal(pillText([job({ status: "failed" }), job({ status: "failed" })]), "2 uploads failed");
   assert.equal(pillText([]), "");
+});
+
+test("a stall with no progress fails clearly and can be retried", async () => {
+  let clock = 0;
+  let started = 0;
+  const { queue } = queueWith(async () => {
+    started += 1;
+    return new Promise(() => undefined);
+  }, { stallTimeoutMs: 30, now: () => clock, autoRetries: 0 });
+  const id = queue.enqueue({ label: "Video post", files: [file("a", 1000)], finish: async () => undefined });
+  await settle();
+  clock = 80;
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  const failed = queue.getSnapshot()[0];
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.retryable, true);
+  assert.equal(failed.error, UPLOAD_STALL_MESSAGE);
+  assert.equal(pillText(queue.getSnapshot()), "Video post didn't upload");
+  assert.equal(started, 1);
+  // Leave the job failed; retry is covered by the network-failure test.
+  assert.equal(typeof id, "string");
 });

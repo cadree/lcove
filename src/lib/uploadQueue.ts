@@ -6,6 +6,10 @@
  */
 
 export type UploadStatus = "queued" | "uploading" | "saving" | "done" | "failed";
+export type UploadPhase = "compressing" | "uploading" | "saving";
+
+export const UPLOAD_STALL_MESSAGE =
+  "This is taking too long. Check your connection and try again.";
 
 export interface UploadJob {
   id: string;
@@ -16,6 +20,8 @@ export interface UploadJob {
   error: string | null;
   retryable: boolean;
   attempts: number;
+  /** Sub-status while the job is in flight. */
+  phase: UploadPhase | null;
 }
 
 export interface UploadFile {
@@ -24,9 +30,13 @@ export interface UploadFile {
   file: Blob;
 }
 
+export interface UploadProgress {
+  (ratio: number, phase?: UploadPhase): void;
+}
+
 export interface UploadTransport {
   /** Send one file and return its public URL. Throw an UploadError to fail. */
-  send(file: UploadFile, onProgress: (ratio: number) => void): Promise<string>;
+  send(file: UploadFile, onProgress: UploadProgress, signal?: AbortSignal): Promise<string>;
 }
 
 export interface UploadSpec {
@@ -83,6 +93,21 @@ export interface UploadQueueOptions {
   doneLingerMs?: number;
   sleep?: (ms: number) => Promise<void>;
   later?: (fn: () => void, ms: number) => void;
+  now?: () => number;
+  /** Fail a job that reports no progress for this long. */
+  stallTimeoutMs?: number;
+}
+
+
+function abortPromise(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    const fail = () => reject(new UploadError(UPLOAD_STALL_MESSAGE, true));
+    if (signal.aborted) {
+      fail();
+      return;
+    }
+    signal.addEventListener("abort", fail, { once: true });
+  });
 }
 
 export function createUploadQueue(options: UploadQueueOptions) {
@@ -94,6 +119,8 @@ export function createUploadQueue(options: UploadQueueOptions) {
     doneLingerMs = 3500,
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     later = (fn, ms) => { setTimeout(fn, ms); },
+    now = () => Date.now(),
+    stallTimeoutMs = 60_000,
   } = options;
   const entries = new Map<string, Entry>();
   const listeners = new Set<() => void>();
@@ -123,30 +150,50 @@ export function createUploadQueue(options: UploadQueueOptions) {
 
   const run = async (entry: Entry) => {
     running += 1;
-    patch(entry, { status: "uploading", error: null, attempts: entry.job.attempts + 1 });
+    patch(entry, { status: "uploading", phase: "uploading", error: null, attempts: entry.job.attempts + 1 });
     try {
       for (let index = 0; index < entry.spec.files.length; index += 1) {
         if (entry.urls[index]) continue;
         let tries = 0;
         for (;;) {
+          const controller = new AbortController();
+          let lastProgressAt = now();
+          let lastRatio = -1;
+          const stall = stallTimeoutMs > 0
+            ? setInterval(() => {
+                if (now() - lastProgressAt >= stallTimeoutMs) {
+                  controller.abort();
+                }
+              }, Math.min(500, Math.max(20, Math.floor(stallTimeoutMs / 3))))
+            : undefined;
           try {
-            entry.urls[index] = await transport.send(entry.spec.files[index], (ratio) => {
-              entry.fileProgress[index] = Math.max(0, Math.min(1, ratio));
-              patch(entry, { progress: overall(entry) });
-            });
+            entry.urls[index] = await Promise.race([
+              transport.send(entry.spec.files[index], (ratio, phase) => {
+                entry.fileProgress[index] = Math.max(0, Math.min(1, ratio));
+                const nextPhase = phase ?? entry.job.phase ?? "uploading";
+                if (ratio > lastRatio + 0.0001 || nextPhase !== entry.job.phase) lastProgressAt = now();
+                lastRatio = Math.max(lastRatio, ratio);
+                patch(entry, { progress: overall(entry), phase: nextPhase });
+              }, controller.signal),
+              abortPromise(controller.signal),
+            ]);
             entry.fileProgress[index] = 1;
             patch(entry, { progress: overall(entry) });
             break;
           } catch (error) {
-            if (!isRetryable(error) || tries >= autoRetries) throw error;
+            const stalled = controller.signal.aborted;
+            const next = stalled ? new UploadError(UPLOAD_STALL_MESSAGE, true) : error;
+            if (!isRetryable(next) || tries >= autoRetries) throw next;
             tries += 1;
             await sleep(retryDelayMs * tries);
+          } finally {
+            if (stall) clearInterval(stall);
           }
         }
       }
-      patch(entry, { status: "saving", progress: overall(entry) });
+      patch(entry, { status: "saving", phase: "saving", progress: overall(entry) });
       await entry.spec.finish(entry.urls as string[]);
-      patch(entry, { status: "done", progress: 1 });
+      patch(entry, { status: "done", phase: null, progress: 1 });
       entry.spec.onDone?.();
       later(() => {
         if (entries.get(entry.job.id)?.job.status === "done") {
@@ -155,7 +202,7 @@ export function createUploadQueue(options: UploadQueueOptions) {
         }
       }, doneLingerMs);
     } catch (error) {
-      patch(entry, { status: "failed", error: errorText(error), retryable: isRetryable(error) });
+      patch(entry, { status: "failed", phase: null, error: errorText(error), retryable: isRetryable(error) });
       entry.spec.onFail?.(error);
     } finally {
       running -= 1;
@@ -174,7 +221,7 @@ export function createUploadQueue(options: UploadQueueOptions) {
     enqueue(spec: UploadSpec): string {
       const id = `upload-${Date.now().toString(36)}-${++serial}`;
       entries.set(id, {
-        job: { id, label: spec.label, status: "queued", progress: 0, error: null, retryable: true, attempts: 0 },
+        job: { id, label: spec.label, status: "queued", progress: 0, error: null, retryable: true, attempts: 0, phase: null },
         spec,
         urls: spec.files.map(() => null),
         fileProgress: spec.files.map(() => 0),
@@ -220,7 +267,12 @@ export function pillText(jobs: readonly UploadJob[]): string {
     const progress = active.reduce((sum, job) => sum + job.progress, 0) / active.length;
     const percent = Math.round(progress * 100);
     const what = active.length === 1 ? active[0].label : `${active.length} uploads`;
-    return active.some((job) => job.status === "saving") && percent >= 97 ? `Finishing ${what.toLowerCase()}` : `Posting ${what.toLowerCase()} · ${percent}%`;
+    if (active.some((job) => job.status === "saving") && percent >= 97) {
+      return `Finishing ${what.toLowerCase()}`;
+    }
+    const compressing = active.some((job) => job.phase === "compressing");
+    const verb = compressing && !active.some((job) => job.phase === "uploading") ? "Compressing" : "Uploading";
+    return `${verb} ${what.toLowerCase()} · ${percent}%`;
   }
   if (failed.length) return failed.length === 1 ? `${failed[0].label} didn't upload` : `${failed.length} uploads failed`;
   if (jobs.length) return jobs.length === 1 ? `${jobs[0].label} posted` : "All uploads posted";

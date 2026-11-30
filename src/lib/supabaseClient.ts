@@ -3,6 +3,7 @@ import { StorageApiError } from "@supabase/storage-js";
 import { Capacitor } from "@capacitor/core";
 import { toast } from "sonner";
 import { capacitorStorage } from "@/lib/capacitorStorage";
+import { CompressTimeoutError } from "@/lib/compressVideo";
 import { HeicConversionError, prepareStorageBody, StorageLimitError } from "@/lib/prepareStorageUpload";
 import { withServerFunctionMessage } from "@/lib/functionError";
 import { reviewImageUpload } from "@/lib/nsfwImageCheck";
@@ -132,6 +133,7 @@ async function guardedUpload(
   fileOptions: UploadArgs[2],
   send: Send,
   onPrepareProgress?: (ratio: number) => void,
+  signal?: AbortSignal,
 ): Promise<UploadResult> {
   const blob = typeof Blob !== "undefined" && fileBody instanceof Blob ? fileBody : null;
   let body = fileBody;
@@ -153,7 +155,7 @@ async function guardedUpload(
         lastPercent = percent;
         shown = true;
         toast.loading(`Compressing video... ${percent}%`, { id: toastId });
-      });
+      }, { signal });
       body = prepared.body;
       if (prepared.contentType === "image/jpeg" && prepared.body instanceof Blob) {
         imageForReview = prepared.body;
@@ -165,6 +167,10 @@ async function guardedUpload(
       if (error instanceof HeicConversionError) {
         console.error("HEIC conversion failed", error);
         return { data: null, error: unsupportedImageError(error.message) };
+      }
+      if (error instanceof CompressTimeoutError) {
+        console.error("Video compression timed out", error);
+        return { data: null, error: new StorageApiError(error.message, 0, "0") };
       }
       const kind = fileKind(blob instanceof File ? blob.name : "", blob.type || "");
       const message = error instanceof StorageLimitError ? error.message : storageLimitMessage(kind);
@@ -231,7 +237,8 @@ export async function uploadWithProgress(
   bucketId: string,
   path: string,
   file: Blob,
-  onProgress: (ratio: number) => void,
+  onProgress: (ratio: number, phase?: "compressing" | "uploading") => void,
+  signal?: AbortSignal,
 ): Promise<string> {
   const bucket = supabase.storage.from(bucketId);
   let compressed = false;
@@ -254,13 +261,15 @@ export async function uploadWithProgress(
         body: body as Blob,
         contentType: options?.contentType || (body as Blob).type || "application/octet-stream",
         cacheControl: options?.cacheControl || "3600",
-        onProgress: (ratio) => onProgress(compressed ? 0.4 + ratio * 0.6 : ratio),
+        signal,
+        onProgress: (ratio) => onProgress(compressed ? 0.4 + ratio * 0.6 : ratio, "uploading"),
       });
     },
     (ratio) => {
       compressed = true;
-      onProgress(ratio * 0.4);
+      onProgress(ratio * 0.4, "compressing");
     },
+    signal,
   );
   if (result.error) {
     const status = Number((result.error as { status?: unknown }).status);
