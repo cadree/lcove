@@ -19,7 +19,7 @@
 
 export const NATIVE_HIDE_FADE_MS = 240;
 
-/** Canvas and ink of ios/App/App/Assets.xcassets/Splash.imageset. */
+/** Canvas and ink of the native Splash image. */
 export const NATIVE_SPLASH_CANVAS = 2732;
 export const NATIVE_MARK_INK_WIDTH = 1046;
 /** Displayed width of ether-wordmark-splash.webp (840×269). */
