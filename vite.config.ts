@@ -179,6 +179,9 @@ export default defineConfig(() => ({
       { find: "@", replacement: path.resolve(__dirname, "./src") },
     ],
   },
+  // The image-check worker lazy-loads TensorFlow, so it needs ES output
+  // (iife cannot code-split). Module workers run on iOS 15+, the app minimum.
+  worker: { format: "es" },
   build: {
     rollupOptions: {
       output: {

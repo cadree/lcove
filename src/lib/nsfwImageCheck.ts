@@ -3,7 +3,8 @@ import { decideExplicit, shouldCheckImage } from "@/lib/nsfwGate";
 /**
  * Lazy image check. TensorFlow, its wasm backend, and nsfwjs load after
  * sign-in (idle, or when an upload control mounts), not with the first
- * paint. Weights and wasm binaries stay in /nsfw as static files.
+ * paint, and inside nsfwModel.worker.ts so the load never freezes the app.
+ * Weights and wasm binaries stay in /nsfw as static files.
  *
  * The picture is drawn with its long side at 224 pixels before classify.
  * The model input is 224. A full-resolution photo is not the slow part.
@@ -16,19 +17,16 @@ import { decideExplicit, shouldCheckImage } from "@/lib/nsfwGate";
  * app bundle. If the model cannot load or the picture cannot be decoded,
  * the upload proceeds.
  */
-const MODEL_URL = "/nsfw/mobilenet_v2/model.json";
-const MODEL_CACHE = "indexeddb://ether-nsfw-mobilenet-v2-1";
-const WASM_PATH = "/nsfw/wasm/";
 const MODEL_INPUT = 224;
 
-type LoadedModel = {
-  classify: (image: HTMLCanvasElement) => Promise<Array<{ className: string; probability: number }>>;
-  model: { save: (url: string) => Promise<unknown> };
-};
+type Prediction = { className: string; probability: number };
+
+/** Classifies a 224px canvas, in the model worker when it started, else in the page. */
+type Classifier = { classify: (canvas: HTMLCanvasElement) => Promise<Prediction[]> };
 
 export type ImageReview = { ok: true } | { ok: false; message: string };
 
-let loading: Promise<LoadedModel | null> | null = null;
+let loading: Promise<Classifier | null> | null = null;
 let classifyChain: Promise<unknown> = Promise.resolve();
 
 export async function reviewImageUpload(file: Blob, name = ""): Promise<ImageReview> {
@@ -115,56 +113,96 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function loadModel(): Promise<LoadedModel | null> {
+function loadModel(): Promise<Classifier | null> {
   if (!loading) {
-    loading = createModel().catch((error) => {
-      console.error("NSFW model failed to load; allowing the upload", error);
-      loading = null;
-      return null;
-    });
+    loading = workerClassifier()
+      .catch((error) => {
+        if (error instanceof ModelLoadError) throw error;
+        // Only when the worker itself cannot start (very old WebViews).
+        console.error("Image check worker unavailable; checking in the page", error);
+        return pageClassifier();
+      })
+      .catch((error) => {
+        console.error("NSFW model failed to load; allowing the upload", error);
+        loading = null;
+        return null;
+      });
   }
   return loading;
 }
 
-async function createModel(): Promise<LoadedModel> {
-  const tf = await import("@tensorflow/tfjs");
-  const wasm = await import("@tensorflow/tfjs-backend-wasm");
-  const { load } = await import("nsfwjs/core");
-  tf.enableProdMode();
-  // The threaded wasm binary needs cross-origin isolation, which this app
-  // does not set. Force the single-thread binary we ship.
-  tf.env().set("WASM_HAS_MULTITHREAD_SUPPORT", false);
-  wasm.setWasmPaths(WASM_PATH);
-  wasm.setThreadsCount(1);
-  await selectBackend(tf);
-  try {
-    return await load(MODEL_CACHE);
-  } catch {
-    // No cached copy yet, or this WebView has no IndexedDB.
-  }
+/** The model loaded in the worker and failed there; the page would fail the same way. */
+class ModelLoadError extends Error {}
 
-  const model = await load(MODEL_URL);
-  void model.model.save(MODEL_CACHE).catch((error) => {
-    console.error("NSFW model cache skipped", error);
+type WorkerReply =
+  | { type: "ready" }
+  | { type: "failed"; error: string }
+  | { type: "result"; id: number; predictions?: Prediction[]; error?: string };
+
+function workerClassifier(): Promise<Classifier> {
+  if (typeof Worker === "undefined") return Promise.reject(new Error("No Worker in this WebView"));
+  return new Promise<Classifier>((resolve, reject) => {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./nsfwModel.worker.ts", import.meta.url), { type: "module" });
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    let ready = false;
+    let nextId = 0;
+    const pending = new Map<number, { resolve: (value: Prediction[]) => void; reject: (error: Error) => void }>();
+    const fail = (error: Error) => {
+      worker.terminate();
+      pending.forEach((job) => job.reject(error));
+      pending.clear();
+      // A dead worker should not keep answering: the next upload loads again.
+      if (ready) loading = null;
+      else reject(error);
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      fail(new Error(event.message || "Image check worker failed"));
+    };
+    worker.onmessageerror = () => fail(new Error("Image check worker message failed"));
+    worker.onmessage = (event: MessageEvent<WorkerReply>) => {
+      const reply = event.data;
+      if (reply.type === "ready") {
+        ready = true;
+        resolve({
+          classify: (canvas) =>
+            new Promise<Prediction[]>((done, failed) => {
+              const context = canvas.getContext("2d", { willReadFrequently: true });
+              if (!context) {
+                failed(new Error("Image check could not read the canvas"));
+                return;
+              }
+              const id = nextId++;
+              pending.set(id, { resolve: done, reject: failed });
+              worker.postMessage({ type: "classify", id, image: context.getImageData(0, 0, canvas.width, canvas.height) });
+            }),
+        });
+        return;
+      }
+      if (reply.type === "failed") {
+        worker.terminate();
+        reject(new ModelLoadError(reply.error));
+        return;
+      }
+      const job = pending.get(reply.id);
+      if (!job) return;
+      pending.delete(reply.id);
+      if (reply.predictions) job.resolve(reply.predictions);
+      else job.reject(new Error(reply.error || "Image check failed"));
+    };
+    worker.postMessage({ type: "load" });
   });
-  return model;
 }
 
-async function selectBackend(tf: typeof import("@tensorflow/tfjs")): Promise<void> {
-  try {
-    const webgl = await tf.setBackend("webgl");
-    if (webgl && tf.getBackend() === "webgl") return;
-  } catch {
-    // This browser has no GPU backend.
-  }
-  try {
-    const wasm = await tf.setBackend("wasm");
-    if (wasm && tf.getBackend() === "wasm") return;
-  } catch (error) {
-    console.error("Image check wasm backend failed", error);
-  }
-  await tf.setBackend("cpu");
-  await tf.ready();
+async function pageClassifier(): Promise<Classifier> {
+  const { createModel } = await import("./nsfwModel.ts");
+  const model = await createModel();
+  return { classify: (canvas) => model.classify(canvas) };
 }
 
 async function imageCanvas(file: Blob): Promise<HTMLCanvasElement | null> {
