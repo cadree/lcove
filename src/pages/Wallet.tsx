@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CREDIT_CASH_OUT_ENABLED, CREDIT_CASH_OUT_OFF_MESSAGE } from "@/lib/creditCashOut";
+import { WALLET_LC_PARAGRAPHS, WALLET_LC_TITLE } from "@/lib/walletLcInfo";
 import { format } from 'date-fns';
 import { useSearchParams } from 'react-router-dom';
 import { 
@@ -165,6 +166,16 @@ const WalletPage: React.FC = () => {
             />
           </div>
         )}
+
+
+        <section data-testid="what-is-lc" className="mb-6 space-y-2">
+          <h2 className="ether-title text-[15px]">{WALLET_LC_TITLE}</h2>
+          {WALLET_LC_PARAGRAPHS.map((paragraph) => (
+            <p key={paragraph} className="text-sm text-muted-foreground leading-relaxed">
+              {paragraph}
+            </p>
+          ))}
+        </section>
 
         {/* Genesis & Earned Balance Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
