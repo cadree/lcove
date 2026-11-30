@@ -8,6 +8,8 @@ export interface ProfilePost extends StoredEmbedFields {
   media_type: string | null;
   /** Cover for a video post. */
   thumbnail_url?: string | null;
+  /** Ordered photos/videos of a multi-media post (src/lib/postMedia.ts). */
+  media_items?: unknown;
   created_at: string;
   location: string | null;
   collaborators: string[] | null;

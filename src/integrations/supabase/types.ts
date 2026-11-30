@@ -5615,6 +5615,7 @@ export type Database = {
           folder_id: string | null
           id: string
           location: string | null
+          media_items: Json | null
           media_type: string | null
           media_url: string | null
           post_type: string
@@ -5635,6 +5636,7 @@ export type Database = {
           folder_id?: string | null
           id?: string
           location?: string | null
+          media_items?: Json | null
           media_type?: string | null
           media_url?: string | null
           post_type?: string
@@ -5655,6 +5657,7 @@ export type Database = {
           folder_id?: string | null
           id?: string
           location?: string | null
+          media_items?: Json | null
           media_type?: string | null
           media_url?: string | null
           post_type?: string

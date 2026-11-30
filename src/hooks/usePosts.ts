@@ -16,9 +16,11 @@ import { embedColumnMissing, embedColumnsForInsert, videoEmbedMigrationMessage, 
 import { FEED_POST_LIMIT } from '@/lib/feedWindow';
 import { abortAfter } from '@/lib/requestDeadline';
 import type { RealtimeChannel } from '@supabase/supabase-js';
+import type { Json } from '@/integrations/supabase/types';
 import { insertPostRow } from '@/lib/postRows';
 import { autoCover } from '@/lib/videoCover';
 import { mediaPath } from '@/lib/backgroundUploads';
+import { draftUploadFiles, itemsFromUploads, leadColumns, mediaItemsColumn, mediaItemsColumnMissing, MEDIA_EDIT_PENDING_MESSAGE, type MediaDraft, type PostMediaItem } from '@/lib/postMedia';
 
 let postsFeedListeners = 0;
 let postsFeedChannel: RealtimeChannel | null = null;
@@ -31,6 +33,8 @@ interface Post extends StoredEmbedFields {
   media_type: 'photo' | 'video' | 'text' | null;
   /** Cover for a video post. */
   thumbnail_url?: string | null;
+  /** Ordered photos/videos of a multi-media post (postMedia.ts). */
+  media_items?: unknown;
   post_type: 'regular' | 'portfolio';
   created_at: string;
   profile?: {
@@ -168,9 +172,48 @@ export function usePosts() {
   });
 
   const createPost = useMutation({
-    mutationFn: async ({ content, file, mediaType, embed, cover }: { content?: string; file?: File; mediaType?: 'photo' | 'video' | 'text'; embed?: EmbedDraft; inlineError?: boolean; cover?: File | null }) => {
+    mutationFn: async ({ content, file, mediaType, embed, cover, media }: { content?: string; file?: File; mediaType?: 'photo' | 'video' | 'text'; embed?: EmbedDraft; inlineError?: boolean; cover?: File | null; media?: MediaDraft<File>[] }) => {
       if (!user) throw new Error('Must be logged in');
       assertCleanText(content);
+
+      if (!embed && media?.length) {
+        // Every video gets a cover: the one picked, else a frame about 1s in.
+        const drafts = await Promise.all(media.map(async (draft) => (
+          draft.type === 'video' && !draft.cover ? { ...draft, cover: await autoCover(draft.file, 4000) } : draft
+        )));
+        const first = drafts[0];
+        const photos = drafts.filter((draft) => draft.type === 'photo').length;
+        const label = drafts.length > 1
+          ? `${drafts.length}-item post`
+          : first.type === 'video' ? 'Video post' : 'Photo post';
+        queueMedia({
+          queryClient,
+          userId: user.id,
+          kind: 'post',
+          label: photos === drafts.length && drafts.length > 1 ? `${drafts.length}-photo post` : label,
+          files: draftUploadFiles(drafts),
+          mediaType: first.type,
+          content: content || null,
+          insert: async (urls) => {
+            const items = itemsFromUploads(drafts, urls);
+            const lead = leadColumns(items);
+            const list = mediaItemsColumn(items);
+            const { error: insertError } = await insertPostRow({
+              user_id: user.id,
+              content: content || null,
+              media_url: lead.media_url,
+              media_type: lead.media_type,
+              ...(lead.thumbnail_url ? { thumbnail_url: lead.thumbnail_url } : {}),
+              ...(list ? { media_items: list as unknown as Json } : {}),
+            });
+            if (insertError) throw insertError;
+            refreshXp(queryClient);
+          },
+          invalidate: [['posts'], ['profile-posts']],
+          successMessage: 'Post shared',
+        });
+        return { queued: true as const };
+      }
 
       if (embed) {
         const columns = embedColumnsForInsert(embed);
@@ -335,21 +378,41 @@ export function usePosts() {
   });
 
   const updatePost = useMutation({
-    mutationFn: async ({ id, content, cover }: { id: string; content?: string; cover?: File | null; inlineError?: boolean }) => {
+    mutationFn: async ({ id, content, cover, mediaItems }: { id: string; content?: string; cover?: File | null; inlineError?: boolean; mediaItems?: PostMediaItem[] }) => {
       if (!user) throw new Error('Must be logged in');
-      const patch: { content?: string | null; thumbnail_url?: string } = {};
+      const patch: {
+        content?: string | null;
+        thumbnail_url?: string | null;
+        media_url?: string | null;
+        media_type?: string;
+        media_items?: Json | null;
+      } = {};
       if (content !== undefined) {
         assertCleanText(content);
         patch.content = content.trim() || null;
       }
+      let coverUrl: string | null = null;
       if (cover) {
         const path = mediaPath(user.id, cover);
         const { error: uploadError } = await supabase.storage.from('media').upload(path, cover, { contentType: cover.type || 'image/jpeg' });
         if (uploadError) throw uploadError;
-        patch.thumbnail_url = supabase.storage.from('media').getPublicUrl(path).data.publicUrl;
+        coverUrl = supabase.storage.from('media').getPublicUrl(path).data.publicUrl;
+        patch.thumbnail_url = coverUrl;
+      }
+      if (mediaItems?.length) {
+        // Item 1 is mirrored, so a reorder also moves the cover and the grid tile.
+        const items = coverUrl && mediaItems[0].type === 'video'
+          ? [{ ...mediaItems[0], thumbnail_url: coverUrl }, ...mediaItems.slice(1)]
+          : mediaItems;
+        const lead = leadColumns(items);
+        patch.media_url = lead.media_url;
+        patch.media_type = lead.media_type;
+        patch.thumbnail_url = lead.thumbnail_url;
+        patch.media_items = mediaItemsColumn(items) as unknown as Json | null;
       }
       if (Object.keys(patch).length === 0) return;
       const { error } = await supabase.from('posts').update(patch).eq('id', id).eq('user_id', user.id);
+      if (error && mediaItems?.length && mediaItemsColumnMissing(error)) throw new Error(MEDIA_EDIT_PENDING_MESSAGE);
       if (error) throw error;
       return patch;
     },

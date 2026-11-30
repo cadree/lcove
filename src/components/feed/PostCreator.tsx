@@ -12,6 +12,16 @@ import { writeError } from '@/lib/writeError';
 import { assertCleanText } from '@/lib/objectionableText';
 import type { EmbedDraft } from '@/lib/videoEmbed';
 import { VideoCoverPicker, type CoverChoice } from '@/components/media/VideoCoverPicker';
+import { MediaArrangeEditor, type ArrangeItem } from '@/components/media/MediaArrangeEditor';
+import { PostMediaCarousel } from '@/components/media/PostMediaCarousel';
+import { appendDrafts, CENTER, mediaFitClass, mediaFitStyle, MAX_POST_MEDIA, TOO_MANY_MEDIA_MESSAGE, type PostMediaItem } from '@/lib/postMedia';
+import { toast } from 'sonner';
+
+interface ComposerItem extends ArrangeItem {
+  file: File;
+}
+
+let composerKey = 0;
 interface PostCreatorProps {
   avatarUrl?: string | null;
   displayName?: string | null;
@@ -27,9 +37,8 @@ const PostCreator = ({
     createPost
   } = usePosts();
   const [content, setContent] = useState('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [mediaType, setMediaType] = useState<'photo' | 'video' | 'text'>('text');
+  const [media, setMedia] = useState<ComposerItem[]>([]);
+  const [framing, setFraming] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [embed, setEmbed] = useState<EmbedDraft | null>(null);
@@ -42,31 +51,57 @@ const PostCreator = ({
   const errorId = useId();
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const anyInputRef = useRef<HTMLInputElement>(null);
   if (!user) return null;
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, type: 'photo' | 'video') => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setMediaType(type);
-    setSelectedFile(file);
+    const files = Array.from(e.target.files ?? []);
+    // Reset input value so the same file can be selected again
+    e.target.value = '';
+    if (!files.length) return;
+    const picked: ComposerItem[] = files.map((file) => ({
+      key: `m${++composerKey}`,
+      file,
+      src: URL.createObjectURL(file),
+      type: file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'photo' : type,
+      focus_x: CENTER,
+      focus_y: CENTER,
+      fit: 'cover',
+    }));
+    const { next, dropped } = appendDrafts(media, picked);
+    picked.slice(picked.length - dropped).forEach((item) => URL.revokeObjectURL(item.src));
+    if (dropped) toast.info(TOO_MANY_MEDIA_MESSAGE);
+    if (next.length !== 1 || next[0].type !== 'video') chooseCover(null);
+    setMedia(next);
     setLinkUrl('');
     setEmbed(null);
     setIsExpanded(true);
-    setPreview(URL.createObjectURL(file));
-
-    // Reset input value so the same file can be selected again
-    e.target.value = '';
+  };
+  const removeMedia = (key: string) => {
+    const gone = media.find((item) => item.key === key);
+    if (gone) URL.revokeObjectURL(gone.src);
+    const next = media.filter((item) => item.key !== key);
+    if (next.length !== 1 || next[0].type !== 'video') chooseCover(null);
+    setMedia(next);
+    if (framing === key) setFraming(null);
   };
   const handleSubmit = async () => {
-    if (!content.trim() && !selectedFile && !embed) return;
+    if (!content.trim() && !media.length && !embed) return;
     setError(null);
     try {
       assertCleanText(content);
+      const singleVideo = media.length === 1 && media[0].type === 'video';
       await createPost.mutateAsync({
         content: content.trim() || undefined,
-        file: embed ? undefined : selectedFile || undefined,
-        mediaType: embed ? 'video' : mediaType,
+        mediaType: embed ? 'video' : media.length ? media[0].type : 'text',
         embed: embed ?? undefined,
-        cover: mediaType === 'video' && !embed ? cover?.file ?? null : null,
+        media: embed ? undefined : media.map((item) => ({
+          file: item.file,
+          type: item.type,
+          cover: singleVideo ? cover?.file ?? null : null,
+          focus_x: item.focus_x,
+          focus_y: item.focus_y,
+          fit: item.fit,
+        })),
         inlineError: true,
       });
     } catch (err) {
@@ -75,9 +110,10 @@ const PostCreator = ({
     }
 
     setContent('');
-    setSelectedFile(null);
-    setPreview(null);
-    setMediaType('text');
+    // The upload queue keeps its own preview; these local ones can go.
+    media.forEach((item) => URL.revokeObjectURL(item.src));
+    setMedia([]);
+    setFraming(null);
     setLinkUrl('');
     setEmbed(null);
     setError(null);
@@ -85,11 +121,15 @@ const PostCreator = ({
     chooseCover(null);
   };
   const clearMedia = () => {
-    setSelectedFile(null);
-    setPreview(null);
-    setMediaType('text');
+    media.forEach((item) => URL.revokeObjectURL(item.src));
+    setMedia([]);
+    setFraming(null);
     chooseCover(null);
   };
+  const preview = media[0]?.src ?? null;
+  const previewItems: PostMediaItem[] = media.map((item) => ({
+    url: item.src, type: item.type, thumbnail_url: null, focus_x: item.focus_x, focus_y: item.focus_y, fit: item.fit,
+  }));
   return <motion.div layout className="glass-strong p-4 mb-6 rounded-3xl">
       {/* Header */}
       <div className="flex items-start gap-3">
@@ -110,7 +150,7 @@ const PostCreator = ({
         </div>
       </div>
 
-      {/* Media Preview */}
+      {/* Media Preview: the feed's 4:5 frame, swipe through several. */}
       <AnimatePresence>
         {preview && <motion.div initial={{
         opacity: 0,
@@ -121,14 +161,38 @@ const PostCreator = ({
       }} exit={{
         opacity: 0,
         height: 0
-      }} className="mt-4 relative rounded-xl overflow-hidden">
-            {mediaType === 'video' ? <video src={preview} className="w-full max-h-[300px] object-cover rounded-xl" autoPlay loop muted playsInline /> : <img src={preview} alt="Preview" className="w-full max-h-[300px] object-cover rounded-xl" />}
-            <Button variant="glass" size="icon" onClick={clearMedia} className="absolute top-2 right-2">
-              <X className="w-4 h-4" />
-            </Button>
+      }} className="mt-4 space-y-3" data-testid="composer-media">
+            <div className="relative mx-auto aspect-[4/5] h-[300px] max-w-full overflow-hidden rounded-xl bg-black">
+              {previewItems.length > 1 ? (
+                <PostMediaCarousel
+                  items={previewItems}
+                  className="h-full w-full"
+                  dotsClassName="bottom-3"
+                  renderSlide={(item) => item.type === 'video'
+                    ? <video src={item.url} className={`absolute inset-0 h-full w-full ${mediaFitClass(item)}`} style={mediaFitStyle(item)} muted playsInline loop autoPlay />
+                    : <img src={item.url} alt="" className={`absolute inset-0 h-full w-full ${mediaFitClass(item)}`} style={mediaFitStyle(item)} />}
+                />
+              ) : previewItems[0].type === 'video' ? (
+                <video src={preview} className={`absolute inset-0 h-full w-full ${mediaFitClass(previewItems[0])}`} style={mediaFitStyle(previewItems[0])} autoPlay loop muted playsInline />
+              ) : (
+                <img src={preview} alt="Preview" className={`absolute inset-0 h-full w-full ${mediaFitClass(previewItems[0])}`} style={mediaFitStyle(previewItems[0])} />
+              )}
+              <Button variant="glass" size="icon" onClick={clearMedia} className="absolute right-2 top-2 z-[4]" aria-label="Remove all media">
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+            <MediaArrangeEditor
+              items={media}
+              onChange={setMedia}
+              selectedKey={framing}
+              onSelect={(key) => setFraming((current) => (current === key ? null : key))}
+              onRemove={removeMedia}
+              onAdd={() => anyInputRef.current?.click()}
+              canAdd={media.length < MAX_POST_MEDIA}
+            />
           </motion.div>}
       </AnimatePresence>
-      {mediaType === 'video' && preview && (
+      {media.length === 1 && media[0].type === 'video' && preview && (
         <div className="mt-3">
           <VideoCoverPicker videoUrl={preview} cover={cover} onChange={chooseCover} />
         </div>
@@ -141,9 +205,7 @@ const PostCreator = ({
             onUrlChange={(value) => {
               setLinkUrl(value);
               if (value.trim()) {
-                setSelectedFile(null);
-                setPreview(null);
-                setMediaType('video');
+                clearMedia();
                 setIsExpanded(true);
               }
             }}
@@ -170,7 +232,7 @@ const PostCreator = ({
         </div>
 
         <AnimatePresence>
-          {(isExpanded || content.trim() || selectedFile || linkUrl || embed) && <motion.div initial={{
+          {(isExpanded || content.trim() || media.length > 0 || linkUrl || embed) && <motion.div initial={{
           opacity: 0,
           scale: 0.9
         }} animate={{
@@ -180,7 +242,7 @@ const PostCreator = ({
           opacity: 0,
           scale: 0.9
         }}>
-              <Button onClick={handleSubmit} disabled={(!content.trim() && !selectedFile && !embed) || createPost.isPending} size="sm" className="gap-2">
+              <Button onClick={handleSubmit} disabled={(!content.trim() && !media.length && !embed) || createPost.isPending} size="sm" className="gap-2">
                 {createPost.isPending ? <>
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Posting...
@@ -194,8 +256,9 @@ const PostCreator = ({
       </div>
 
       {/* Separate file inputs for photo and video */}
-      <input ref={photoInputRef} type="file" accept="image/*" onChange={e => handleFileSelect(e, 'photo')} className="hidden" />
-      <input ref={videoInputRef} type="file" accept="video/*" onChange={e => handleFileSelect(e, 'video')} className="hidden" />
+      <input ref={photoInputRef} type="file" accept="image/*" multiple onChange={e => handleFileSelect(e, 'photo')} className="hidden" />
+      <input ref={anyInputRef} type="file" accept="image/*,video/*" multiple onChange={e => handleFileSelect(e, 'photo')} className="hidden" data-testid="composer-add-input" />
+      <input ref={videoInputRef} type="file" accept="video/*" multiple onChange={e => handleFileSelect(e, 'video')} className="hidden" />
     </motion.div>;
 };
 export default PostCreator;

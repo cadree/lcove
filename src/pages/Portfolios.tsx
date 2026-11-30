@@ -21,6 +21,9 @@ import { embedColumnMissing, embedColumnsForInsert, embedFromPost, videoEmbedMig
 import { EmbedThumbnail } from "@/components/feed/EmbedPlayer";
 import type { ComposePostInput } from "@/types/post";
 import { autoCover } from "@/lib/videoCover";
+import { insertPostRow } from "@/lib/postRows";
+import { CENTER, MAX_POST_MEDIA, draftUploadFiles, itemsFromUploads, mediaRowColumns, type MediaDraft } from "@/lib/postMedia";
+import type { Json } from "@/integrations/supabase/types";
 
 interface PortfolioPost {
   id: string;
@@ -134,6 +137,40 @@ const Portfolios = () => {
           });
         if (insertError) throw insertError;
         return;
+      }
+
+      if (mediaType === 'collage' && files && files.length > 1) {
+        // Every photo of the collage, in the order picked. Item 1 mirrors media_url.
+        const drafts: MediaDraft<File>[] = files.slice(0, MAX_POST_MEDIA).map((photo) => ({
+          file: photo, type: 'photo', focus_x: CENTER, focus_y: CENTER, fit: 'cover',
+        }));
+        queueMedia({
+          queryClient,
+          userId: user.id,
+          kind: 'portfolio',
+          label: `${drafts.length}-photo portfolio work`,
+          files: draftUploadFiles(drafts),
+          mediaType: 'photo',
+          content: content || null,
+          insert: async (urls) => {
+            const items = itemsFromUploads(drafts, urls);
+            const { media_items: list, ...lead } = mediaRowColumns(items);
+            const { error: insertError } = await insertPostRow({
+              user_id: user.id,
+              content: content || null,
+              ...lead,
+              ...(list ? { media_items: list as unknown as Json } : {}),
+              post_type: 'portfolio',
+              location: location || null,
+              alt_text: altText || null,
+              comments_enabled: commentsEnabled,
+            });
+            if (insertError) throw insertError;
+          },
+          invalidate: [["community-portfolio-posts"], ['posts']],
+          successMessage: 'Portfolio work shared!',
+        });
+        return { queued: true as const };
       }
 
       const upload = mediaType === 'collage' ? files?.[0] : mediaType !== 'text' ? file : undefined;
