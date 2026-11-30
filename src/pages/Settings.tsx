@@ -51,6 +51,8 @@ import { IosPushInstallSteps } from "@/components/settings/IosPushInstallSteps";
 import { useUserBlocks } from "@/hooks/useUserBlocks";
 import { assertCleanText, OBJECTIONABLE_MESSAGE } from "@/lib/objectionableText";
 import { MEMBER_OF_HINT, MEMBER_OF_LIMIT, memberOfError, normalizeMemberOf } from "@/lib/etherId";
+import { displayNameError } from "@/lib/displayName";
+import { applicantLinksError, applicantSocialUrl, storedApplicantLink } from "@/lib/applicantLinks";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/errorMessage";
 import { supabase } from "@/integrations/supabase/client";
@@ -243,14 +245,38 @@ const Settings = () => {
       assertCleanText(displayName);
       assertCleanText(bio);
       assertCleanText(memberOf);
+      const nameError = displayNameError(displayName);
+      if (nameError) {
+        toast.error(nameError);
+        return;
+      }
       const memberError = memberOfError(memberOf);
       if (memberError) {
         toast.error(memberError);
         return;
       }
+      for (const [key, value] of Object.entries(cleanedSocialLinks)) {
+        if (value && applicantSocialUrl(key, value) === null) {
+          toast.error(key === "website"
+            ? "Enter a valid website or portfolio URL."
+            : "Enter an Instagram handle or a public social URL, such as @yourname or instagram.com/yourname.");
+          return;
+        }
+        cleanedSocialLinks[key] = storedApplicantLink(key, value);
+      }
+      if (profile?.access_status === "pending") {
+        const reviewError = applicantLinksError(
+          cleanedSocialLinks.social_profile || cleanedSocialLinks.instagram || cleanedSocialLinks.twitter || cleanedSocialLinks.tiktok || cleanedSocialLinks.youtube || cleanedSocialLinks.linkedin || "",
+          cleanedSocialLinks.website || "",
+        );
+        if (reviewError) {
+          toast.error(reviewError);
+          return;
+        }
+      }
       const resolvedCity = resolveCity(city);
       const { error } = await updateProfile({
-        display_name: displayName || null,
+        display_name: displayName.trim(),
         member_of: normalizeMemberOf(memberOf),
         bio: bio || null,
         city: city || null,
@@ -396,11 +422,16 @@ const Settings = () => {
               <Label htmlFor="displayName">Display Name</Label>
               <Input
                 id="displayName"
-                placeholder="Your creative name"
+                placeholder="Your name or alias"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 className="bg-background/50"
+                aria-invalid={displayName.trim() && displayNameError(displayName) ? true : undefined}
+                aria-describedby={displayName.trim() && displayNameError(displayName) ? "settings-name-error" : undefined}
               />
+              {displayName.trim() && displayNameError(displayName) && (
+                <p id="settings-name-error" role="alert" className="text-sm text-destructive">{displayNameError(displayName)}</p>
+              )}
             </div>
 
             <div className="space-y-2">

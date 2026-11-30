@@ -12,7 +12,7 @@ import OnboardingPassions from '@/components/onboarding/OnboardingPassions';
 import OnboardingCity from '@/components/onboarding/OnboardingCity';
 import OnboardingPledge from '@/components/onboarding/OnboardingPledge';
 import OnboardingProof from '@/components/onboarding/OnboardingProof';
-import { applicantLinksError, normalizeApplicantLink } from '@/lib/applicantLinks';
+import { applicantLinksError, storedApplicantLink } from '@/lib/applicantLinks';
 import { buildUserPassionInserts } from '@/lib/onboardingPassions';
 import { memberOfError, normalizeMemberOf } from '@/lib/etherId';
 import { assertCleanText } from '@/lib/objectionableText';
@@ -270,8 +270,8 @@ const Onboarding = () => {
         member_of: normalizeMemberOf(data.memberOf),
         social_links: {
           ...(profile?.social_links ?? {}),
-          social_profile: normalizeApplicantLink(data.socialProfile) || '',
-          website: normalizeApplicantLink(data.website) || '',
+          social_profile: storedApplicantLink('social_profile', data.socialProfile),
+          website: storedApplicantLink('website', data.website),
         },
         city: data.city,
         city_display: data.cityDisplay,
