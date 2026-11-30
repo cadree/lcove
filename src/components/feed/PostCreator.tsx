@@ -51,23 +51,11 @@ const PostCreator = ({
     if (!linkFocusRequested) return;
     if (openComposerLinkField(linkInputRef.current)) setLinkFocusRequested(false);
   }, [linkFocusRequested, isExpanded, linkUrl, embed]);
+  // Only when the user focuses or expands the composer — never on idle load,
+  // so the feed header is not pushed off the top of every visit.
   useLayoutEffect(() => {
-    let raf = 0;
-    const started = performance.now();
-    const run = () => {
-      scrollClearOfFixedBottom(actionsRef.current);
-      if (performance.now() - started < 700) raf = requestAnimationFrame(run);
-    };
-    run();
-    const main = document.querySelector("main");
-    const ro = new ResizeObserver(() => scrollClearOfFixedBottom(actionsRef.current));
-    if (main) ro.observe(main);
-    window.addEventListener("resize", run);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-      window.removeEventListener("resize", run);
-    };
+    if (!isExpanded && !preview && !embed && !linkUrl) return;
+    scrollClearOfFixedBottom(actionsRef.current);
   }, [isExpanded, preview, embed, linkUrl]);
   const openLinkField = () => {
     setIsExpanded(true);
