@@ -31,7 +31,7 @@ function Row({ job }: { job: UploadJob }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] text-foreground">{job.label}</p>
         <p className={cn("truncate text-[11px]", failed ? "text-destructive" : "text-muted-foreground")}>
-          {failed ? job.error : done ? "Posted" : job.status === "saving" ? "Finishing" : job.status === "queued" ? "Waiting" : `${Math.round(job.progress * 100)}%`}
+          {failed ? job.error : done ? "Posted" : job.status === "saving" ? "Finishing" : job.status === "queued" ? "Waiting" : job.phase === "compressing" ? `Compressing · ${Math.round(job.progress * 100)}%` : `${Math.round(job.progress * 100)}%`}
         </p>
       </div>
       {failed && job.retryable && (

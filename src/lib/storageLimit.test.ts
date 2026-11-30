@@ -9,6 +9,7 @@ import {
   MIN_VIDEO_BITRATE,
   STORAGE_LIMIT_BYTES,
   STORAGE_TARGET_BYTES,
+  VIDEO_SPEED_COMPRESS_BYTES,
   decideBySize,
   fileKind,
   isStorageSizeMessage,
@@ -20,10 +21,15 @@ function expectedVideoBitrate(durationSec: number): number {
 }
 
 describe("decideBySize", () => {
-  it("uploads a file at the cap untouched", () => {
-    assert.deepEqual(decideBySize(STORAGE_LIMIT_BYTES, "video"), { action: "keep" });
+  it("uploads a small file or a non-video at the cap untouched", () => {
+    assert.deepEqual(decideBySize(VIDEO_SPEED_COMPRESS_BYTES, "video"), { action: "keep" });
     assert.deepEqual(decideBySize(STORAGE_LIMIT_BYTES, "image"), { action: "keep" });
     assert.deepEqual(decideBySize(1, "other"), { action: "keep" });
+  });
+
+  it("shrinks a large video that still fits under the cap", () => {
+    assert.deepEqual(decideBySize(VIDEO_SPEED_COMPRESS_BYTES + 1, "video"), { action: "shrink" });
+    assert.deepEqual(decideBySize(STORAGE_LIMIT_BYTES, "video"), { action: "shrink" });
   });
 
   it("compresses only video once the file is over the cap", () => {

@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { captureFrame } from "@/lib/videoCover";
+import { captureFrame, primeVideo } from "@/lib/videoCover";
 
 export interface CoverChoice {
   file: File;
@@ -20,17 +20,38 @@ interface Props {
 /**
  * Scrub to a frame and keep it as the cover, or upload an image. With neither,
  * posting uses a frame from about one second in. The parent owns (and revokes) cover.url.
+ * On iOS the <video> often stays black until it has played, so the preview is a
+ * captured JPEG of the current time, not the raw video element.
  */
 export function VideoCoverPicker({ videoUrl, cover, onChange, existingUrl }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  const previewUrl = useRef<string | null>(null);
   const [duration, setDuration] = useState(0);
   const [time, setTime] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const remote = videoUrl.startsWith("http://") || videoUrl.startsWith("https://");
-  const still = cover?.url ?? (!picking ? existingUrl : null) ?? null;
+  const still = cover?.url ?? (!picking ? existingUrl : null) ?? frameUrl;
+
+  useEffect(() => () => { if (previewUrl.current) URL.revokeObjectURL(previewUrl.current); }, []);
+
+  const showFrame = (file: File | null) => {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = file ? URL.createObjectURL(file) : null;
+    setFrameUrl(previewUrl.current);
+  };
+
+  const snap = async () => {
+    const video = videoRef.current;
+    if (!video) return null;
+    await primeVideo(video);
+    const file = await captureFrame(video);
+    if (file) showFrame(file);
+    return file;
+  };
 
   const replace = (next: CoverChoice | null) => {
     setError(null);
@@ -39,13 +60,12 @@ export function VideoCoverPicker({ videoUrl, cover, onChange, existingUrl }: Pro
   };
 
   const useFrame = async () => {
-    const video = videoRef.current;
-    if (!video) return;
     setBusy(true);
-    const file = await captureFrame(video);
+    const file = await snap();
     setBusy(false);
     if (!file) { setError("That frame couldn't be read. Try another or upload an image."); return; }
-    replace({ file, url: URL.createObjectURL(file), source: "frame" });
+    const url = URL.createObjectURL(file);
+    replace({ file, url, source: "frame" });
   };
 
   return (
@@ -70,28 +90,29 @@ export function VideoCoverPicker({ videoUrl, cover, onChange, existingUrl }: Pro
           {still ? (
             <img src={still} alt="Chosen cover" className="h-full w-full object-cover" />
           ) : (
-            <video
-              ref={videoRef}
-              src={videoUrl}
-              muted
-              playsInline
-              preload="auto"
-              crossOrigin={remote ? "anonymous" : undefined}
-              className="h-full w-full object-cover"
-              onLoadedMetadata={(event) => {
-                const length = event.currentTarget.duration;
-                setDuration(Number.isFinite(length) ? length : 0);
-                if (Number.isFinite(length) && length > 1) {
-                  event.currentTarget.currentTime = 1;
-                  setTime(1);
-                }
-              }}
-              aria-label="Frame preview"
-            />
+            <div className="h-full w-full bg-muted" aria-hidden />
           )}
+          <video
+            ref={videoRef}
+            src={videoUrl}
+            muted
+            playsInline
+            preload="auto"
+            crossOrigin={remote ? "anonymous" : undefined}
+            className="pointer-events-none absolute h-0 w-0 opacity-0"
+            onLoadedMetadata={(event) => {
+              const length = event.currentTarget.duration;
+              setDuration(Number.isFinite(length) ? length : 0);
+              const start = Number.isFinite(length) && length > 1 ? 1 : 0;
+              event.currentTarget.currentTime = start;
+              setTime(start);
+            }}
+            onSeeked={() => { void snap(); }}
+            aria-hidden
+          />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
-          {still ? (
+          {cover || (existingUrl && !picking) ? (
             <>
               <p className="text-xs text-muted-foreground">
                 {cover?.source === "upload"

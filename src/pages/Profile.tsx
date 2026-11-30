@@ -586,7 +586,10 @@ const Profile = () => {
           const current = panels.some((group) => group.id === activeTab) ? activeTab : "posts";
           return (
             <Tabs value={current} onValueChange={(value) => isProfileGroup(value) && setActiveTab(value)} className="mt-3">
-              <div className="sticky top-0 z-30 bg-background/90 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
+              <div
+                className="sticky z-30 bg-background/90 backdrop-blur-md"
+                style={{ top: "env(safe-area-inset-top, 0px)" }}
+              >
                 <TabsList
                   className="h-auto w-full justify-stretch rounded-none border-0 border-b border-border bg-transparent p-0 px-4 backdrop-blur-none"
                   aria-label="Profile sections"

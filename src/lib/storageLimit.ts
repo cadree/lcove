@@ -11,6 +11,16 @@ export const STORAGE_LIMIT_BYTES = 50 * 1024 * 1024;
  */
 export const STORAGE_TARGET_BYTES = 45 * 1024 * 1024;
 
+/**
+ * Videos over this size, even when under the cap, are compressed first so
+ * a typical iPhone clip is not sent at full camera bitrate. Compression is
+ * optional: if it fails or times out, the original file is uploaded.
+ */
+export const VIDEO_SPEED_COMPRESS_BYTES = 12 * 1024 * 1024;
+
+/** Target size for that optional shrink. Kept under the free-plan cap. */
+export const VIDEO_SPEED_TARGET_BYTES = 10 * 1024 * 1024;
+
 export const AUDIO_BITRATE = 128_000;
 
 /**
@@ -41,6 +51,7 @@ export type MediaKind = "video" | "image" | "other";
 export type SizeDecision =
   | { action: "keep" }
   | { action: "compress" }
+  | { action: "shrink" }
   | { action: "reject"; message: string };
 
 export type VideoEncodePlan =
@@ -102,7 +113,10 @@ export function decideBySize(size: number, kind: MediaKind): SizeDecision {
   if (!Number.isFinite(size) || size < 0) {
     return { action: "reject", message: FILE_TOO_LARGE_MESSAGE };
   }
-  if (size <= STORAGE_LIMIT_BYTES) return { action: "keep" };
+  if (size <= STORAGE_LIMIT_BYTES) {
+    if (kind === "video" && size > VIDEO_SPEED_COMPRESS_BYTES) return { action: "shrink" };
+    return { action: "keep" };
+  }
   if (kind === "video") return { action: "compress" };
   return { action: "reject", message: storageLimitMessage(kind) };
 }
@@ -154,14 +168,16 @@ export function planVideoEncode(input: {
   height: number;
   durationSec: number;
   fps?: number;
+  targetBytes?: number;
 }): VideoEncodePlan {
   const { width, height, durationSec } = input;
   const fps = input.fps && input.fps > 0 ? input.fps : 30;
+  const targetBytes = input.targetBytes && input.targetBytes > 0 ? input.targetBytes : STORAGE_TARGET_BYTES;
   if (!(width > 0) || !(height > 0) || !(durationSec > 0) || !Number.isFinite(durationSec)) {
     return { ok: false, message: CLIP_TOO_LONG_MESSAGE };
   }
 
-  const videoBitrate = (STORAGE_TARGET_BYTES * 8) / durationSec - AUDIO_BITRATE;
+  const videoBitrate = (targetBytes * 8) / durationSec - AUDIO_BITRATE;
   if (videoBitrate < MIN_VIDEO_BITRATE) {
     return { ok: false, message: CLIP_TOO_LONG_MESSAGE };
   }

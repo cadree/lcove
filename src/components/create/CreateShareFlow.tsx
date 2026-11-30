@@ -13,6 +13,7 @@ import { writeError } from "@/lib/writeError";
 import { assertCleanText, OBJECTIONABLE_MESSAGE } from "@/lib/objectionableText";
 import type { EmbedDraft } from "@/lib/videoEmbed";
 import { VideoCoverPicker, type CoverChoice } from "@/components/media/VideoCoverPicker";
+import { primeVideo } from "@/lib/videoCover";
 import { usePostDrafts, type PostDraft } from "@/hooks/usePostDrafts";
 
 type Step = "pick" | "crop" | "caption" | "share";
@@ -379,7 +380,7 @@ export function CreateShareFlow({ open, onOpenChange }: CreateShareFlowProps) {
                 <EmbedPlayer embed={embed} title={embed.title} />
               ) : kind === "video" && croppedUrl ? (
                 <>
-                  <video src={croppedUrl} poster={editingDraft?.thumbnail_url ?? undefined} preload="metadata" className="max-h-[min(40vh,360px)] w-full rounded-[14px] bg-black object-contain" controls playsInline />
+                  <video src={croppedUrl} poster={editingDraft?.thumbnail_url ?? cover?.url ?? undefined} preload="auto" className="max-h-[min(40vh,360px)] w-full rounded-[14px] bg-black object-contain" controls muted playsInline onLoadedMetadata={(event) => { void primeVideo(event.currentTarget); }} />
                   {croppedFile && <VideoCoverPicker videoUrl={croppedUrl} cover={cover} onChange={chooseCover} />}
                 </>
               ) : croppedUrl ? (
@@ -436,7 +437,7 @@ export function CreateShareFlow({ open, onOpenChange }: CreateShareFlowProps) {
                   {embed.title && <p className="text-sm text-foreground">{embed.title}</p>}
                 </div>
               ) : kind === "video" && croppedUrl ? (
-                <video src={croppedUrl} poster={cover?.url} preload="metadata" className="max-h-[min(52vh,420px)] w-full rounded-[14px] bg-black object-contain" controls playsInline />
+                <video src={croppedUrl} poster={cover?.url} preload="auto" className="max-h-[min(52vh,420px)] w-full rounded-[14px] bg-black object-contain" controls muted playsInline onLoadedMetadata={(event) => { void primeVideo(event.currentTarget); }} />
               ) : croppedUrl ? (
                 <img src={croppedUrl} alt="" className="aspect-[4/5] max-h-[min(52vh,420px)] w-full rounded-[14px] bg-muted object-contain" />
               ) : null}
