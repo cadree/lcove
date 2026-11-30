@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { 
   Settings, MapPin, Camera, Loader2, Crown, Heart,
-  MessageCircle, Shield, BadgeCheck, UserPlus, UserMinus, Flag, Ban, Share2
+  MessageCircle, Shield, BadgeCheck, UserPlus, UserMinus, Flag, Ban, Share2,
+  CreditCard, MoreHorizontal
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -23,7 +24,11 @@ import { Link } from 'react-router-dom';
 import { ReportDialog } from '@/components/safety/ReportDialog';
 import { FriendsDrawer } from '@/components/friends/FriendsDrawer';
 import { ShareSheet } from '@/components/share/ShareSheet';
-import { YourDashboard } from '@/components/profile/YourDashboard';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useOwnViewDashboard } from '@/hooks/usePostViews';
 import { ProfileSocialLinks } from '@/components/profile/ProfileSocialLinks';
 
 // Component to show verification badge inline
@@ -57,7 +62,13 @@ interface ProfileHeaderProps {
   postCount?: number;
   founding?: boolean;
   socialLinks?: Record<string, string | undefined> | null;
+  /** Own wallet balance for the stat row. Null hides it (other profiles, or Stats turned off). */
+  creditBalance?: number | null;
 }
+
+const statCell = "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center px-1 py-1.5 text-center";
+const statValue = "block font-body text-[17px] font-extrabold leading-tight text-foreground tabular-nums";
+const statLabel = "mono-label text-[8px] text-muted-foreground";
 
 export function ProfileHeader({
   displayName,
@@ -77,6 +88,7 @@ export function ProfileHeader({
   postCount = 0,
   founding = false,
   socialLinks,
+  creditBalance = null,
 }: ProfileHeaderProps) {
   const { user } = useAuth();
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -87,6 +99,8 @@ export function ProfileHeader({
   const { favorites, isFavorite, toggleFavorite } = useFavorites();
   const { data: myXp, isSuccess: xpReady } = useMyXp();
   const burst = useXpCelebrate(myXp?.total ?? 0, "", xpReady);
+  // Owner-only: the RPC reads the signed-in user's own views.
+  const { data: views } = useOwnViewDashboard(isOwnProfile);
 
   const isUserFavorite = isFavorite(userId);
   const ownFriends = favorites?.length || 0;
@@ -156,11 +170,35 @@ export function ProfileHeader({
               <Settings className="h-5 w-5" />
             </Button>
           )}
+          {!isOwnProfile && user && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="More options" data-testid="profile-more">
+                  <MoreHorizontal className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  className="min-h-11"
+                  onSelect={() => {
+                    if (isBlocked(userId)) unblockUser.mutate(userId);
+                    else blockUser.mutate(userId);
+                  }}
+                >
+                  <Ban className="h-4 w-4" />
+                  {isBlocked(userId) ? "Unblock" : "Block"}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" onSelect={() => setReportOpen(true)}>
+                  <Flag className="h-4 w-4" /> Report
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
       <div className="holo-card relative mt-2 overflow-hidden">
-        <div className="relative h-32">
+        <div className="relative h-24">
           {coverImage ? (
             <div className="absolute inset-0" style={coverImage} />
           ) : (
@@ -168,10 +206,10 @@ export function ProfileHeader({
           )}
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,hsl(var(--card))_0%,transparent_58%)]" />
         </div>
-        <div className="relative z-[1] -mt-10 px-4 pb-4">
+        <div className="relative z-[1] -mt-9 px-4 pb-4">
         <div className="flex items-end gap-3">
           <div className="group relative shrink-0">
-            <Avatar className="h-24 w-24 rounded-full border-[3px] border-transparent bg-[conic-gradient(from_140deg,#FF9FC8,#C4142D,#79C3CF,#FF9FC8)] p-[3px] shadow-[0_0_24px_rgba(255,159,200,0.45)] ring-0 ring-offset-0">
+            <Avatar className="h-20 w-20 rounded-full border-[3px] border-transparent bg-[conic-gradient(from_140deg,#FF9FC8,#C4142D,#79C3CF,#FF9FC8)] p-[3px] shadow-[0_0_24px_rgba(255,159,200,0.45)] ring-0 ring-offset-0">
               <AvatarImage src={avatarUrl || undefined} />
               <AvatarFallback className="rounded-full bg-muted font-body text-xl font-bold text-foreground">
                 {displayName.charAt(0).toUpperCase()}
@@ -217,13 +255,13 @@ export function ProfileHeader({
                 </Badge>
               )}
             </div>
-            <p className="lore text-[16px] text-foreground">{roleLabel}</p>
+            <p className="lore text-[15px] leading-snug text-foreground">{roleLabel}</p>
             <p className="mono-label mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
               <MapPin className="h-3 w-3" /> {city}
             </p>
           </div>
         </div>
-        <ProfileSocialLinks links={socialLinks} className="mt-3" />
+        <ProfileSocialLinks links={socialLinks} compact className="mt-2" />
 
         {isOwnProfile && (
           <Link to="/quests" className="mt-3 block">
@@ -231,35 +269,61 @@ export function ProfileHeader({
           </Link>
         )}
 
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          <div className="file-panel min-h-11 rounded-[12px] px-2 py-2 text-center">
-            <span className="block font-body text-[19px] font-extrabold text-foreground">{postCount}</span>
-            <span className="mono-label text-[8px] text-muted-foreground">Posts</span>
+        <div className="file-panel mt-3 flex items-stretch divide-x divide-border/50 rounded-[12px] px-1" data-testid="profile-stat-row">
+          <div className={statCell}>
+            <span className={statValue}>{postCount}</span>
+            <span className={statLabel}>Posts</span>
           </div>
           {isOwnProfile ? (
             <FriendsDrawer>
-              <button type="button" className="file-panel min-h-11 w-full rounded-[12px] px-2 py-2 text-center">
-                <span className="block font-body text-[19px] font-extrabold text-foreground">{friendsCount}</span>
-                <span className="mono-label text-[8px] text-muted-foreground">Friends</span>
+              <button type="button" className={statCell}>
+                <span className={statValue}>{friendsCount}</span>
+                <span className={statLabel}>Friends</span>
               </button>
             </FriendsDrawer>
           ) : (
-            <div className="file-panel min-h-11 rounded-[12px] px-2 py-2 text-center">
-              <span className="block font-body text-[19px] font-extrabold text-foreground">{friendsCount}</span>
-              <span className="mono-label text-[8px] text-muted-foreground">Friends</span>
+            <div className={statCell}>
+              <span className={statValue}>{friendsCount}</span>
+              <span className={statLabel}>Friends</span>
             </div>
           )}
-          <div className="file-panel min-h-11 rounded-[12px] px-2 py-2 text-center">
-            <span className="block font-body text-[19px] font-extrabold text-foreground">{projectCount}</span>
-            <span className="mono-label text-[8px] text-muted-foreground">Projects</span>
+          <div className={statCell}>
+            <span className={statValue}>{projectCount}</span>
+            <span className={statLabel}>Projects</span>
           </div>
+          {isOwnProfile && creditBalance !== null && (
+            <Link to="/wallet" className={statCell} aria-label={`${creditBalance} LC in your wallet`} data-testid="profile-stat-credits">
+              <span className={statValue}>{creditBalance}</span>
+              <span className={statLabel}>LC</span>
+            </Link>
+          )}
+          {isOwnProfile && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <button type="button" className={statCell} aria-label="Your views, last 30 days. Only you see this." data-testid="profile-own-views">
+                  <span className={`${statValue} text-muted-foreground`}>{views?.views_30d ?? 0}</span>
+                  <span className={statLabel}>Views</span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-56 p-3">
+                <p className="mono-label text-[9px] text-muted-foreground">Views · last 30 days · only you</p>
+                <div className="mt-2 flex justify-between font-body text-sm"><span>Photos</span><span className="font-extrabold tabular-nums">{views?.photo_views_30d ?? 0}</span></div>
+                <div className="mt-1 flex justify-between font-body text-sm"><span>Videos</span><span className="font-extrabold tabular-nums">{views?.video_views_30d ?? 0}</span></div>
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
 
         <div className="relative z-[1] mt-3 flex gap-2">
           {isOwnProfile ? (
             <>
-              <Button className="h-11 flex-1" onClick={onEditProfileClick}>Edit profile</Button>
-              <Button variant="outline" className="h-11 flex-1" onClick={onCustomizeClick}>Customize</Button>
+              <Button className="h-11 min-w-0 flex-1 px-1.5 text-[11px] tracking-[0.04em] min-[360px]:px-2 min-[360px]:text-[12px] min-[360px]:tracking-[0.14em]" onClick={onEditProfileClick}>Edit profile</Button>
+              <Button variant="outline" className="h-11 min-w-0 flex-1 px-1.5 text-[11px] tracking-[0.04em] min-[360px]:px-2 min-[360px]:text-[12px] min-[360px]:tracking-[0.14em]" onClick={onCustomizeClick}>Customize</Button>
+              <Button asChild variant="outline" size="icon" className="h-11 w-11 shrink-0">
+                <Link to="/id" aria-label="Show my ID" title="Show my ID" data-testid="profile-show-id">
+                  <CreditCard className="h-4 w-4" />
+                </Link>
+              </Button>
             </>
           ) : (
             <>
@@ -277,30 +341,11 @@ export function ProfileHeader({
             </>
           )}
         </div>
-
-        {isOwnProfile && <YourDashboard />}
-
-        {!isOwnProfile && user && (
-          <div className="relative z-[1] mt-2 flex gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                if (isBlocked(userId)) unblockUser.mutate(userId);
-                else blockUser.mutate(userId);
-              }}
-            >
-              <Ban className="h-4 w-4" />
-              {isBlocked(userId) ? "Unblock" : "Block"}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setReportOpen(true)}>
-              <Flag className="h-4 w-4" /> Report
-            </Button>
-            <ReportDialog open={reportOpen} onOpenChange={setReportOpen} targetType="profile" targetId={userId} />
-          </div>
-        )}
         </div>
       </div>
+      {!isOwnProfile && user && (
+        <ReportDialog open={reportOpen} onOpenChange={setReportOpen} targetType="profile" targetId={userId} />
+      )}
       <ShareSheet
         open={shareOpen}
         onOpenChange={setShareOpen}

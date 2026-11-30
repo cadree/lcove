@@ -24,16 +24,19 @@ const ICONS: Record<string, typeof Instagram> = {
 export function ProfileSocialLinks({
   links,
   className = "",
+  compact = false,
 }: {
   links: Record<string, string | undefined> | null | undefined;
   className?: string;
+  /** Icon-only round links, labeled for screen readers. */
+  compact?: boolean;
 }) {
   const items = listPublicSocialLinks(links);
   if (items.length === 0) return null;
 
   return (
     <ul
-      className={`flex flex-wrap gap-2 ${className}`.trim()}
+      className={`flex flex-wrap ${compact ? "gap-1.5" : "gap-2"} ${className}`.trim()}
       data-testid="profile-social-links"
     >
       {items.map((item) => {
@@ -45,11 +48,15 @@ export function ProfileSocialLinks({
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`profile-social-link-${item.key}`}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/60 px-3 text-sm text-foreground"
+              aria-label={compact ? item.label : undefined}
+              title={compact ? item.label : undefined}
+              className={compact
+                ? "inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/60 text-foreground"
+                : "inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/60 px-3 text-sm text-foreground"}
               onClick={(event) => onExternalHttpUrlClick(item.href, event)}
             >
               <Icon className="h-4 w-4 shrink-0" />
-              <span>{item.label}</span>
+              {!compact && <span>{item.label}</span>}
             </a>
           </li>
         );
