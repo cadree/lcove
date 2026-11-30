@@ -189,3 +189,63 @@ export function hexToHslChannels(hex: string): string | null {
   }
   return `${Math.round(hue * 360)} ${Math.round(saturation * 100)}% ${Math.round(lightness * 100)}%`;
 }
+
+/** Profile tabs. Every module lives in exactly one, so nothing is lost. */
+export type ProfileGroup = "posts" | "about" | "work" | "events";
+
+export const PROFILE_GROUPS: { id: ProfileGroup; label: string }[] = [
+  { id: "posts", label: "Posts" },
+  { id: "about", label: "About" },
+  { id: "work", label: "Work" },
+  { id: "events", label: "Events" },
+];
+
+const SECTION_GROUP: Record<string, ProfileGroup> = {
+  posts_tabs: "posts",
+  portfolio: "posts",
+  about: "about",
+  friends: "about",
+  credits: "about",
+  vouches: "about",
+  music: "about",
+  quick_links: "about",
+  creator_modules: "work",
+  pipeline: "work",
+  boards: "work",
+  store: "work",
+  calendar: "events",
+  events_dashboard: "events",
+  my_tickets: "events",
+};
+
+/** Unknown or future module ids fall back to About instead of disappearing. */
+export function profileGroupOf(sectionId: string): ProfileGroup {
+  return SECTION_GROUP[sectionId] ?? "about";
+}
+
+/**
+ * Visible modules split into tabs. Order inside a tab keeps the layout
+ * editor's order. "stats" is shown in the header stat row, not as a module.
+ */
+export function groupProfileSections<T extends LayoutSection>(sections: T[]): Record<ProfileGroup, T[]> {
+  const groups: Record<ProfileGroup, T[]> = { posts: [], about: [], work: [], events: [] };
+  for (const section of [...sections].sort((a, b) => a.order - b.order)) {
+    if (!section.visible || section.id === "stats") continue;
+    groups[profileGroupOf(section.id)].push(section);
+  }
+  // The post grid always opens the Posts tab, as it sat above every module before.
+  groups.posts.sort((a, b) => Number(b.id === "posts_tabs") - Number(a.id === "posts_tabs"));
+  return groups;
+}
+
+/** A ?section= link opens the tab that holds it. Fixed blocks map here too. */
+export function profileGroupForLink(sectionId: string | null | undefined): ProfileGroup | null {
+  if (!sectionId) return null;
+  if (sectionId === "novi" || sectionId === "studio") return "work";
+  if (sectionId === "films") return "posts";
+  return profileGroupOf(sectionId);
+}
+
+export function isProfileGroup(value: string | null | undefined): value is ProfileGroup {
+  return PROFILE_GROUPS.some((group) => group.id === value);
+}

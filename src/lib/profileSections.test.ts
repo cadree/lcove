@@ -110,3 +110,40 @@ test("section size changes the column span from tablet width up, full width on a
   assert.equal(sectionSpanClass("large"), "col-span-6");
   assert.equal(sectionSpanClass(undefined), "col-span-6 md:col-span-3");
 });
+
+test("every default profile module lands in one tab, in layout order", async () => {
+  const { groupProfileSections } = await import("./profileSections.ts");
+  const ids = [
+    "stats", "friends", "about", "credits", "vouches", "pipeline", "boards", "portfolio", "store",
+    "calendar", "events_dashboard", "my_tickets", "creator_modules", "music", "posts_tabs", "quick_links",
+  ];
+  const sections = ids.map((id, order) => ({ id, visible: true, order }));
+  const groups = groupProfileSections(sections);
+  const placed = Object.values(groups).flat().map((section) => section.id);
+  assert.deepEqual([...placed].sort(), ids.filter((id) => id !== "stats").sort());
+  assert.deepEqual(groups.posts.map((s) => s.id), ["posts_tabs", "portfolio"]);
+  assert.deepEqual(groups.about.map((s) => s.id), ["friends", "about", "credits", "vouches", "music", "quick_links"]);
+  assert.deepEqual(groups.work.map((s) => s.id), ["pipeline", "boards", "store", "creator_modules"]);
+  assert.deepEqual(groups.events.map((s) => s.id), ["calendar", "events_dashboard", "my_tickets"]);
+});
+
+test("hidden modules stay hidden and reordering inside a tab is kept", async () => {
+  const { groupProfileSections } = await import("./profileSections.ts");
+  const groups = groupProfileSections([
+    { id: "vouches", visible: true, order: 0 },
+    { id: "credits", visible: true, order: 1 },
+    { id: "music", visible: false, order: 2 },
+  ]);
+  assert.deepEqual(groups.about.map((s) => s.id), ["vouches", "credits"]);
+});
+
+test("unknown modules fall back to About and links open the right tab", async () => {
+  const { groupProfileSections, profileGroupForLink, isProfileGroup } = await import("./profileSections.ts");
+  assert.deepEqual(groupProfileSections([{ id: "future_thing", visible: true, order: 0 }]).about.map((s) => s.id), ["future_thing"]);
+  assert.equal(profileGroupForLink("credits"), "about");
+  assert.equal(profileGroupForLink("events_dashboard"), "events");
+  assert.equal(profileGroupForLink("novi"), "work");
+  assert.equal(profileGroupForLink(null), null);
+  assert.equal(isProfileGroup("work"), true);
+  assert.equal(isProfileGroup("dashboard"), false);
+});

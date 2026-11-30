@@ -1,12 +1,11 @@
-import { useState, useCallback, useRef, useEffect, type CSSProperties } from "react";
+import { useState, useCallback, useRef, useEffect, type CSSProperties, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import PageLayout from "@/components/layout/PageLayout";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Bookmark, ArrowLeft, LayoutGrid, Users, LayoutDashboard, ShoppingBag, Calendar, PenLine } from "lucide-react";
+import { Loader2, Bookmark, ChevronRight, LayoutGrid, Users, LayoutDashboard, ShoppingBag, Calendar, PenLine, type LucideIcon } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
-import { Card } from "@/components/ui/card";
 import { MusicProfileBlock } from "@/components/music/MusicProfileBlock";
 import { ConnectMusicDialog } from "@/components/music/ConnectMusicDialog";
 import { ProfileCustomizationDialog } from "@/components/profile/ProfileCustomizationDialog";
@@ -22,11 +21,9 @@ import { CreatorModuleTabs } from "@/components/profile/CreatorModuleTabs";
 import { EditProfileDetailsDialog } from "@/components/profile/EditProfileDetailsDialog";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { AddProfilePhotoPrompt } from "@/components/profile/AddProfilePhotoPrompt";
-import { ProfileStats } from "@/components/profile/ProfileStats";
 import { ProfileAboutSection } from "@/components/profile/ProfileAboutSection";
 import { ProfileFolders } from "@/components/profile/ProfileFolders";
 import { ProfileBookEntry, ProfileQuickLinks, ToolsEntry } from "@/components/profile/ProfileQuickLinks";
-import { EtherIdEntry } from "@/components/profile/EtherIdEntry";
 import { ProfileFilms } from "@/components/profile/ProfileFilms";
 import { ProfileNovi } from "@/components/profile/ProfileNovi";
 import { FolderDetailView } from "@/components/profile/FolderDetailView";
@@ -49,7 +46,16 @@ import { usePortfolioFolders, PortfolioFolder } from "@/hooks/usePortfolioFolder
 import { useProfileLayout, ProfileSection } from "@/hooks/useProfileLayout";
 import { toast } from "sonner";
 import { ProfilePost } from "@/types/post";
-import { applyProfileCustomization, hexToHslChannels, sectionSpanClass } from "@/lib/profileSections";
+import {
+  PROFILE_GROUPS,
+  applyProfileCustomization,
+  groupProfileSections,
+  hexToHslChannels,
+  isProfileGroup,
+  profileGroupForLink,
+  sectionSpanClass,
+  type ProfileGroup,
+} from "@/lib/profileSections";
 import { ProfileEffects } from "@/components/profile/ProfileEffects";
 import { supabase } from "@/integrations/supabase/client";
 import { postPreviewPath } from "@/lib/sharing";
@@ -61,6 +67,34 @@ import {
   type ProfilePostRow,
 } from "@/lib/profilePosts";
 import { featureOn } from "@/config/features";
+
+/** One quiet row that opens an owner tool page. Replaces four big cards. */
+function ProfileNavRow({ icon: Icon, tone, title, subtitle, onClick }: {
+  icon: LucideIcon;
+  tone: string;
+  title: string;
+  subtitle: string;
+  onClick: () => void;
+}) {
+  return (
+    <div className="px-4 py-1">
+      <button
+        type="button"
+        onClick={onClick}
+        className="file-panel flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left"
+      >
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+          <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-body text-[15px] font-semibold text-foreground">{title}</span>
+          <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
 
 const Profile = () => {
   const { userId: urlUserId } = useParams<{ userId?: string }>();
@@ -103,6 +137,14 @@ const Profile = () => {
   const volumeSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   const hasCreatorRoles = creatorRoles.length > 0;
+  const linkedTab = profileGroupForLink(searchParams.get("section"));
+  const tabParam = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<ProfileGroup>(
+    linkedTab ?? (isProfileGroup(tabParam) ? tabParam : "posts"),
+  );
+  useEffect(() => {
+    if (linkedTab) setActiveTab(linkedTab);
+  }, [linkedTab]);
 
   useEffect(() => {
     if (searchParams.get("action") === "create-blog" && isOwnProfile && featureOn("profileBlogs")) {
@@ -173,8 +215,8 @@ const Profile = () => {
   const visibleSections = applyProfileCustomization(layout, customization)
     .filter(s => s.visible)
     .sort((a, b) => a.order - b.order);
-  const postsSection = visibleSections.find((section) => section.id === "posts_tabs");
-  const moduleSections = visibleSections.filter((section) => section.id !== "posts_tabs");
+  const sectionGroups = groupProfileSections(visibleSections);
+  const statsVisible = visibleSections.some((section) => section.id === "stats");
 
   const handleVolumeChange = useCallback((volume: number) => {
     if (volumeSaveTimeoutRef.current) {
@@ -248,15 +290,8 @@ const Profile = () => {
         if (!isOwnProfile) return null;
         return <ProfileFriendsSection key="friends" />;
       case 'stats':
-        return (
-          <ProfileStats
-            key="stats"
-            credits={credits?.balance || 0}
-            projectCount={0}
-            eventCount={0}
-            isOwnProfile={isOwnProfile}
-          />
-        );
+        // Shown as the LC cell of the header stat row.
+        return null;
       case 'about':
         return (
           <ProfileAboutSection
@@ -434,106 +469,22 @@ const Profile = () => {
       case 'pipeline':
         if (!isOwnProfile) return null;
         return (
-          <motion.div
-            key="pipeline"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="px-5 py-4"
-          >
-            <Card 
-              className="bg-muted/30 border-border/50 p-4 cursor-pointer hover:bg-muted/50 transition-colors"
-              onClick={() => navigate('/pipeline')}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Users className="w-5 h-5 text-primary" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-medium text-foreground">My Pipeline</h3>
-                  <p className="text-xs text-muted-foreground">Manage your contacts and leads</p>
-                </div>
-                <ArrowLeft className="w-4 h-4 text-muted-foreground rotate-180" />
-              </div>
-            </Card>
-          </motion.div>
+          <ProfileNavRow key="pipeline" icon={Users} tone="bg-primary/10 text-primary" title="My Pipeline" subtitle="Manage your contacts and leads" onClick={() => navigate('/pipeline')} />
         );
       case 'boards':
         if (!isOwnProfile) return null;
         return (
-          <motion.div
-            key="boards"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="px-5 py-4"
-          >
-            <Card 
-              className="bg-muted/30 border-border/50 p-4 cursor-pointer hover:bg-muted/50 transition-colors"
-              onClick={() => navigate('/boards')}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center">
-                  <LayoutDashboard className="w-5 h-5 text-amber-500" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-medium text-foreground">Boards</h3>
-                  <p className="text-xs text-muted-foreground">Visual canvas workspaces</p>
-                </div>
-                <ArrowLeft className="w-4 h-4 text-muted-foreground rotate-180" />
-              </div>
-            </Card>
-          </motion.div>
+          <ProfileNavRow key="boards" icon={LayoutDashboard} tone="bg-amber-500/10 text-amber-500" title="Boards" subtitle="Visual canvas workspaces" onClick={() => navigate('/boards')} />
         );
       case 'store':
         if (!isOwnProfile) return null;
         return (
-          <motion.div
-            key="store"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="px-5 py-4"
-          >
-            <Card 
-              className="bg-muted/30 border-border/50 p-4 cursor-pointer hover:bg-muted/50 transition-colors"
-              onClick={() => navigate('/store')}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-                  <ShoppingBag className="w-5 h-5 text-emerald-500" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-medium text-foreground">My Store</h3>
-                  <p className="text-xs text-muted-foreground">Manage your products and sales</p>
-                </div>
-                <ArrowLeft className="w-4 h-4 text-muted-foreground rotate-180" />
-              </div>
-            </Card>
-          </motion.div>
+          <ProfileNavRow key="store" icon={ShoppingBag} tone="bg-emerald-500/10 text-emerald-500" title="My Store" subtitle="Manage your products and sales" onClick={() => navigate('/store')} />
         );
       case 'calendar':
         if (!isOwnProfile) return null;
         return (
-          <motion.div
-            key="calendar"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="px-5 py-4"
-          >
-            <Card 
-              className="bg-muted/30 border-border/50 p-4 cursor-pointer hover:bg-muted/50 transition-colors"
-              onClick={() => navigate('/calendar')}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                  <Calendar className="w-5 h-5 text-blue-500" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-medium text-foreground">Calendar</h3>
-                  <p className="text-xs text-muted-foreground">View your schedule</p>
-                </div>
-                <ArrowLeft className="w-4 h-4 text-muted-foreground rotate-180" />
-              </div>
-            </Card>
-          </motion.div>
+          <ProfileNavRow key="calendar" icon={Calendar} tone="bg-blue-500/10 text-blue-500" title="Calendar" subtitle="View your schedule" onClick={() => navigate('/calendar')} />
         );
       case 'events_dashboard':
         if (!isOwnProfile) return null;
@@ -568,9 +519,10 @@ const Profile = () => {
   );
 
   return (
-    <PageLayout showNotificationBell={false}>
+    // bleed + overflow-x-clip: a hidden-overflow wrapper would stop the tab bar from sticking.
+    <PageLayout showNotificationBell={false} bleed>
       <div
-        className={`relative -mt-[env(safe-area-inset-top,0px)] min-h-screen pb-20 pt-[env(safe-area-inset-top,0px)] ${profileFont ? "profile-theme" : ""}`}
+        className={`relative -mt-[env(safe-area-inset-top,0px)] min-h-screen overflow-x-clip pb-20 pt-[env(safe-area-inset-top,0px)] ${profileFont ? "profile-theme" : ""}`}
         style={{ ...themeStyle, backgroundColor: "hsl(var(--background))" }}
       >
         {showEffects && (
@@ -606,6 +558,7 @@ const Profile = () => {
           memberTier={isOwnProfile && membership?.subscribed ? membership.tier : null}
           roleLabel={userCreativeRoles[0]?.name || "Creator"}
           postCount={displayPosts.length}
+          creditBalance={isOwnProfile && statsVisible ? credits?.balance ?? 0 : null}
           founding={profile?.founding}
           socialLinks={profile?.social_links}
         />
@@ -614,21 +567,67 @@ const Profile = () => {
         )}
 
         {targetUserId && <ProfileOpenTo userId={targetUserId} isOwner={!!isOwnProfile} />}
-        {isOwnProfile && <EtherIdEntry />}
-        {isOwnProfile && <div className="px-4 pt-4"><ProfileNovi /></div>}
-        {isOwnProfile && <ToolsEntry />}
-        {targetUserId && <ProfileFilms ownerId={targetUserId} isOwner={!!isOwnProfile} />}
 
-        {postsSection && renderSection(postsSection)}
+        {(() => {
+          const panels = PROFILE_GROUPS.map((group) => {
+            const modules = sectionGroups[group.id]
+              .map((section) => ({ section, node: renderSection(section) }))
+              .filter((item) => item.node);
+            const lead: ReactNode[] = [];
+            if (group.id === "posts" && targetUserId) {
+              lead.push(<ProfileFilms key="films" ownerId={targetUserId} isOwner={!!isOwnProfile} />);
+            }
+            if (group.id === "work" && isOwnProfile) {
+              lead.push(<div key="novi" id="profile-section-novi" className="px-4 pt-1"><ProfileNovi /></div>);
+              lead.push(<div key="studio" id="profile-section-studio"><ToolsEntry /></div>);
+            }
+            return { ...group, modules, lead };
+          }).filter((group) => group.id === "posts" || group.modules.length > 0 || group.lead.length > 0);
+          const current = panels.some((group) => group.id === activeTab) ? activeTab : "posts";
+          return (
+            <Tabs value={current} onValueChange={(value) => isProfileGroup(value) && setActiveTab(value)} className="mt-3">
+              <div className="sticky top-0 z-30 bg-background/90 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
+                <TabsList
+                  className="h-auto w-full justify-stretch rounded-none border-0 border-b border-border bg-transparent p-0 px-4 backdrop-blur-none"
+                  aria-label="Profile sections"
+                >
+                  {panels.map((group) => (
+                    <TabsTrigger
+                      key={group.id}
+                      value={group.id}
+                      data-testid={`profile-tab-${group.id}`}
+                      className="min-h-11 flex-1 rounded-none border-0 border-b-2 border-transparent px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground shadow-none data-[state=active]:border-0 data-[state=active]:border-b-2 data-[state=active]:border-[hsl(var(--bubble))] data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
+                    >
+                      {group.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </div>
+              {panels.map((group) => (
+                <TabsContent key={group.id} value={group.id} className="mt-2 animate-none" data-testid={`profile-panel-${group.id}`}>
+                  {group.lead}
+                  <div className="grid grid-cols-6 items-start">
+                    {group.modules.map(({ section, node }) => (
+                      <div key={section.id} data-profile-section={section.id} data-size={section.size} className={`min-w-0 ${sectionSpanClass(section.size)}`}>
+                        {node}
+                      </div>
+                    ))}
+                  </div>
+                  {group.id === "posts" && group.modules.length === 0 && group.lead.length === 0 && (
+                    <p className="px-5 py-8 text-center text-sm text-muted-foreground">Nothing here yet.</p>
+                  )}
+                </TabsContent>
+              ))}
+            </Tabs>
+          );
+        })()}
 
-        <div className="ether-rule mx-5" />
-
-        {/* Edit Layout Button - Only for owner */}
+        {/* Edit Layout - owner only. Order inside each tab follows this layout. */}
         {isOwnProfile && (
-          <div className="px-5 py-2">
+          <div className="px-5 pt-4">
             <Button
-              variant="outline"
-              className="w-full min-h-11"
+              variant="ghost"
+              className="min-h-11 w-full text-muted-foreground"
               onClick={() => setShowLayoutEditor(true)}
             >
               <LayoutGrid className="w-4 h-4 mr-2" />
@@ -636,18 +635,6 @@ const Profile = () => {
             </Button>
           </div>
         )}
-
-        <div className="grid grid-cols-6 items-start">
-          {moduleSections.map((section) => {
-            const node = renderSection(section);
-            if (!node) return null;
-            return (
-              <div key={section.id} data-profile-section={section.id} data-size={section.size} className={`min-w-0 ${sectionSpanClass(section.size)}`}>
-                {node}
-              </div>
-            );
-          })}
-        </div>
 
         <ProfileBookEntry />
 
