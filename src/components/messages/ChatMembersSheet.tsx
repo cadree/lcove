@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { callRpc } from '@/lib/rpc';
-import { CHAT_ROLE_MAX, canEditChatRole, normalizeChatRole, sortChatMembers } from '@/lib/chatRoles';
+import { CHAT_ROLE_MAX, canEditChatRole, normalizeChatRole, sortChatMembers, subchatRemoval } from '@/lib/chatRoles';
 
 interface Member {
   user_id: string;
@@ -29,6 +29,8 @@ export function ChatMembersSheet({
   boss,
   bossIds = [],
   editSelf,
+  subchat,
+  onLeft,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -41,13 +43,21 @@ export function ChatMembersSheet({
   bossIds?: string[];
   /** Open straight into editing my own role. */
   editSelf?: boolean;
+  /** A trip sub chat: its opener and the trip organizer can remove people, anyone can leave. */
+  subchat?: { openerId: string | null | undefined; organizerId: string | null | undefined };
+  /** Called after I leave the sub chat from this sheet. */
+  onLeft?: () => void;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [removing, setRemoving] = useState<string | null>(null);
   useEffect(() => {
-    if (!open) return setEditing(null);
+    if (!open) {
+      setRemoving(null);
+      return setEditing(null);
+    }
     if (editSelf && me) {
       setEditing(me);
       setDraft(members.find((m) => m.user_id === me)?.project_role_name || '');
@@ -60,6 +70,24 @@ export function ChatMembersSheet({
       await queryClient.invalidateQueries({ queryKey: ['conversations'] });
       setEditing(null);
       toast.success('Role saved');
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const remove = useMutation({
+    mutationFn: (userId: string) =>
+      callRpc<{ status: string }>('creative_trip_subchat_remove', { p_chat: conversationId, p_user: userId }),
+    onSuccess: async (_, userId) => {
+      setRemoving(null);
+      await Promise.all(
+        [['conversations'], ['trip-subchats'], ['trip-board']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
+      if (userId === me) {
+        toast.success('You left the sub chat');
+        onOpenChange(false);
+        onLeft?.();
+      } else {
+        toast.success('Removed from the sub chat');
+      }
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -97,7 +125,7 @@ export function ChatMembersSheet({
                       <span className="block text-xs text-muted-foreground">No role yet</span>
                     )}
                   </span>
-                  {editable && editing !== m.user_id && (
+                  {editable && editing !== m.user_id && removing !== m.user_id && (
                     <Button
                       type="button"
                       size="sm"
@@ -112,6 +140,37 @@ export function ChatMembersSheet({
                     </Button>
                   )}
                 </div>
+                {subchat && editing !== m.user_id && removing !== m.user_id && subchatRemoval(me, m.user_id, subchat) && (
+                  <div className="mt-1 flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 rounded-full px-3 text-muted-foreground"
+                      onClick={() => setRemoving(m.user_id)}
+                    >
+                      {mine ? 'Leave sub chat' : 'Remove'}
+                    </Button>
+                  </div>
+                )}
+                {removing === m.user_id && (
+                  <div className="mt-2 rounded-2xl border border-border p-3" role="group" aria-label={mine ? 'Leave this sub chat' : `Remove ${name}`}>
+                    <p className="text-sm text-foreground">
+                      {mine ? 'Leave this sub chat?' : `Remove ${name} from this sub chat?`}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {mine
+                        ? "You'll stop seeing it, and tasks you claimed here go back to open."
+                        : "They'll stop seeing it right away, and tasks they claimed here go back to open."}
+                    </p>
+                    <div className="mt-2 flex justify-end gap-2">
+                      <Button type="button" variant="ghost" className="min-h-11 px-3" onClick={() => setRemoving(null)}>Cancel</Button>
+                      <Button type="button" variant="destructive" className="min-h-11" disabled={remove.isPending} onClick={() => remove.mutate(m.user_id)}>
+                        {mine ? 'Leave' : 'Remove'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 {editing === m.user_id && (
                   <form
                     className="mt-2 flex gap-2"

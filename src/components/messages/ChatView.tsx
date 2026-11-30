@@ -954,6 +954,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           boss={canSetAnyRole}
           bossIds={[conversation.created_by, tripOrganizerId].filter((id): id is string => !!id)}
           editSelf={editMyRole && isParticipant}
+          subchat={travelTripId && isSubgroup ? { openerId: conversation.created_by, organizerId: tripOrganizerId } : undefined}
+          onLeft={onBack}
         />
       )}
       <PhotoViewer photos={viewer?.photos ?? null} startIndex={viewer?.index ?? 0} onClose={() => setViewer(null)} />

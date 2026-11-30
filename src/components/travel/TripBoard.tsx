@@ -9,6 +9,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { jpegStorageName } from "@/lib/heicImage";
 import { safeWebLink } from "@/lib/tripMoney";
 import { tripRange } from "@/lib/tripDates";
+import { pushTripTaskDone } from "@/lib/tripTaskPush";
+import { callRpc } from "@/lib/rpc";
 import { checklist, claimActions, claimState, clock, itineraryDays, tasksFor, tripDays, type BoardItem, type BoardKind } from "@/lib/tripBoard";
 import type { TripSubchat } from "@/lib/creativeDiscovery";
 
@@ -74,9 +76,12 @@ export function TripBoard({
     onMutate: async ({ item, patch }) => {
       cache.setQueryData<BoardItem[]>(key, (rows) => rows?.map((r) => (r.id === item.id ? { ...r, ...patch } : r)));
     },
-    onSuccess: (_, { patch }) => {
+    onSuccess: (_, { item, patch }) => {
       setEditing(null);
       if (patch.done) void cache.invalidateQueries({ queryKey: ["messages"] });
+      if (patch.done === true && (item.kind === "task" || item.kind === "shopping")) {
+        void pushTripTaskDone(item.id, (name, options) => supabase.functions.invoke(name, options), (fn, args) => callRpc<unknown>(fn, args));
+      }
     },
     onSettled: () => void refresh(),
     onError: (e: Error) => toast.error(e.message),

@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { ClaimList } from "@/components/travel/TripBoard";
 import { tasksFor, type BoardItem } from "@/lib/tripBoard";
+import { pushTripTaskDone } from "@/lib/tripTaskPush";
+import { callRpc } from "@/lib/rpc";
 import type { TripSubchat } from "@/lib/creativeDiscovery";
 
 /** A trip sub chat's own task list. Finishing one posts a line in the trip's main chat. */
@@ -54,6 +56,9 @@ export function TripSubchatTasks({
     },
     onMutate: async ({ item, patch }) => {
       cache.setQueryData<BoardItem[]>(key, (rows) => rows?.map((r) => (r.id === item.id ? { ...r, ...patch } : r)));
+    },
+    onSuccess: (_, { item, patch }) => {
+      if (patch.done === true) void pushTripTaskDone(item.id, (name, options) => supabase.functions.invoke(name, options), (fn, args) => callRpc<unknown>(fn, args));
     },
     onSettled: () => void refresh(),
     onError: (e: Error) => toast.error(e.message),

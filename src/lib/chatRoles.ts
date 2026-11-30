@@ -33,3 +33,19 @@ export function sortChatMembers<T extends { user_id: string; project_role_name?:
       name(a).localeCompare(name(b)),
   );
 }
+
+/**
+ * Trip sub chats: who may take whom out. Same rules as creative_trip_subchat_remove: you can always
+ * leave; the sub chat's opener and the trip organizer can remove others; nobody but the organizer
+ * removes the organizer (and only by leaving).
+ */
+export function subchatRemoval(
+  me: string | undefined,
+  target: string,
+  chat: { openerId: string | null | undefined; organizerId: string | null | undefined },
+): "leave" | "remove" | null {
+  if (!me) return null;
+  if (me === target) return "leave";
+  if (target === chat.organizerId) return null;
+  return me === chat.openerId || me === chat.organizerId ? "remove" : null;
+}

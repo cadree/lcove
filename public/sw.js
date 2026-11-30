@@ -101,7 +101,7 @@ self.addEventListener("notificationclick", (event) => {
       let targetPath = notificationData.url || "/notifications";
       
       // Type-specific deep links for better UX
-      if (notificationType === "message" && notificationData.conversation_id) {
+      if ((notificationType === "message" || notificationType === "trip_task") && notificationData.conversation_id) {
         targetPath = `/messages?chat=${notificationData.conversation_id}`;
       } else if (notificationType === "project_invite" && notificationData.project_id) {
         targetPath = `/projects?id=${notificationData.project_id}`;

@@ -519,3 +519,81 @@ describe("item invite notifications", () => {
     assert.equal(quiet.itemInvite, null);
   });
 });
+
+describe("trip_task push (EE-48 follow-up)", () => {
+  const itemId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const tripId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const recent = () => new Date(Date.now() - 60_000).toISOString();
+  const facts = (over: Record<string, unknown> = {}, notice: Record<string, unknown> | null = {}) => ({
+    callerName: "Bo",
+    tripTask: {
+      done: true,
+      completedBy: caller,
+      completedAt: recent(),
+      notice: notice && {
+        push: true,
+        completedBy: caller,
+        tripId,
+        conversationId: conversation,
+        title: "Task done · Chef week",
+        body: "Bo finished: Prep sauces (Chef)",
+        createdAt: recent(),
+        ...notice,
+      },
+      ...over,
+    },
+  });
+  const ask = (f: unknown, data: Record<string, unknown> = { item_id: itemId }, recipientId = recipient) =>
+    authorizeUserNotification({ callerId: caller, recipientId, notificationType: "trip_task", data, facts: f });
+
+  it("sends the stored notice copy to a stored recipient, opening the item's chat", () => {
+    assert.deepEqual(ask(facts()), {
+      ok: true,
+      title: "Task done · Chef week",
+      body: "Bo finished: Prep sauces (Chef)",
+      data: { item_id: itemId, trip_id: tripId, conversation_id: conversation },
+    });
+  });
+
+  it("refuses the completer themselves, people without a notice, muted (push=false) and stale items", () => {
+    assert.equal(ask(facts(), undefined, caller).ok, false);
+    assert.equal(ask(facts({}, null)).status, 403);
+    assert.equal(ask(facts({}, { push: false })).status, 403);
+    assert.equal(ask(facts({ completedBy: recipient })).status, 403);
+    assert.equal(ask(facts({ done: false })).status, 403);
+    assert.equal(ask(facts({ completedAt: new Date(Date.now() - 16 * 60_000).toISOString() })).status, 403);
+    assert.equal(ask(facts({}, { createdAt: new Date(Date.now() - 16 * 60_000).toISOString() })).status, 403);
+    assert.equal(ask(facts(), {}).status, 400);
+    assert.equal(ask(null).status, 403);
+  });
+
+  it("loads the item and the recipient's newest trip_task notice for it", async () => {
+    const seen: [string, [string, string][]][] = [];
+    const client = {
+      from(table: string) {
+        const filters: [string, string][] = [];
+        const query = {
+          select: () => query,
+          eq: (column: string, value: string) => { filters.push([column, value]); return query; },
+          order: () => query,
+          limit: async () => {
+            seen.push([table, filters]);
+            return { data: [{ title: "Task done · Chef week", body: "Bo finished: Prep sauces", created_at: "2026-11-30T12:00:00Z",
+              data: { push: true, completed_by: caller, trip_id: tripId, conversation_id: conversation } }] };
+          },
+          maybeSingle: async () => {
+            seen.push([table, filters]);
+            if (table === "creative_trip_board") return { data: { id: itemId, done: true, completed_by: caller, completed_at: "2026-11-30T12:00:00Z" } };
+            return { data: { display_name: "Bo" } };
+          },
+        };
+        return query;
+      },
+    };
+    const f = await loadUserNotificationFacts(client, { callerId: caller, recipientId: recipient, notificationType: "trip_task", data: { item_id: itemId } });
+    assert.deepEqual(seen.find(([t]) => t === "notifications")?.[1], [["user_id", recipient], ["type", "trip_task"], ["data->>item_id", itemId]]);
+    assert.equal(f.tripTask.completedBy, caller);
+    assert.deepEqual(f.tripTask.notice, { push: true, completedBy: caller, tripId, conversationId: conversation, title: "Task done · Chef week",
+      body: "Bo finished: Prep sauces", createdAt: "2026-11-30T12:00:00Z" });
+  });
+});
