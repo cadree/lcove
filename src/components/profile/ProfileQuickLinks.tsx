@@ -7,19 +7,15 @@ import { SquircleIcon } from '@/components/world/SquircleIcon';
 
 export function ProfileBookEntry() {
   return (
-    <div className="px-4 pt-4">
+    <div className="px-5 pb-6 pt-8">
       <Link
         to="/book"
-        className="file-panel flex min-h-[72px] items-center gap-3 px-4 py-3"
+        className="flex min-h-11 items-center justify-center gap-2 text-muted-foreground/50 transition-colors hover:text-muted-foreground/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-muted-foreground/30"
+        aria-label="The Book of LCOVE, file CX-01"
       >
-        <span className="flex h-12 w-9 shrink-0 items-center justify-center rounded-[5px_11px_11px_5px] bg-gradient-to-b from-[#7D0610] to-[#C4142D] text-white">
-          <BookOpen className="h-4 w-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="mono-label block text-[8px] text-[hsl(var(--brand))]">File CX-01</span>
-          <span className="ether-title block text-[16px]">The Book of LCOVE</span>
-        </span>
-        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        <BookOpen className="h-3 w-3 shrink-0" aria-hidden="true" />
+        <span className="mono-label text-[8px]">File CX-01</span>
+        <span className="font-body text-[11px] tracking-[0.04em]">The Book of LCOVE</span>
       </Link>
     </div>
   );

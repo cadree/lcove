@@ -616,7 +616,6 @@ const Profile = () => {
         {targetUserId && <ProfileOpenTo userId={targetUserId} isOwner={!!isOwnProfile} />}
         {isOwnProfile && <EtherIdEntry />}
         {isOwnProfile && <div className="px-4 pt-4"><ProfileNovi /></div>}
-        <ProfileBookEntry />
         {isOwnProfile && <ToolsEntry />}
         {targetUserId && <ProfileFilms ownerId={targetUserId} isOwner={!!isOwnProfile} />}
 
@@ -649,6 +648,8 @@ const Profile = () => {
             );
           })}
         </div>
+
+        <ProfileBookEntry />
 
         {/* Dialogs */}
         {isOwnProfile && (
