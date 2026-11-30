@@ -1116,9 +1116,10 @@ button.novi-peek:focus-visible {
 }
 
 .ether-splash-mark {
-  width: min(calc(100vh * 1046 / 2732 * 840 / 800), 26rem);
+  width: min(var(--splash-mark-width, calc(100lvh * 1046 / 2732 * 840 / 804)), 26rem);
   height: auto;
   max-width: 100%;
+  margin-top: var(--splash-shift-y, 0px);
   animation: ether-splash-intro 720ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
 }
 
@@ -1145,37 +1146,50 @@ button.novi-peek:focus-visible {
   filter: none;
 }
 
-/* contentInset "always" can inset the WebView; lift the mark to the window center. */
-html.ether-splash-inset .ether-splash-mark,
-html.ether-splash-inset #boot-splash img {
-  transform: translateY(calc((env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)) / 2));
+/* Added by EtherSplash once the first screen is ready and the intro has finished.
+   Fade a dedicated veil (::before), not the parent, so a transformed/filtered mark
+   cannot desync on WKWebView. Hold is baked into the keyframes (40% of 600ms = 240ms).
+   The mark's opacity uses the same timeline so they dissolve together. */
+#boot-splash.is-lifting,
+.ether-splash.is-lifting {
+  background: transparent;
+  animation: none;
 }
 
-/* Added by EtherSplash once the first screen is ready and the intro has finished.
-   Hold the veil opaque for the first part of the zoom so the 5% lift is readable, then dissolve. */
-.ether-splash.is-lifting {
-  animation: ether-splash-lift var(--splash-lift-fade-ms, 360ms) cubic-bezier(0.16, 1, 0.3, 1) var(--splash-lift-hold-ms, 240ms) both;
+.ether-splash.is-lifting::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #08080a;
+  pointer-events: none;
+  animation: ether-splash-lift-veil 600ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
 }
 
 .ether-splash.is-lifting .ether-splash-mark,
 .ether-splash.is-native.is-breathing.is-lifting .ether-splash-mark {
-  animation: ether-splash-lift-mark var(--splash-lift-ms, 600ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation:
+    ether-splash-lift-mark-move 600ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    ether-splash-lift-mark-fade 600ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
 }
 
-html.ether-splash-inset .ether-splash.is-lifting .ether-splash-mark,
-html.ether-splash-inset .ether-splash.is-native.is-breathing.is-lifting .ether-splash-mark,
-html.ether-splash-inset #boot-splash.is-lifting img {
-  animation-name: ether-splash-lift-mark-inset;
-}
-
+#boot-splash.is-reduced.is-lifting,
 .ether-splash.is-reduced.is-lifting {
-  animation: ether-splash-lift var(--splash-lift-ms, 240ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  background: transparent;
+  animation: none;
+}
+
+.ether-splash.is-reduced.is-lifting::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #08080a;
+  pointer-events: none;
+  animation: ether-splash-lift-veil-reduced 240ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
 }
 
 .ether-splash.is-reduced.is-lifting .ether-splash-mark,
-.ether-splash.is-reduced.is-lifting #boot-splash img,
-html.ether-splash-inset .ether-splash.is-reduced.is-lifting .ether-splash-mark {
-  animation: none;
+.ether-splash.is-reduced.is-lifting #boot-splash img {
+  animation: ether-splash-lift-veil-reduced 240ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
 }
 
 @keyframes ether-splash-fade-in {
@@ -1218,16 +1232,28 @@ html.ether-splash-inset .ether-splash.is-reduced.is-lifting .ether-splash-mark {
   }
 }
 
-@keyframes ether-splash-lift {
-  from {
+@keyframes ether-splash-lift-veil {
+  /* 240ms of 600ms. Opacity stays 1; the fade easing starts after this. */
+  0%,
+  40% {
     opacity: 1;
   }
-  to {
+  100% {
     opacity: 0;
   }
 }
 
-@keyframes ether-splash-lift-mark {
+@keyframes ether-splash-lift-mark-fade {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ether-splash-lift-mark-move {
   from {
     transform: scale(1);
     filter: blur(0);
@@ -1238,14 +1264,12 @@ html.ether-splash-inset .ether-splash.is-reduced.is-lifting .ether-splash-mark {
   }
 }
 
-@keyframes ether-splash-lift-mark-inset {
+@keyframes ether-splash-lift-veil-reduced {
   from {
-    transform: translateY(calc((env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)) / 2)) scale(1);
-    filter: blur(0);
+    opacity: 1;
   }
   to {
-    transform: translateY(calc((env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)) / 2)) scale(1.05);
-    filter: blur(5px);
+    opacity: 0;
   }
 }
 
@@ -1260,12 +1284,21 @@ html.ether-splash-inset .ether-splash.is-reduced.is-lifting .ether-splash-mark {
     opacity: 1;
     filter: none;
   }
+  #boot-splash.is-lifting,
   .ether-splash.is-lifting {
-    --splash-lift-ms: 240ms;
-    animation: ether-splash-lift 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    background: transparent;
+    animation: none;
+  }
+  .ether-splash.is-lifting::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #08080a;
+    pointer-events: none;
+    animation: ether-splash-lift-veil-reduced 240ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
   }
   .ether-splash.is-lifting .ether-splash-mark {
-    animation: none;
+    animation: ether-splash-lift-veil-reduced 240ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
   }
   html.ether-native .ether-splash.is-native.is-breathing .ether-splash-mark,
   .ether-splash.is-native.is-breathing .ether-splash-mark {
