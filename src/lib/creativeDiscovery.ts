@@ -30,6 +30,26 @@ export interface CreativeMatch {
   display_name: string | null;
   conversation_id: string;
 }
+export type TripVisibility = "public" | "private";
+export interface TripInvite {
+  trip_id: string;
+  user_id: string;
+  status: "pending" | "accepted" | "declined" | "revoked";
+  created_at: string;
+  display_name: string;
+  avatar_url: string | null;
+  trip_title: string;
+}
+export interface TripSubchat {
+  id: string;
+  name: string;
+  created_by: string;
+  created_at: string;
+  is_member: boolean;
+  members: { user_id: string; display_name: string; role: string | null }[];
+  open_tasks: number;
+  done_tasks: number;
+}
 export interface TripSummary {
   id: string;
   organizer_id: string;
@@ -42,6 +62,10 @@ export interface TripSummary {
   notes: string;
   status: "planning" | "booked" | "completed" | "cancelled";
   conversation_id: string;
+  /** Public trips take requests; private ones are invite only. Missing before EE-48's migration. */
+  visibility?: TripVisibility;
+  /** I hold a pending invite from the organizer. */
+  invited?: boolean;
   joined: boolean;
   member_count: number;
   roster: { user_id: string; display_name: string }[];
@@ -159,6 +183,20 @@ export const discovery = {
     callRpc<Trip>("creative_trip_answer", { p_trip: trip, p_user: user, p_approve: approve }),
   /** My requests everywhere (no trip), or a trip's pending requests for its members. */
   tripRequests: (trip: string | null = null) => callRpc<TripJoinRequest[]>("creative_trip_requests", { p_trip: trip }),
+  /** Create a trip (and its chat) as public or private in one step. */
+  tripCreate: (data: Record<string, unknown> & { visibility: TripVisibility }) => callRpc<Trip>("creative_trip_create", { p_data: data }),
+  tripSetVisibility: (trip: string, visibility: TripVisibility) =>
+    callRpc<Trip>("creative_trip_set_visibility", { p_trip: trip, p_visibility: visibility }),
+  tripInvite: (trip: string, user: string) => callRpc<{ status: string }>("creative_trip_invite", { p_trip: trip, p_user: user }),
+  tripInviteRevoke: (trip: string, user: string) => callRpc<{ status: string }>("creative_trip_invite_revoke", { p_trip: trip, p_user: user }),
+  tripInviteAnswer: (trip: string, accept: boolean) =>
+    callRpc<Trip | { status: "declined" }>("creative_trip_invite_answer", { p_trip: trip, p_accept: accept }),
+  /** The organizer's invites for a trip, or (no trip) my pending invites. */
+  tripInvites: (trip: string | null = null) => callRpc<TripInvite[]>("creative_trip_invites_list", { p_trip: trip }),
+  tripSubchats: (trip: string) => callRpc<TripSubchat[]>("creative_trip_subchats", { p_trip: trip }),
+  tripSubchatCreate: (trip: string, name: string, members: string[]) =>
+    callRpc<string>("creative_trip_subchat_create", { p_trip: trip, p_name: name, p_members: members }),
+  tripSubchatAdd: (chat: string, members: string[]) => callRpc<number>("creative_trip_subchat_add", { p_chat: chat, p_members: members }),
   tripAction: (
     action: string,
     trip: string | null,

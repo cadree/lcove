@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { discovery, type TripSummary } from "@/lib/creativeDiscovery";
 import { useMyTripRequests } from "@/hooks/useMyTripRequests";
 import { JOIN_LABEL, joinState, requestsUnavailable } from "@/lib/tripJoin";
+import { TripInviteAnswer } from "@/components/travel/TripInviteAnswer";
 
 /** One button for every state: open the trip, ask to join (with a note to the group), or show where the ask stands. */
 export function TripJoinButton({ trip, onOpen, size }: { trip: TripSummary; onOpen: () => void; size?: "sm" | "default" }) {
@@ -39,6 +40,7 @@ export function TripJoinButton({ trip, onOpen, size }: { trip: TripSummary; onOp
     onError: (e: Error) => toast.error(e.message),
   });
   if (state === "member") return <Button size={size} onClick={onOpen}>{JOIN_LABEL.member}</Button>;
+  if (state === "invited") return <TripInviteAnswer tripId={trip.id} onJoined={onOpen} size={size} />;
   if (state !== "open") return <Button size={size} variant="outline" disabled>{JOIN_LABEL[state]}</Button>;
   return (
     <>

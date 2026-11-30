@@ -2,7 +2,7 @@ import { ReportDialog } from "@/components/safety/ReportDialog";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plane, Plus, MessageCircle } from "lucide-react";
+import { ArrowLeft, Plane, Plus, MessageCircle, Lock } from "lucide-react";
 import PageLayout from "@/components/layout/PageLayout";
 import { CityInput } from "@/components/city/CityInput";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { discovery, type Trip, type TripItem } from "@/lib/creativeDiscovery";
+import { discovery, type Trip, type TripItem, type TripVisibility } from "@/lib/creativeDiscovery";
 import { money, parseCents, safeWebLink } from "@/lib/tripMoney";
 import { resolveCity } from "@/lib/cities";
 import { useAuth } from "@/contexts/AuthContext";
@@ -25,6 +25,12 @@ import { readNumber } from "@/lib/numberField";
 import { TripJoinButton } from "@/components/travel/TripJoinButton";
 import { TripRequestsPanel } from "@/components/travel/TripRequestsPanel";
 import { TripBoard } from "@/components/travel/TripBoard";
+import { TripInviteAnswer } from "@/components/travel/TripInviteAnswer";
+import { TripInvitesPanel } from "@/components/travel/TripInvitesPanel";
+import { TripSubchatsPanel } from "@/components/travel/TripSubchatsPanel";
+import { useTripSubchats } from "@/hooks/useTripSubchats";
+import { VISIBILITY_COPY, rpcMissing } from "@/lib/tripJoin";
+import { supabase } from "@/integrations/supabase/client";
 import { canComplete, todayIso, tripDatesError, tripRange, tripStatus } from "@/lib/tripDates";
 
 export default function Travel() {
@@ -54,6 +60,13 @@ export default function Travel() {
       ),
     enabled: !!user,
   });
+  const myInvites = useQuery({
+    queryKey: ["my-trip-invites", user?.id],
+    queryFn: () => discovery.tripInvites(null),
+    enabled: !!user,
+    retry: false,
+  });
+  const pendingInvite = (myInvites.data || []).find((i) => i.trip_id === selected);
   const trip = useQuery({
     queryKey: ["trip", selected, user?.id],
     queryFn: () => discovery.trip(selected!),
@@ -89,6 +102,15 @@ export default function Travel() {
             </Button>
             {trip.isPending ? (
               <p role="status">Loading trip…</p>
+            ) : trip.isError && pendingInvite ? (
+              <section className="file-panel space-y-3 p-5" aria-label="Trip invite">
+                <p className="text-xs uppercase tracking-widest text-muted-foreground">Private trip · You're invited</p>
+                <h2 className="ether-title text-2xl">{pendingInvite.trip_title}</h2>
+                <p className="text-sm text-muted-foreground">
+                  Accept to join the trip, its group chat and the shared budget. The travelers will see your profile.
+                </p>
+                <TripInviteAnswer tripId={pendingInvite.trip_id} onJoined={() => trip.refetch()} />
+              </section>
             ) : trip.isError ? (
               <p role="alert">
                 Unable to load this trip. You may need to join first.{" "}
@@ -157,8 +179,12 @@ export default function Travel() {
                     <div>
                       <p className="text-xs uppercase tracking-widest text-muted-foreground">
                         {t.city_label}
+                        {t.visibility === "private" ? " · Private" : ""}
                       </p>
                       <h2 className="ether-title text-xl">{t.title}</h2>
+                      {t.invited && !t.joined && (
+                        <p className="text-sm">The organizer invited you.</p>
+                      )}
                     </div>
                     <Plane size={20} />
                   </div>
@@ -221,20 +247,27 @@ function CreateTrip({
   const cache = useQueryClient();
   const [city, setCity] = useState(initialCity);
   const [start, setStart] = useState("");
+  const [visibility, setVisibility] = useState<TripVisibility>("public");
   const requestId = useRef(crypto.randomUUID());
   useEffect(() => {
     if (open) setCity(initialCity);
   }, [open, initialCity]);
   const mutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
-      discovery.tripAction("create", null, {
-        ...data,
-        request_id: requestId.current,
-      }),
+    mutationFn: async (data: Record<string, unknown>) => {
+      const payload = { ...data, request_id: requestId.current };
+      try {
+        return await discovery.tripCreate({ ...payload, visibility });
+      } catch (error) {
+        // Web before the EE-48 migration: public trips still work the old way.
+        if (!rpcMissing(error, "creative_trip_create") || visibility === "private") throw error;
+        return discovery.tripAction("create", null, payload);
+      }
+    },
     onSuccess: async (t) => {
       await cache.invalidateQueries({ queryKey: ["trips"] });
       await cache.invalidateQueries({ queryKey: ["conversations"] });
       requestId.current = crypto.randomUUID();
+      setVisibility("public");
       onOpenChange(false);
       onCreated(t.id);
     },
@@ -321,6 +354,27 @@ function CreateTrip({
               required
             />
           </div>
+          <fieldset>
+            <legend className="text-sm font-medium leading-none">Who can join</legend>
+            <div role="radiogroup" aria-label="Who can join" className="mt-2 grid grid-cols-2 gap-2">
+              {(["public", "private"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={visibility === v}
+                  onClick={() => setVisibility(v)}
+                  className={`min-h-11 rounded-2xl border p-3 text-left text-sm ${visibility === v ? "border-[#faf4ed] bg-[#faf4ed] text-[#1d1a22]" : "border-border bg-white/5"}`}
+                >
+                  <span className="flex items-center gap-1.5 font-medium">
+                    {v === "private" && <Lock size={14} />}
+                    {VISIBILITY_COPY[v].label}
+                  </span>
+                  <span className={`mt-1 block text-xs ${visibility === v ? "text-[#1d1a22]/70" : "text-muted-foreground"}`}>{VISIBILITY_COPY[v].detail}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <div>
             <Label htmlFor="trip-notes">Plan & cancellation expectations</Label>
             <Textarea
@@ -351,6 +405,31 @@ function TripDetail({ trip, onLeave }: { trip: Trip; onLeave: () => void }) {
   const organizer = trip.organizer_id === user?.id;
   const frozen = trip.items.some((i) => i.receipt_url);
   const closed = ["cancelled", "completed"].includes(trip.status);
+  const isPrivate = trip.visibility === "private";
+  const subchats = useTripSubchats(me ? trip.id : null);
+  // Roles travelers set in the trip chat ("Chef"), shown when picking a sub chat crew.
+  const roles = useQuery({
+    queryKey: ["trip-chat-roles", trip.conversation_id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("conversation_participants")
+        .select("user_id, project_role_name")
+        .eq("conversation_id", trip.conversation_id);
+      if (error) throw error;
+      return Object.fromEntries((data || []).map((r) => [r.user_id, r.project_role_name]));
+    },
+    enabled: !!me,
+  });
+  const people = Object.fromEntries(trip.members.map((m) => [m.user_id, m.display_name]));
+  const travelers = trip.members.map((m) => ({ user_id: m.user_id, display_name: m.display_name, role: roles.data?.[m.user_id] ?? null }));
+  const switchVisibility = useMutation({
+    mutationFn: () => discovery.tripSetVisibility(trip.id, isPrivate ? "public" : "private"),
+    onSuccess: async () => {
+      await Promise.all(["trip", "trips"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
+      toast.success(isPrivate ? "Trip is public. People can ask to join." : "Trip is private. Only people you invite can join.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const mutation = useMutation({
     mutationFn: ({
       action,
@@ -395,6 +474,22 @@ function TripDetail({ trip, onLeave }: { trip: Trip; onLeave: () => void }) {
         <p className="whitespace-pre-wrap text-sm text-muted-foreground">
           {trip.notes}
         </p>
+        {trip.visibility && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-white/5 p-3 text-sm">
+            <span className="flex min-w-0 flex-1 items-start gap-1.5">
+              {isPrivate && <Lock size={14} className="mt-0.5 shrink-0" />}
+              <span>
+                <span className="font-medium">{VISIBILITY_COPY[trip.visibility].label}.</span>{" "}
+                <span className="text-muted-foreground">{VISIBILITY_COPY[trip.visibility].detail}</span>
+              </span>
+            </span>
+            {organizer && !closed && (
+              <Button size="sm" variant="outline" className="min-h-11 rounded-full px-4" disabled={switchVisibility.isPending} onClick={() => switchVisibility.mutate()}>
+                {isPrivate ? "Make public" : "Make private"}
+              </Button>
+            )}
+          </div>
+        )}
         <Link
           className="inline-flex min-h-11 items-center gap-2 underline"
           to={`/messages?conversation=${trip.conversation_id}`}
@@ -403,7 +498,11 @@ function TripDetail({ trip, onLeave }: { trip: Trip; onLeave: () => void }) {
         </Link>
       </section>
       {!closed && me && <TripRequestsPanel tripId={trip.id} organizer={organizer} />}
-      {me && <TripBoard trip={trip} organizer={organizer} closed={closed} />}
+      {!closed && organizer && trip.visibility && (
+        <TripInvitesPanel tripId={trip.id} memberIds={trip.members.map((m) => m.user_id)} isPrivate={isPrivate} />
+      )}
+      {me && <TripSubchatsPanel tripId={trip.id} organizer={organizer} closed={closed} travelers={travelers} />}
+      {me && <TripBoard trip={trip} organizer={organizer} closed={closed} people={people} subchats={subchats.data || []} />}
       <section className="file-panel space-y-4 p-5">
         <div className="flex flex-wrap justify-between gap-3">
           <div>

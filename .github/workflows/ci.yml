@@ -62,6 +62,9 @@ jobs:
       - name: Multi-photo post database checks
         run: npm run test:post-media-db
 
+      - name: Trip privacy, chat roles and sub chats database checks
+        run: npm run test:trip-groups-db
+
       - name: Creative bridge database checks
         run: npm run test:bridge-db
 
