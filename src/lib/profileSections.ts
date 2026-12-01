@@ -190,12 +190,20 @@ export function hexToHslChannels(hex: string): string | null {
   return `${Math.round(hue * 360)} ${Math.round(saturation * 100)}% ${Math.round(lightness * 100)}%`;
 }
 
+/** The Music tab follows Edit Layout: hide the Music Player module and the tab goes too. */
+export function isMusicTabVisible(sections: LayoutSection[] | undefined, hasMusic: boolean): boolean {
+  if (!hasMusic) return false;
+  const music = sections?.find((section) => section.id === "music");
+  if (!music) return true;
+  return music.visible;
+}
+
 /** Profile tabs. Every module lives in exactly one, so nothing is lost. */
 export type ProfileGroup = "posts" | "music" | "about" | "work" | "events";
 
 export const PROFILE_GROUPS: { id: ProfileGroup; label: string }[] = [
   { id: "posts", label: "Posts" },
-  // Only shown when the person has music; holds the same panel as /profile/:id/music.
+  // Shown when the person has music and Edit Layout has not hidden it.
   { id: "music", label: "Music" },
   { id: "about", label: "About" },
   { id: "work", label: "Work" },

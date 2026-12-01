@@ -53,6 +53,7 @@ import {
   applyProfileCustomization,
   groupProfileSections,
   hexToHslChannels,
+  isMusicTabVisible,
   isProfileGroup,
   profileGroupForLink,
   sectionSpanClass,
@@ -215,10 +216,12 @@ const Profile = () => {
   ]);
 
   // Square portfolio grid sits above the rest of the module stack.
-  const visibleSections = applyProfileCustomization(layout, customization)
+  const appliedLayout = applyProfileCustomization(layout, customization);
+  const visibleSections = appliedLayout
     .filter(s => s.visible)
     .sort((a, b) => a.order - b.order);
   const sectionGroups = groupProfileSections(visibleSections);
+  const musicTabVisible = isMusicTabVisible(appliedLayout, hasMusic);
   const statsVisible = visibleSections.some((section) => section.id === "stats");
 
   const handleVolumeChange = useCallback((volume: number) => {
@@ -581,7 +584,7 @@ const Profile = () => {
             if (group.id === "posts" && targetUserId) {
               lead.push(<ProfileFilms key="films" ownerId={targetUserId} isOwner={!!isOwnProfile} />);
             }
-            if (group.id === "music" && targetUserId && hasMusic) {
+            if (group.id === "music" && targetUserId && musicTabVisible) {
               lead.push(<ProfileMusicPanel key="music-panel" userId={targetUserId} variant="tab" />);
             }
             if (group.id === "work" && isOwnProfile) {
