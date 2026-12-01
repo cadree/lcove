@@ -15,8 +15,13 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { setupDeepLinkHandler, initializeCapacitorApp } from "@/lib/deepLinkHandler";
 import { startPushTapListener } from "@/lib/pushTap";
 import { notifyLiveUpdateReady } from "@/lib/liveUpdates";
+import { isIosApp } from "@/lib/platform";
+import { markInsetWebView } from "@/lib/webViewInset";
 
 // Ether Application Bootstrap - v2
+
+// One top safe-area only: drop the CSS copy when iOS already insets the WebView.
+markInsetWebView(isIosApp());
 
 // Initialize Capacitor deep link handler for native auth
 setupDeepLinkHandler();
