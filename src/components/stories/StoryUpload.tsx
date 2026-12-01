@@ -727,16 +727,19 @@ const StoryUpload = ({ open, onOpenChange }: StoryUploadProps) => {
                       )}
                       {!pinching && Math.abs(zoom - 1) <= 0.05 && <span data-story-zoom={zoom.toFixed(2)} className="sr-only">Zoom {formatZoom(zoom)}</span>}
                     </div>
-                    <div className="flex items-center justify-between gap-3">
+                    {/* Equal side columns keep the shutter on the centre line; with justify-between
+                        the wide Gallery pill pushed it about 24px to the right. */}
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                       <ChromeButton
                         data-story-gallery
                         aria-label="Gallery"
                         onClick={openGallery}
                         disabled={recording}
-                        className={cn("w-auto px-3 transition-opacity", recording && "opacity-0")}
+                        className={cn("justify-self-start transition-opacity", cameraFrame.width >= 330 && "w-auto px-3", recording && "opacity-0")}
                       >
                         <ImageIcon className="h-5 w-5" />
-                        <span className="text-xs font-semibold tracking-wide">Gallery</span>
+                        {/* On a narrow camera frame the label would run under the centred shutter. */}
+                        {cameraFrame.width >= 330 && <span className="text-xs font-semibold tracking-wide">Gallery</span>}
                       </ChromeButton>
                       <button
                         type="button"
@@ -751,6 +754,9 @@ const StoryUpload = ({ open, onOpenChange }: StoryUploadProps) => {
                         }}
                         className={cn(
                           "relative flex h-[76px] w-[76px] items-center justify-center rounded-full transition-transform duration-200 ease-out [-webkit-touch-callout:none]",
+                          // A wider invisible touch ring, so a finger that lands a little off the
+                          // painted circle still starts the press.
+                          "before:absolute before:-inset-3 before:rounded-full before:content-['']",
                           starting && "opacity-50",
                           recording && "scale-[1.18]",
                         )}
@@ -784,7 +790,7 @@ const StoryUpload = ({ open, onOpenChange }: StoryUploadProps) => {
                         aria-label="Flip camera"
                         disabled={recording}
                         onClick={() => setFacing((current) => oppositeFacing(current))}
-                        className={cn("transition-opacity", recording && "opacity-0")}
+                        className={cn("justify-self-end transition-opacity", recording && "opacity-0")}
                       >
                         <SwitchCamera className="h-5 w-5" />
                       </ChromeButton>
