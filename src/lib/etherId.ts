@@ -73,8 +73,12 @@ export function birthdayFace(card: { birthday_label: string | null; birthday_not
   };
 }
 
+export function stripLeadingAt(raw: string) {
+  return raw.replace(/^@+/, "");
+}
+
 export function normalizeUsername(raw: string) {
-  return raw.trim().replace(/^@+/, "").toLowerCase();
+  return stripLeadingAt(raw.trim()).toLowerCase();
 }
 
 export function usernameError(raw: string) {
