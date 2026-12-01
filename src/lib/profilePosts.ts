@@ -49,27 +49,21 @@ export function isTextOnlyPost(post: {
   return Boolean(post.content?.trim()) || post.media_type === "text";
 }
 
-export type ProfilePostSegment<T> =
-  | { type: "text"; post: T }
-  | { type: "media"; posts: T[] };
-
 /**
- * Text-only posts become full-width cards. Consecutive photos, videos, and
- * linked clips stay in a media grid. Order is preserved, so a thought sits
- * where it was posted instead of inside a square tile.
+ * Written posts go in one row you swipe sideways above the media grid, newest first.
+ * Photos, videos and linked clips keep their order in a single grid.
  */
-export function profilePostSegments<T extends ProfileGridPost>(posts: T[]): ProfilePostSegment<T>[] {
-  const segments: ProfilePostSegment<T>[] = [];
-  for (const post of postsForProfileGrid(posts)) {
-    if (isTextOnlyPost(post)) {
-      segments.push({ type: "text", post });
-      continue;
-    }
-    const last = segments[segments.length - 1];
-    if (last?.type === "media") last.posts.push(post);
-    else segments.push({ type: "media", posts: [post] });
-  }
-  return segments;
+export function splitProfilePosts<T extends ProfileGridPost>(
+  posts: T[],
+  postedAt: (post: T) => string | null | undefined = (post) => (post as { created_at?: string | null }).created_at,
+): { text: T[]; media: T[] } {
+  const text: T[] = [];
+  const media: T[] = [];
+  for (const post of postsForProfileGrid(posts)) (isTextOnlyPost(post) ? text : media).push(post);
+  const time = (post: T) => Date.parse(postedAt(post) ?? "") || 0;
+  // Array.prototype.sort is stable, so same-time posts keep the list order.
+  text.sort((a, b) => time(b) - time(a));
+  return { text, media };
 }
 
 export function sameUserId(a?: string | null, b?: string | null): boolean {
