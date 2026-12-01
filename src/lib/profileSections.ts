@@ -191,10 +191,12 @@ export function hexToHslChannels(hex: string): string | null {
 }
 
 /** Profile tabs. Every module lives in exactly one, so nothing is lost. */
-export type ProfileGroup = "posts" | "about" | "work" | "events";
+export type ProfileGroup = "posts" | "music" | "about" | "work" | "events";
 
 export const PROFILE_GROUPS: { id: ProfileGroup; label: string }[] = [
   { id: "posts", label: "Posts" },
+  // Only shown when the person has music; holds the same panel as /profile/:id/music.
+  { id: "music", label: "Music" },
   { id: "about", label: "About" },
   { id: "work", label: "Work" },
   { id: "events", label: "Events" },
@@ -228,7 +230,7 @@ export function profileGroupOf(sectionId: string): ProfileGroup {
  * editor's order. "stats" is shown in the header stat row, not as a module.
  */
 export function groupProfileSections<T extends LayoutSection>(sections: T[]): Record<ProfileGroup, T[]> {
-  const groups: Record<ProfileGroup, T[]> = { posts: [], about: [], work: [], events: [] };
+  const groups: Record<ProfileGroup, T[]> = { posts: [], music: [], about: [], work: [], events: [] };
   for (const section of [...sections].sort((a, b) => a.order - b.order)) {
     if (!section.visible || section.id === "stats") continue;
     groups[profileGroupOf(section.id)].push(section);
