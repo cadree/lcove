@@ -17,6 +17,7 @@ import {
   normalizePassionTitle,
   passionTitleError,
   reviewsFace,
+  stripLeadingAt,
   usernameAt,
   usernameError,
   verifyUrl,
@@ -37,6 +38,10 @@ const passionTitleMigration = readFileSync(
 );
 const etherIdFace = readFileSync(
   new URL("../components/profile/EtherIdFace.tsx", import.meta.url),
+  "utf8",
+);
+const etherIdPage = readFileSync(
+  new URL("../pages/EtherId.tsx", import.meta.url),
   "utf8",
 );
 
@@ -139,10 +144,30 @@ describe("username and verify url", () => {
     assert.equal(usernameError("@Maya"), null);
   });
 
+  it("strips a leading @ and still rejects dots, without changing the allowed set", () => {
+    assert.equal(stripLeadingAt("@jack.jekyll"), "jack.jekyll");
+    assert.equal(stripLeadingAt("@@Maya"), "Maya");
+    assert.equal(stripLeadingAt("jack_jekyll"), "jack_jekyll");
+    assert.equal(usernameError("@jack.jekyll"), "Use 3 to 20 letters, numbers, or underscores.");
+    assert.equal(usernameError("jack.jekyll"), "Use 3 to 20 letters, numbers, or underscores.");
+    assert.equal(usernameError("@jack_jekyll"), null);
+    assert.equal(usernameError("jack_jekyll"), null);
+    assert.equal(usernameError("a".repeat(21)), "Use 3 to 20 letters, numbers, or underscores.");
+  });
+
   it("builds a verify link that is not the user id", () => {
     const url = verifyUrl("https://etherbylcove.com/", "/id/v/eid1.abc.1.sig");
     assert.equal(url, "https://etherbylcove.com/id/v/eid1.abc.1.sig");
     assert.equal(url.includes("11111111-1111-4111-8111-111111111111"), false);
+  });
+
+  it("shows a username error under the field and does not widen the allowed set", () => {
+    assert.match(etherIdPage, /stripLeadingAt/);
+    assert.match(etherIdPage, /ether-username-error/);
+    assert.match(etherIdPage, /InlineError/);
+    assert.match(etherIdPage, /usernameRef/);
+    assert.match(etherIdPage, /scrollIntoView/);
+    assert.doesNotMatch(etherIdPage, /a-z0-9\._/);
   });
 });
 

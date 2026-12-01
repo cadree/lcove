@@ -6,6 +6,7 @@ import PageLayout from "@/components/layout/PageLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InlineError } from "@/components/ui/inline-error";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { EtherCardIntro } from "@/components/profile/EtherCardIntro";
@@ -26,11 +27,13 @@ import {
   normalizePassionTitle,
   normalizeUsername,
   passionTitleError,
+  stripLeadingAt,
   usernameError,
   verifyUrl,
   walletButtonVisible,
   type EtherIdCard,
 } from "@/lib/etherId";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { callRpc } from "@/lib/rpc";
 import { AFTER_WELCOME_PATH } from "@/lib/firstRun";
@@ -93,6 +96,8 @@ export default function EtherId() {
   const queryClient = useQueryClient();
   const shot = shotSessionEnabled();
   const passionRef = useRef<HTMLInputElement>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const usernameBlockRef = useRef<HTMLDivElement>(null);
   const cardQuery = useQuery({ queryKey: ["ether-id"], queryFn: loadCard });
   const walletQuery = useQuery({
     queryKey: ["ether-id-wallet"],
@@ -121,6 +126,7 @@ export default function EtherId() {
     onError: (error: Error) => toast.error(error.message || 'Could not finish card setup'),
   });
   const [username, setUsername] = useState<string | null>(null);
+  const [usernameIssue, setUsernameIssue] = useState<string | null>(null);
   const [passionTitle, setPassionTitle] = useState<string | null>(null);
   const [memberOf, setMemberOf] = useState<string | null>(null);
   const [month, setMonth] = useState<number | null>(null);
@@ -132,6 +138,25 @@ export default function EtherId() {
   const monthValue = month ?? card?.birthday_month ?? null;
   const dayValue = day ?? card?.birthday_day ?? null;
   const showValue = showBirthday ?? card?.show_birthday ?? false;
+
+  const revealUsernameField = () => {
+    usernameRef.current?.focus({ preventScroll: true });
+    usernameBlockRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const keepVisible = () => {
+      const block = usernameBlockRef.current;
+      const vv = window.visualViewport;
+      if (!block || !vv) return;
+      const rect = block.getBoundingClientRect();
+      const nav = document.querySelector("nav.tab-bar");
+      const navTop = nav ? nav.getBoundingClientRect().top : vv.height + vv.offsetTop;
+      const limit = Math.min(vv.height + vv.offsetTop, navTop) - 12;
+      if (rect.bottom > limit) {
+        window.scrollBy({ top: rect.bottom - limit, left: 0, behavior: "smooth" });
+      }
+    };
+    window.setTimeout(keepVisible, 300);
+    window.visualViewport?.addEventListener("resize", keepVisible, { once: true });
+  };
 
   const save = useMutation({
     mutationFn: async () => {
@@ -340,20 +365,40 @@ export default function EtherId() {
               className="mt-8 space-y-4"
               onSubmit={(event) => {
                 event.preventDefault();
+                const nameError = usernameError(usernameValue);
+                setUsernameIssue(nameError);
+                if (nameError) {
+                  revealUsernameField();
+                  return;
+                }
                 save.mutate();
               }}
             >
-              <div className="space-y-2">
+              <div
+                ref={usernameBlockRef}
+                className="space-y-2 scroll-mb-[calc(7rem+env(safe-area-inset-bottom,0px))]"
+              >
                 <Label htmlFor="ether-username">Username</Label>
                 <Input
                   id="ether-username"
+                  ref={usernameRef}
                   value={usernameValue}
-                  onChange={(event) => setUsername(event.target.value)}
+                  onChange={(event) => {
+                    const next = stripLeadingAt(event.target.value);
+                    setUsername(next);
+                    setUsernameIssue((current) => (current ? usernameError(next) : null));
+                  }}
                   autoCapitalize="none"
                   autoCorrect="off"
                   placeholder="name"
-                  className="min-h-11"
+                  className={cn(
+                    "min-h-11",
+                    usernameIssue && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30",
+                  )}
+                  aria-invalid={usernameIssue ? true : undefined}
+                  aria-describedby={usernameIssue ? "ether-username-error" : undefined}
                 />
+                <InlineError id="ether-username-error" message={usernameIssue} />
                 <p className="text-sm text-muted-foreground">Shown as @{normalizeUsername(usernameValue) || "username"}.</p>
               </div>
               <div className="space-y-2">
