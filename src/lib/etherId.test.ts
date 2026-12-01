@@ -158,6 +158,9 @@ describe("member of", () => {
     assert.equal(memberOfError(`  ${"x".repeat(24)}  `), null);
     assert.equal(memberOfError("x".repeat(25)), "Member of is 24 characters or fewer.");
     assert.equal(memberOfError(` ${"y".repeat(25)} `), "Member of is 24 characters or fewer.");
+    assert.equal(memberOfError("Nude Studios"), "That text isn't allowed.");
+    assert.equal(memberOfError("XXX Records"), "That text isn't allowed.");
+    assert.equal(memberOfError("North Hall"), null);
   });
 
   it("stores a length check and an impersonation report reason", () => {

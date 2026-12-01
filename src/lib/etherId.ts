@@ -1,3 +1,5 @@
+import { objectionableMessage } from "./objectionableText.ts";
+
 export const ETHER_ID_STATUSES = ["Active", "Inactive", "Suspended", "Banned"] as const;
 export type EtherIdStatus = (typeof ETHER_ID_STATUSES)[number];
 
@@ -112,7 +114,9 @@ export function normalizeMemberOf(raw: string | null | undefined) {
 export function memberOfError(raw: string | null | undefined) {
   const trimmed = (raw ?? "").trim();
   if (trimmed.length > MEMBER_OF_LIMIT) return "Member of is 24 characters or fewer.";
-  return null;
+  // The database and the final onboarding save reject the same words. Say so
+  // here, on the field, instead of failing the last step with a generic toast.
+  return objectionableMessage(trimmed);
 }
 
 export function normalizePassionTitle(raw: string | null | undefined) {
