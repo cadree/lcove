@@ -6,16 +6,19 @@ import { studioShortcuts } from '@/components/navigation/studioTools';
 import { SquircleIcon } from '@/components/world/SquircleIcon';
 
 export function ProfileBookEntry() {
+  // Quiet but findable: a thin outlined pill at readable size, instead of 50%-faded 8-11px text.
   return (
-    <div className="px-5 pb-6 pt-8">
+    <div className="px-5 pb-6 pt-6">
       <Link
         to="/book"
-        className="flex min-h-11 items-center justify-center gap-2 text-muted-foreground/50 transition-colors hover:text-muted-foreground/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-muted-foreground/30"
+        className="mx-auto flex min-h-11 w-fit max-w-full items-center gap-2.5 rounded-full border border-border/70 px-4 text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-muted-foreground/40"
         aria-label="The Book of LCOVE, file CX-01"
+        data-testid="profile-book-entry"
       >
-        <BookOpen className="h-3 w-3 shrink-0" aria-hidden="true" />
-        <span className="mono-label text-[8px]">File CX-01</span>
-        <span className="font-body text-[11px] tracking-[0.04em]">The Book of LCOVE</span>
+        <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="mono-label hidden shrink-0 text-[9px] text-muted-foreground/80 min-[360px]:inline">File CX-01</span>
+        <span className="min-w-0 truncate font-body text-[13px] font-medium tracking-[0.02em] text-foreground/80">The Book of LCOVE</span>
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
       </Link>
     </div>
   );
