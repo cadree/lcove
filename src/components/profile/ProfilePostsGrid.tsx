@@ -235,7 +235,7 @@ function MediaTile({
 }
 
 /** Saved cover when there is one; otherwise a frame 1s in (frame 0 is often black). */
-function VideoTile({ post, ownerId }: { post: ProfilePost; ownerId?: string }) {
+export function VideoTile({ post, ownerId }: { post: ProfilePost; ownerId?: string }) {
   const backfilled = useCoverBackfill(post, post.repost ? undefined : ownerId);
   const cover = post.thumbnail_url || backfilled;
   if (cover) return <img src={cover} alt={post.content || "Video"} className="h-full w-full object-cover" loading="lazy" />;
