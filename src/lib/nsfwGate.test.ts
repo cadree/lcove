@@ -127,19 +127,32 @@ describe("shouldCheckImage", () => {
 describe("image check wiring", () => {
   it("loads TensorFlow from a dynamic import", () => {
     const checker = source("./nsfwImageCheck.ts");
-    assert.equal(/^\s*import\s+(?!type\b).*\bfrom\s+["']nsfwjs/m.test(checker), false);
-    assert.equal(/^\s*import\s+(?!type\b).*\bfrom\s+["']@tensorflow/m.test(checker), false);
-    assert.equal(checker.includes("nsfwjs/models"), false);
-    assert.match(checker, /import\(\s*["']nsfwjs\/core["']\s*\)/);
-    assert.match(checker, /import\(\s*["']@tensorflow\/tfjs["']\s*\)/);
-    assert.match(checker, /import\(\s*["']@tensorflow\/tfjs-backend-wasm["']\s*\)/);
-    assert.match(checker, /\/nsfw\/mobilenet_v2\/model\.json/);
-    assert.match(checker, /\/nsfw\/wasm\//);
+    const model = source("./nsfwModel.ts");
+    for (const file of [checker, model]) {
+      assert.equal(/^\s*import\s+(?!type\b).*\bfrom\s+["']nsfwjs/m.test(file), false);
+      assert.equal(/^\s*import\s+(?!type\b).*\bfrom\s+["']@tensorflow/m.test(file), false);
+      assert.equal(file.includes("nsfwjs/models"), false);
+    }
+    assert.match(model, /import\(\s*["']nsfwjs\/core["']\s*\)/);
+    assert.match(model, /import\(\s*["']@tensorflow\/tfjs["']\s*\)/);
+    assert.match(model, /import\(\s*["']@tensorflow\/tfjs-backend-wasm["']\s*\)/);
+    assert.match(model, /\/nsfw\/mobilenet_v2\/model\.json/);
+    assert.match(model, /\/nsfw\/wasm\//);
     assert.match(checker, /allowing the upload/);
     assert.match(checker, /requestIdleCallback/);
     assert.match(checker, /input\[type="file"\]/);
     assert.match(checker, /if \(!signedIn/);
     assert.match(checker, /document\.readyState === "complete"/);
+  });
+
+  it("loads and runs the model in a worker, not on the UI thread", () => {
+    const checker = source("./nsfwImageCheck.ts");
+    const worker = source("./nsfwModel.worker.ts");
+    assert.match(checker, /new Worker\(new URL\("\.\/nsfwModel\.worker\.ts", import\.meta\.url\), \{ type: "module" \}\)/);
+    assert.match(worker, /createModel\(/);
+    assert.match(worker, /classify\(request\.image\)/);
+    // The page path is only the fallback for a worker that cannot start.
+    assert.equal(/createModel\(/.test(checker.split("async function pageClassifier")[0]), false);
   });
 
   it("prefetches only after a session, off the module startup path", () => {
