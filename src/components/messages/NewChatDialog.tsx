@@ -105,15 +105,16 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md bg-card border-border flex flex-col overflow-hidden">
-        <DialogHeader>
+        <DialogHeader className="shrink-0">
           <DialogTitle className="font-display text-xl">
             {isGroup ? 'New Group Chat' : 'New Message'}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto space-y-4">
-          {/* Toggle between DM and Group */}
-          <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
+          {/* Mode chrome can shrink first in a short keyboard viewport so the results stay tappable. */}
+          <div className="flex min-h-0 shrink flex-col gap-2 overflow-y-auto">
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
             <Button
               variant={!isGroup ? 'default' : 'outline'}
               size="sm"
@@ -136,7 +137,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
               <Users className="w-4 h-4" />
               Group Chat
             </Button>
-          </div>
+            </div>
 
           {/* Group Name Input */}
           {isGroup && (
@@ -144,12 +145,13 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
               placeholder="Group name (required)"
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
-              className="bg-muted/30 border-border/50"
+              className="shrink-0 bg-muted/30 border-border/50"
             />
           )}
+          </div>
 
           {/* Search */}
-          <div className="relative">
+          <div className="relative shrink-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search users..."
@@ -161,7 +163,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
 
           {/* Selected Users */}
           {selectedUsers.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex min-h-0 shrink flex-wrap gap-2 overflow-y-auto">
               {selectedUsers.map(userId => {
                 const selectedUser = users.find(u => u.user_id === userId);
                 return (
@@ -183,13 +185,13 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
 
           {/* Helper text for group */}
           {isGroup && selectedUsers.length < 2 && (
-            <p className="text-xs text-muted-foreground">
+            <p className="shrink-0 text-xs text-muted-foreground">
               Select at least 2 people to create a group chat
             </p>
           )}
 
-          {/* User List */}
-          <div className="max-h-[300px] overflow-y-auto space-y-1">
+          {/* User List: the only shrinking scroller so a short keyboard viewport still shows a tappable row. */}
+          <div className="min-h-0 flex-1 overflow-y-auto space-y-1" style={{ minHeight: "4.5rem" }}>
             {isLoading ? (
               <div className="py-8 text-center text-muted-foreground">Loading...</div>
             ) : isError ? (
@@ -243,14 +245,13 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
                 </button>
               ))
             )}
-          </div>
-
-          <div className="flex justify-between">
-            <Button variant="ghost" disabled={page === 0 || isLoading} onClick={() => setPage(p => p - 1)}>Previous</Button>
-            <Button variant="ghost" disabled={users.length < 50 || isLoading} onClick={() => setPage(p => p + 1)}>More people</Button>
+            <div className="flex justify-between">
+              <Button variant="ghost" disabled={page === 0 || isLoading} onClick={() => setPage(p => p - 1)}>Previous</Button>
+              <Button variant="ghost" disabled={users.length < 50 || isLoading} onClick={() => setPage(p => p + 1)}>More people</Button>
+            </div>
           </div>
         </div>
-          {validation && <p role="alert" className="text-sm text-destructive">{validation}</p>}
+          {validation && <p role="alert" className="shrink-0 text-sm text-destructive">{validation}</p>}
           {/* Actions */}
           <div className="shrink-0 flex gap-2 bg-card py-2">
             <Button
