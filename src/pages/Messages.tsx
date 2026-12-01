@@ -109,7 +109,7 @@ const Messages = () => {
         className={
           selectedConversation
             ? 'flex h-full min-h-0 flex-col overflow-hidden md:flex-row'
-            : 'flex h-[calc(100dvh-env(safe-area-inset-bottom,0px))] flex-col md:h-screen md:flex-row'
+            : 'flex flex-col md:h-screen md:flex-row'
         }
       >
         {/* Conversation List */}

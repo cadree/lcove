@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isTextOnlyPost, mergeLinkedPost, postsForProfileGrid, postsForViewer, profilePostSegments } from "./profilePosts.ts";
+import { isTextOnlyPost, mergeLinkedPost, postsForProfileGrid, postsForViewer, splitProfilePosts } from "./profilePosts.ts";
 
 describe("postsForProfileGrid", () => {
   it("keeps a caption-only post that the photo grid used to drop", () => {
@@ -61,44 +61,26 @@ describe("isTextOnlyPost", () => {
   });
 });
 
-describe("profilePostSegments", () => {
-  it("keeps text-only posts out of the media grid and in order with photos", () => {
-    const posts = [
-      { id: "thought", media_url: null, media_type: "text", content: "I like ether better than IG already" },
-      { id: "photo", media_url: "https://cdn.example/photo.jpg", media_type: "photo", content: "set" },
-      { id: "later", media_url: null, content: "Another thought" },
-    ];
-    const segments = profilePostSegments(posts);
-    assert.equal(segments[0]?.type, "text");
-    if (segments[0]?.type !== "text") throw new Error("expected text");
-    assert.equal(segments[0].post.id, "thought");
-    assert.equal(segments[1]?.type, "media");
-    if (segments[1]?.type !== "media") throw new Error("expected media");
-    assert.deepEqual(segments[1].posts.map((post) => post.id), ["photo"]);
-    assert.equal(segments[2]?.type, "text");
-    if (segments[2]?.type !== "text") throw new Error("expected text");
-    assert.equal(segments[2].post.id, "later");
+describe("splitProfilePosts", () => {
+  it("puts written posts in their own list, newest first, and keeps media order", () => {
+    const { text, media } = splitProfilePosts([
+      { id: "old-thought", media_url: null, media_type: "text", content: "first", created_at: "2026-11-01T10:00:00Z" },
+      { id: "photo", media_url: "https://cdn.example/photo.jpg", media_type: "photo", content: "set", created_at: "2026-11-02T10:00:00Z" },
+      { id: "new-thought", media_url: null, content: "latest", created_at: "2026-11-30T10:00:00Z" },
+      { id: "video", media_url: "https://cdn.example/b.mp4", media_type: "video", created_at: "2026-11-03T10:00:00Z" },
+      { id: "yt", media_url: null, embed_provider: "youtube", embed_video_id: "aqz-KE-bpKQ", created_at: "2026-11-04T10:00:00Z" },
+      { id: "blank", media_url: null, content: "  ", created_at: "2026-12-01T10:00:00Z" },
+    ]);
+    assert.deepEqual(text.map((post) => post.id), ["new-thought", "old-thought"]);
+    assert.deepEqual(media.map((post) => post.id), ["photo", "video", "yt"]);
   });
 
-  it("groups consecutive media into one grid and leaves a text-only list without a grid", () => {
-    const media = profilePostSegments([
-      { id: "a", media_url: "https://cdn.example/a.jpg", media_type: "photo" },
-      { id: "b", media_url: "https://cdn.example/b.mp4", media_type: "video" },
-      { id: "yt", media_url: null, embed_provider: "youtube", embed_video_id: "aqz-KE-bpKQ" },
-    ]);
-    assert.equal(media.length, 1);
-    assert.equal(media[0]?.type, "media");
-    if (media[0]?.type !== "media") throw new Error("expected media");
-    assert.deepEqual(media[0].posts.map((post) => post.id), ["a", "b", "yt"]);
-
-    const texts = profilePostSegments([
-      { id: "one", media_url: null, content: "Hello" },
-      { id: "blank", media_url: null, content: "  " },
-      { id: "two", media_url: null, media_type: "text", content: "There" },
-    ]);
-    assert.deepEqual(
-      texts.map((segment) => (segment.type === "text" ? segment.post.id : "media")),
-      ["one", "two"],
-    );
+  it("sorts by the time the caller gives, e.g. when a post was reposted", () => {
+    const posts = [
+      { id: "a", media_url: null, content: "a", created_at: "2026-11-30T00:00:00Z", shared: "2026-11-01T00:00:00Z" },
+      { id: "b", media_url: null, content: "b", created_at: "2026-10-01T00:00:00Z", shared: "2026-11-29T00:00:00Z" },
+    ];
+    assert.deepEqual(splitProfilePosts(posts, (post) => post.shared).text.map((post) => post.id), ["b", "a"]);
   });
 });
+

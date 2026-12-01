@@ -14,6 +14,8 @@ import { RecordSleeve } from "./RecordSleeve";
 interface MusicProfileBlockProps {
   userId?: string;
   onConnectClick?: () => void;
+  /** Music now has its own profile tab; here only the owner's "Add your music" prompt is shown. */
+  emptyPromptOnly?: boolean;
 }
 
 const PREVIEW_COUNT = 4;
@@ -22,7 +24,7 @@ const PREVIEW_COUNT = 4;
  * The profile's music card: artist, one row of equal covers, one "Listen on"
  * row, and a way into the full catalog page.
  */
-export const MusicProfileBlock = ({ userId, onConnectClick }: MusicProfileBlockProps) => {
+export const MusicProfileBlock = ({ userId, onConnectClick, emptyPromptOnly = false }: MusicProfileBlockProps) => {
   const { musicProfile, isLoading, isOwner } = useMusicProfile(userId);
   const targetUserId = userId || musicProfile?.user_id;
   const { tracks, hasAccess, isLoading: tracksLoading } = useExclusiveTracks(targetUserId);
@@ -76,6 +78,8 @@ export const MusicProfileBlock = ({ userId, onConnectClick }: MusicProfileBlockP
       </motion.div>
     );
   }
+
+  if (emptyPromptOnly) return null;
 
   const name = musicProfile?.display_name || "Music";
   const musicPath = `/profile/${targetUserId}/music`;

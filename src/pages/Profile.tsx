@@ -8,6 +8,8 @@ import { Loader2, Bookmark, ChevronRight, LayoutGrid, Users, LayoutDashboard, Sh
 import { BackButton } from "@/components/navigation/BackButton";
 import { MusicProfileBlock } from "@/components/music/MusicProfileBlock";
 import { ConnectMusicDialog } from "@/components/music/ConnectMusicDialog";
+import { ProfileMusicPanel } from "@/components/music/ProfileMusicPanel";
+import { useHasMusic } from "@/hooks/useHasMusic";
 import { ProfileCustomizationDialog } from "@/components/profile/ProfileCustomizationDialog";
 import { ProfileRecordPlayer } from "@/components/profile/ProfileRecordPlayer";
 import { ProfilePostsGrid } from "@/components/profile/ProfilePostsGrid";
@@ -51,6 +53,7 @@ import {
   applyProfileCustomization,
   groupProfileSections,
   hexToHslChannels,
+  isMusicTabVisible,
   isProfileGroup,
   profileGroupForLink,
   sectionSpanClass,
@@ -127,6 +130,7 @@ const Profile = () => {
   const { layout } = useProfileLayout(targetUserId);
   const { createDirectConversation } = useConversations();
 
+  const { hasMusic } = useHasMusic(targetUserId);
   const [showMusicDialog, setShowMusicDialog] = useState(false);
   const [showCustomizationDialog, setShowCustomizationDialog] = useState(false);
   const [showCreateBlogDialog, setShowCreateBlogDialog] = useState(false);
@@ -212,10 +216,12 @@ const Profile = () => {
   ]);
 
   // Square portfolio grid sits above the rest of the module stack.
-  const visibleSections = applyProfileCustomization(layout, customization)
+  const appliedLayout = applyProfileCustomization(layout, customization);
+  const visibleSections = appliedLayout
     .filter(s => s.visible)
     .sort((a, b) => a.order - b.order);
   const sectionGroups = groupProfileSections(visibleSections);
+  const musicTabVisible = isMusicTabVisible(appliedLayout, hasMusic);
   const statsVisible = visibleSections.some((section) => section.id === "stats");
 
   const handleVolumeChange = useCallback((volume: number) => {
@@ -372,6 +378,7 @@ const Profile = () => {
               <MusicProfileBlock
                 userId={targetUserId}
                 onConnectClick={() => setShowMusicDialog(true)}
+                emptyPromptOnly
               />
             </div>
           </div>
@@ -576,6 +583,9 @@ const Profile = () => {
             const lead: ReactNode[] = [];
             if (group.id === "posts" && targetUserId) {
               lead.push(<ProfileFilms key="films" ownerId={targetUserId} isOwner={!!isOwnProfile} />);
+            }
+            if (group.id === "music" && targetUserId && musicTabVisible) {
+              lead.push(<ProfileMusicPanel key="music-panel" userId={targetUserId} variant="tab" />);
             }
             if (group.id === "work" && isOwnProfile) {
               lead.push(<div key="novi" id="profile-section-novi" className="px-4 pt-1"><ProfileNovi /></div>);

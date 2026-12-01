@@ -27,6 +27,7 @@ import {
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { toast } from 'sonner';
 import { useNativeKeyboardInset } from '@/hooks/useNativeKeyboardInset';
+import { isSwipeDownClose } from '@/lib/storyQueue';
 
 interface Story {
   id: string;
@@ -54,10 +55,12 @@ interface StoryViewerProps {
   stories: Story[];
   onClose: () => void;
   onNextUser: () => void;
+  /** Previous person in the Stories row. Tapping left on someone's first story goes there. */
+  onPrevUser?: () => void;
   initialStoryId?: string;
 }
 
-const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryViewerProps) => {
+const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId }: StoryViewerProps) => {
   const [currentIndex, setCurrentIndex] = useState(() => storyStartIndex(stories, initialStoryId));
   const [progress, setProgress] = useState(0);
   const keyboardInset = useNativeKeyboardInset();
@@ -79,6 +82,12 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
   const shareOpenRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const replyRef = useRef('');
+  // One step per story: a tap and the timer finishing together must not skip a story or a person.
+  const steppedFromRef = useRef<string | null>(null);
+  const progressRef = useRef(0);
+  const swipeRef = useRef<{ id: number; x: number; y: number; t: number; dy: number; moved: boolean } | null>(null);
+  const suppressTapRef = useRef(false);
+  const [dragY, setDragY] = useState(0);
 
   const currentStory = stories[currentIndex];
   const isOwner = user?.id === currentStory?.user_id;
@@ -154,15 +163,23 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
     }
   }, [storyId, isOwner, user, storyHasViewed, recordStoryView]);
 
+  useEffect(() => {
+    steppedFromRef.current = null;
+    progressRef.current = 0;
+  }, [storyId]);
+
   const handleNext = useCallback(() => {
     if (shareOpenRef.current) return;
+    const from = stories[currentIndex]?.id ?? null;
+    if (steppedFromRef.current === from) return;
+    steppedFromRef.current = from;
     if (currentIndex < stories.length - 1) {
       setCurrentIndex((prev) => prev + 1);
       setProgress(0);
     } else {
       onNextUser();
     }
-  }, [currentIndex, stories.length, onNextUser]);
+  }, [currentIndex, stories, onNextUser]);
 
   // Auto-progress timer
   useEffect(() => {
@@ -200,15 +217,15 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
     const increment = (interval / duration) * 100;
 
     const timer = setInterval(() => {
-      if (heldRef.current) return;
-      setProgress((prev) => {
-        if (heldRef.current) return prev;
-        if (prev >= 100) {
-          handleNext();
-          return 0;
-        }
-        return prev + increment;
-      });
+      if (heldRef.current || swipeRef.current) return;
+      // Advance outside the state updater: React may run an updater twice,
+      // which used to call handleNext twice and skip a person.
+      if (progressRef.current >= 100) {
+        handleNext();
+        return;
+      }
+      progressRef.current = Math.min(100, progressRef.current + increment);
+      setProgress(progressRef.current);
     }, interval);
 
     return () => clearInterval(timer);
@@ -219,8 +236,60 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
     if (currentIndex > 0) {
       setCurrentIndex((prev) => prev - 1);
       setProgress(0);
+    } else if (onPrevUser) {
+      onPrevUser();
+    } else {
+      // First story with nobody before it: start it again.
+      progressRef.current = 0;
+      setProgress(0);
     }
-  }, [currentIndex]);
+  }, [currentIndex, onPrevUser]);
+
+  const tapPrev = () => {
+    if (suppressTapRef.current) return;
+    handlePrev();
+  };
+  const tapNext = () => {
+    if (suppressTapRef.current) return;
+    handleNext();
+  };
+
+  // Swipe down on the story to close it. Taps still go to the tap zones.
+  const onSwipeDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (shareOpenRef.current || swipeRef.current) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('form, input, textarea, [data-no-swipe]')) return;
+    suppressTapRef.current = false;
+    swipeRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now(), dy: 0, moved: false };
+  };
+  const onSwipeMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const swipe = swipeRef.current;
+    if (!swipe || swipe.id !== event.pointerId) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    if (!swipe.moved && Math.hypot(dx, dy) > 10) {
+      swipe.moved = true;
+      suppressTapRef.current = true;
+    }
+    if (swipe.moved && dy > 0 && Math.abs(dy) > Math.abs(dx)) {
+      swipe.dy = dy;
+      setDragY(dy);
+    }
+  };
+  const onSwipeEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    const swipe = swipeRef.current;
+    if (!swipe || swipe.id !== event.pointerId) return;
+    swipeRef.current = null;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    if (swipe.moved && isSwipeDownClose(dx, dy, performance.now() - swipe.t)) {
+      onClose();
+      return;
+    }
+    setDragY(0);
+    // The click that follows a drag must not count as a tap.
+    if (swipe.moved) window.setTimeout(() => { suppressTapRef.current = false; }, 350);
+  };
 
   const handleHeart = async () => {
     if (!user || !currentStory) return;
@@ -346,9 +415,16 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
         {/* Story Container */}
         <motion.div
           initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
+          animate={{ scale: 1, opacity: 1, y: dragY }}
           exit={{ scale: 0.9, opacity: 0 }}
+          // Follows the finger while dragging down; springs back if it does not close.
+          transition={dragY ? { duration: 0 } : undefined}
           className="relative h-[calc(100%-1rem)] max-h-[900px] w-full max-w-md overflow-hidden rounded-3xl bg-card shadow-2xl md:h-[85%]"
+          style={{ touchAction: 'none' }}
+          onPointerDown={onSwipeDown}
+          onPointerMove={onSwipeMove}
+          onPointerUp={onSwipeEnd}
+          onPointerCancel={onSwipeEnd}
         >
           {/* Progress Bars */}
           <div className="absolute top-4 left-4 right-4 z-20 flex gap-1">
@@ -490,15 +566,17 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
           {/* Gradient Overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-background/40 pointer-events-none" />
 
-          {/* Navigation Areas */}
+          {/* Navigation Areas: left third goes back, the rest goes forward (the middle used to do nothing). */}
           <button
-            onClick={handlePrev}
+            type="button"
+            onClick={tapPrev}
             className="absolute left-0 top-0 bottom-28 w-1/3 z-10"
             aria-label="Previous"
           />
           <button
-            onClick={handleNext}
-            className="absolute right-0 top-0 bottom-28 w-1/3 z-10"
+            type="button"
+            onClick={tapNext}
+            className="absolute right-0 top-0 bottom-28 w-2/3 z-10"
             aria-label="Next"
           />
 
@@ -507,7 +585,8 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
             <Button
               variant="glass"
               size="icon"
-              onClick={handlePrev}
+              onClick={tapPrev}
+              aria-label="Previous story"
               className="absolute left-4 top-1/2 -translate-y-1/2 z-20"
             >
               <ChevronLeft className="w-5 h-5" />
@@ -517,7 +596,8 @@ const StoryViewer = ({ stories, onClose, onNextUser, initialStoryId }: StoryView
             <Button
               variant="glass"
               size="icon"
-              onClick={handleNext}
+              onClick={tapNext}
+              aria-label="Next story"
               className="absolute right-4 top-1/2 -translate-y-1/2 z-20"
             >
               <ChevronRight className="w-5 h-5" />

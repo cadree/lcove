@@ -1986,6 +1986,12 @@ html.ether-thread-open #root > .min-h-screen.bg-background {
 html.ether-ios-native .ether-thread-shell {
   padding-top: 0;
 }
+/* Same double band on every page: html pads by env(safe-area-inset-top/bottom) and
+   the inset WebView already sits inside the status bar and home indicator. See src/lib/webViewInset.ts. */
+html.ether-webview-inset {
+  padding-top: 0;
+  padding-bottom: 0;
+}
 
 /* Explore match deck: transform and opacity only, so iPhone composites every frame. */
 .match-card {

@@ -8,6 +8,7 @@ import {
   sectionFieldsForSave,
   sectionStateFromLayout,
   withoutRetiredProfileSections,
+  isMusicTabVisible,
 } from "./profileSections.ts";
 
 const layout = [
@@ -146,4 +147,18 @@ test("unknown modules fall back to About and links open the right tab", async ()
   assert.equal(profileGroupForLink(null), null);
   assert.equal(isProfileGroup("work"), true);
   assert.equal(isProfileGroup("dashboard"), false);
+});
+
+test("hiding music in Edit Layout hides the Music tab even when they have music", () => {
+  assert.equal(isMusicTabVisible([{ id: "music", visible: true, order: 10 }], true), true);
+  assert.equal(isMusicTabVisible([{ id: "music", visible: false, order: 10 }], true), false);
+  assert.equal(isMusicTabVisible([{ id: "music", visible: true, order: 10 }], false), false);
+  assert.equal(isMusicTabVisible([{ id: "about", visible: true, order: 0 }], true), true);
+  const hidden = applyProfileCustomization(layout, { section_order: ["about"] });
+  assert.equal(isMusicTabVisible(hidden, true), false);
+  const shown = applyProfileCustomization(
+    layout.map((section) => section.id === "music" ? { ...section, visible: true } : section),
+    { section_order: ["about", "music"] },
+  );
+  assert.equal(isMusicTabVisible(shown, true), true);
 });

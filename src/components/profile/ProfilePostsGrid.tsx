@@ -4,7 +4,7 @@ import { Play, ImageIcon, Repeat2, Eye, Heart, Layers } from "lucide-react";
 import { hasStoredLayout, objectPosition, postMediaItems } from "@/lib/postMedia";
 import { formatDistanceToNow } from "date-fns";
 import { ProfilePost } from "@/types/post";
-import { profilePostSegments } from "@/lib/profilePosts";
+import { splitProfilePosts } from "@/lib/profilePosts";
 import { useOwnPostViewCounts } from "@/hooks/usePostViews";
 import { gridViewCount } from "@/lib/sharing";
 import { EmbedThumbnail } from "@/components/feed/EmbedPlayer";
@@ -23,7 +23,7 @@ interface ProfilePostsGridProps {
 }
 
 export function ProfilePostsGrid({ posts, onPostClick, isLoading, isOwner = false }: ProfilePostsGridProps) {
-  const segments = profilePostSegments(posts);
+  const { text, media } = splitProfilePosts(posts, (post) => post.repost?.created_at ?? post.created_at);
   const viewCounts = useOwnPostViewCounts(isOwner);
 
   if (isLoading) {
@@ -36,7 +36,7 @@ export function ProfilePostsGrid({ posts, onPostClick, isLoading, isOwner = fals
     );
   }
 
-  if (segments.length === 0) {
+  if (text.length === 0 && media.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
         <div className="w-20 h-20 rounded-full border-2 border-muted-foreground/30 flex items-center justify-center mb-4">
@@ -56,36 +56,41 @@ export function ProfilePostsGrid({ posts, onPostClick, isLoading, isOwner = fals
 
   return (
     <div className="space-y-3" data-testid="profile-posts">
-      {segments.map((segment) => {
-        if (segment.type === "text") {
-          const views = gridViewCount(isOwner && segment.post.user_id !== undefined && !segment.post.repost, viewCounts, segment.post.id);
-          return (
-            <ProfileTextPostCard
-              key={segment.post.grid_key ?? segment.post.id}
-              post={segment.post}
-              views={views}
-              onPostClick={onPostClick}
-            />
-          );
-        }
-        return (
-          <div key={segment.posts[0]?.grid_key ?? segment.posts[0]?.id} className="grid grid-cols-3 gap-1" data-testid="profile-media-grid">
-            {segment.posts.map((post, index) => {
-              const views = gridViewCount(isOwner && post.user_id !== undefined && !post.repost, viewCounts, post.id);
-              return (
-                <MediaTile
-                  key={post.grid_key ?? post.id}
-                  post={post}
-                  index={index}
-                  views={views}
-                  isOwner={isOwner}
-                  onPostClick={onPostClick}
-                />
-              );
-            })}
-          </div>
-        );
-      })}
+      {text.length > 0 && (
+        // Written posts: one row you swipe sideways, newest first. The next card peeks in.
+        <div
+          className="scrollbar-hide -mx-5 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto scroll-px-5 px-5 pb-1 overscroll-x-contain"
+          aria-label="Written posts"
+          role="list"
+          data-testid="profile-text-row"
+        >
+          {text.map((post) => {
+            const views = gridViewCount(isOwner && post.user_id !== undefined && !post.repost, viewCounts, post.id);
+            return (
+              <div key={post.grid_key ?? post.id} role="listitem" className={`flex shrink-0 snap-start ${text.length === 1 ? "w-full" : "w-[85%] max-w-[420px]"}`}>
+                <ProfileTextPostCard post={post} views={views} onPostClick={onPostClick} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {media.length > 0 && (
+        <div className="grid grid-cols-3 gap-1" data-testid="profile-media-grid">
+          {media.map((post, index) => {
+            const views = gridViewCount(isOwner && post.user_id !== undefined && !post.repost, viewCounts, post.id);
+            return (
+              <MediaTile
+                key={post.grid_key ?? post.id}
+                post={post}
+                index={index}
+                views={views}
+                isOwner={isOwner}
+                onPostClick={onPostClick}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -107,7 +112,7 @@ function ProfileTextPostCard({
   return (
     <article
       data-testid="profile-text-card"
-      className="profile-text-post cursor-pointer overflow-hidden rounded-[24px] border border-border bg-card text-left shadow-[0_10px_30px_-22px_rgba(0,0,0,.5)]"
+      className="profile-text-post flex w-full cursor-pointer flex-col overflow-hidden rounded-[24px] border border-border bg-card text-left shadow-[0_10px_30px_-22px_rgba(0,0,0,.5)]"
       onClick={() => onPostClick(post)}
     >
       {post.repost && (
@@ -129,11 +134,11 @@ function ProfileTextPostCard({
             <time className="ml-2 text-xs text-muted-foreground" dateTime={post.created_at}>{when}</time>
           </p>
           {post.content ? (
-            <p className="mt-1 whitespace-pre-wrap text-[16px] leading-relaxed text-foreground/90">{post.content}</p>
+            <p className="mt-1 line-clamp-6 whitespace-pre-wrap text-[16px] leading-relaxed text-foreground/90">{post.content}</p>
           ) : null}
         </div>
       </div>
-      <div className="flex items-center gap-1 px-2 pb-1.5">
+      <div className="mt-auto flex items-center gap-1 px-2 pb-1.5">
         <div className="flex items-center rounded-full bg-muted text-foreground">
           <button
             type="button"
@@ -181,7 +186,7 @@ function MediaTile({
     <motion.button
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ delay: index * 0.05 }}
+      transition={{ delay: Math.min(index, 12) * 0.05 }}
       className="aspect-square relative group overflow-hidden bg-muted"
       onClick={() => onPostClick(post)}
     >
@@ -235,7 +240,7 @@ function MediaTile({
 }
 
 /** Saved cover when there is one; otherwise a frame 1s in (frame 0 is often black). */
-function VideoTile({ post, ownerId }: { post: ProfilePost; ownerId?: string }) {
+export function VideoTile({ post, ownerId }: { post: ProfilePost; ownerId?: string }) {
   const backfilled = useCoverBackfill(post, post.repost ? undefined : ownerId);
   const cover = post.thumbnail_url || backfilled;
   if (cover) return <img src={cover} alt={post.content || "Video"} className="h-full w-full object-cover" loading="lazy" />;

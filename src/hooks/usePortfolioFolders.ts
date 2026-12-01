@@ -178,6 +178,8 @@ export function usePortfolioFolders(userId?: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio-folders', user?.id] });
       queryClient.invalidateQueries({ queryKey: ['profile-posts'] });
+      // The open folder lists its posts from this cache; without this it kept showing "0 items".
+      queryClient.invalidateQueries({ queryKey: ['folder-posts'] });
       toast.success('Post moved!');
     },
     onError: (error) => {

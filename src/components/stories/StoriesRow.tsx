@@ -8,6 +8,7 @@ import StoryAvatar from './StoryAvatar';
 import StoryViewer from './StoryViewer';
 import StoryUpload from './StoryUpload';
 import { Button } from '@/components/ui/button';
+import { storyPeopleOrder, storyPersonStep } from '@/lib/storyQueue';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface StoriesRowProps {
@@ -31,27 +32,34 @@ const StoriesRow = ({ showUser }: StoriesRowProps = {}) => {
     toggleFavorite
   } = useFavorites();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  // Set when stepping back to someone: open on their last story, so the order reads straight back.
+  const [startStoryId, setStartStoryId] = useState<string | undefined>(undefined);
   const [showUpload, setShowUpload] = useState(false);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const userStories = groupedStories[user?.id || ''] || [];
 
   // Filter other users' stories based on favorites filter
   const otherUsersWithStories = Object.entries(groupedStories).filter(([userId]) => userId !== user?.id).filter(([userId]) => !showFavoritesOnly || isFavorite(userId)).filter(([userId]) => !showUser || showUser(userId));
+  const peopleOrder = storyPeopleOrder(user?.id, userStories.length > 0, otherUsersWithStories.map(([userId]) => userId));
   const handleOpenStory = (userId: string) => {
+    setStartStoryId(undefined);
     setSelectedUserId(userId);
   };
   const handleCloseStory = () => {
     setSelectedUserId(null);
+    setStartStoryId(undefined);
   };
+  // Walk the people in the order the row shows them, not the raw story map.
   const handleNextUser = () => {
-    const userIds = Object.keys(groupedStories);
-    const currentIndex = userIds.indexOf(selectedUserId || '');
-    const nextIndex = currentIndex + 1;
-    if (nextIndex < userIds.length) {
-      setSelectedUserId(userIds[nextIndex]);
-    } else {
-      setSelectedUserId(null);
-    }
+    setStartStoryId(undefined);
+    setSelectedUserId(storyPersonStep(peopleOrder, selectedUserId, 1));
+  };
+  const handlePrevUser = () => {
+    const prev = storyPersonStep(peopleOrder, selectedUserId, -1);
+    if (!prev) return;
+    const prevStories = groupedStories[prev] || [];
+    setStartStoryId(prevStories[prevStories.length - 1]?.id);
+    setSelectedUserId(prev);
   };
 
   const handleRetry = async () => {
@@ -171,7 +179,7 @@ const StoriesRow = ({ showUser }: StoriesRowProps = {}) => {
 
       {/* Story Viewer Modal */}
       <AnimatePresence>
-        {selectedUserId && groupedStories[selectedUserId] && <StoryViewer key={selectedUserId} stories={groupedStories[selectedUserId]} onClose={handleCloseStory} onNextUser={handleNextUser} />}
+        {selectedUserId && groupedStories[selectedUserId] && <StoryViewer key={selectedUserId} stories={groupedStories[selectedUserId]} initialStoryId={startStoryId} onClose={handleCloseStory} onNextUser={handleNextUser} onPrevUser={storyPersonStep(peopleOrder, selectedUserId, -1) ? handlePrevUser : undefined} />}
       </AnimatePresence>
 
       {/* Upload Dialog */}

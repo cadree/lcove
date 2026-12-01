@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Folder, Plus, MoreHorizontal, Trash2, Edit, Camera, ChevronRight } from 'lucide-react';
+import { Folder, Plus, MoreHorizontal, Trash2, Edit, Camera, ChevronRight, Crop } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,6 +24,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { errorMessage } from '@/lib/errorMessage';
 import { cn } from '@/lib/utils';
+import { CoverCropDialog } from '@/components/media/CoverCropDialog';
 
 interface ProfileFoldersProps {
   userId: string;
@@ -39,18 +40,22 @@ export function ProfileFolders({ userId, isOwner, onFolderClick }: ProfileFolder
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const [cropSource, setCropSource] = useState<File | string | null>(null);
 
+  const handleCoverPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) setCropSource(file);
+  };
+
+  const saveCroppedCover = async (cover: Blob) => {
     setIsUploadingCover(true);
     try {
-      const fileExt = file.name.split('.').pop();
-      const filePath = `${userId}/folder-covers/${Date.now()}.${fileExt}`;
+      const filePath = `${userId}/folder-covers/${Date.now()}.jpg`;
 
       const { error: uploadError } = await supabase.storage
         .from('media')
-        .upload(filePath, file);
+        .upload(filePath, cover, { contentType: 'image/jpeg' });
 
       if (uploadError) throw uploadError;
 
@@ -59,7 +64,7 @@ export function ProfileFolders({ userId, isOwner, onFolderClick }: ProfileFolder
         .getPublicUrl(filePath);
 
       setFormData(prev => ({ ...prev, cover_image_url: publicUrl }));
-      toast.success('Cover image uploaded!');
+      setCropSource(null);
     } catch (error) {
       console.error('Error uploading cover:', error);
       toast.error(errorMessage(error, 'Failed to upload cover'));
@@ -287,10 +292,16 @@ export function ProfileFolders({ userId, isOwner, onFolderClick }: ProfileFolder
                   ref={fileInputRef}
                   accept="image/*" 
                   className="hidden" 
-                  onChange={handleCoverUpload}
+                  onChange={handleCoverPick}
                   disabled={isUploadingCover}
                 />
               </label>
+              {formData.cover_image_url && (
+                <Button type="button" variant="ghost" size="sm" className="h-11" onClick={() => setCropSource(formData.cover_image_url || null)}>
+                  <Crop className="w-4 h-4 mr-2" />
+                  Adjust cover
+                </Button>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -329,6 +340,12 @@ export function ProfileFolders({ userId, isOwner, onFolderClick }: ProfileFolder
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <CoverCropDialog
+        source={cropSource}
+        busy={isUploadingCover}
+        onCancel={() => setCropSource(null)}
+        onDone={saveCroppedCover}
+      />
     </div>
   );
 }
