@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+.wrangler
 *.local
 *.tsbuildinfo
 
@@ -29,3 +30,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+e2e/listening-party/.audio/
+__pycache__/

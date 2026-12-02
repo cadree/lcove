@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { Json, TablesUpdate } from "@/integrations/supabase/types";
+import { LOCKED_MUSIC_BUCKET, isFreeMusicTrack, summarizeSales, type TrackSales } from "@/lib/lockedMusic";
+import { cleanCreditName, cleanTrackTitle } from "@/lib/musicView";
 
 function jsonRecord(value: Json | null): Record<string, Json | undefined> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -13,8 +15,12 @@ export interface ExclusiveTrack {
   id: string;
   artist_user_id: string;
   title: string;
+  /** Per-song credit. Null means the music page name is shown instead. */
+  artist_name?: string | null;
   cover_image_url?: string | null;
   audio_file_url?: string | null;
+  /** Full file in the private music bucket ("<artist id>/<file>"). */
+  audio_file_path?: string | null;
   preview_clip_url?: string | null;
   duration_seconds?: number | null;
   access_type: string;
@@ -118,10 +124,12 @@ export const useExclusiveTracks = (artistUserId?: string) => {
     enabled: !!user?.id,
   });
 
-  const isSubscribedToArtist = !!artistUserId && subscriptions.some((s) => s.artist_user_id === artistUserId);
+  const isSubscribedToArtist = !!artistUserId && subscriptions.some((s) => s.artist_user_id === artistUserId && (!s.current_period_end || Date.parse(s.current_period_end) > Date.now()));
 
   const hasAccess = (trackId: string): boolean => {
     if (isOwner) return true;
+    const track = tracks.find((t) => t.id === trackId);
+    if (track && isFreeMusicTrack(track)) return true;
     if (purchases.some((p) => p.track_id === trackId)) return true;
     if (isSubscribedToArtist) return true;
     return false;
@@ -134,13 +142,16 @@ export const useExclusiveTracks = (artistUserId?: string) => {
         artist_user_id: user.id,
         title: track.title || "Untitled",
         cover_image_url: track.cover_image_url,
-        audio_file_url: track.audio_file_url,
+        audio_file_path: track.audio_file_path,
         preview_clip_url: track.preview_clip_url,
         duration_seconds: track.duration_seconds,
         access_type: track.access_type || "purchase",
         price_cents: track.price_cents || 0,
         description: track.description,
         is_published: track.is_published ?? false,
+        allow_downloads: track.allow_downloads ?? false,
+        preview_start_seconds: track.preview_start_seconds ?? 0,
+        preview_duration_seconds: track.preview_duration_seconds ?? 15,
       });
       if (error) throw error;
     },
@@ -148,15 +159,28 @@ export const useExclusiveTracks = (artistUserId?: string) => {
       queryClient.invalidateQueries({ queryKey: ["exclusive-tracks", user?.id] });
       toast.success("Track added!");
     },
-    onError: () => toast.error("Failed to add track"),
+    // The upload form shows the error with its own message.
   });
 
   const updateTrack = useMutation({
     mutationFn: async ({ id, ...updates }: Partial<ExclusiveTrack> & { id: string }) => {
       if (!user) throw new Error("Not authenticated");
+      const payload: Partial<ExclusiveTrack> = { ...updates };
+      if ("artist_name" in payload) {
+        const raw = payload.artist_name;
+        payload.artist_name = (raw ?? "").trim() ? cleanCreditName(raw) : null;
+        if ((raw ?? "").trim() && payload.artist_name == null) {
+          throw new Error("Use an artist name, not a link.");
+        }
+      }
+      if ("title" in payload) {
+        const title = cleanTrackTitle(payload.title);
+        if (!title) throw new Error("Add a song title.");
+        payload.title = title;
+      }
       const { error } = await supabase
         .from("exclusive_tracks")
-        .update(updates)
+        .update(payload)
         .eq("id", id)
         .eq("artist_user_id", user.id);
       if (error) throw error;
@@ -165,18 +189,23 @@ export const useExclusiveTracks = (artistUserId?: string) => {
       queryClient.invalidateQueries({ queryKey: ["exclusive-tracks", user?.id] });
       toast.success("Track updated!");
     },
-    onError: () => toast.error("Failed to update track"),
+    onError: (error) => toast.error(error instanceof Error && error.message ? error.message : "Failed to update track"),
   });
 
   const deleteTrack = useMutation({
     mutationFn: async (trackId: string) => {
       if (!user) throw new Error("Not authenticated");
+      const track = tracks.find((t) => t.id === trackId);
       const { error } = await supabase
         .from("exclusive_tracks")
         .delete()
         .eq("id", trackId)
         .eq("artist_user_id", user.id);
       if (error) throw error;
+      // Best effort: the row is gone, so nobody can reach the file through it anyway.
+      if (track?.audio_file_path) {
+        await supabase.storage.from(LOCKED_MUSIC_BUCKET).remove([track.audio_file_path]).catch(() => undefined);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["exclusive-tracks", user?.id] });
@@ -282,4 +311,50 @@ export const useAccessRules = (artistUserId?: string) => {
   });
 
   return { rules, isLoading, createRule, updateRule, deleteRule };
+};
+
+/**
+ * Short-lived URL for the full private file. The storage API signs it only when
+ * the caller passes the bucket's read policy (artist, paid buyer, or subscriber),
+ * so this works the same on every device the buyer signs in on.
+ */
+export const usePrivateTrackUrl = (track: Pick<ExclusiveTrack, "id" | "audio_file_path">, enabled: boolean) => {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["private-track-url", track.id, track.audio_file_path, user?.id],
+    queryFn: async () => {
+      if (!track.audio_file_path) return null;
+      const { data, error } = await supabase.storage
+        .from(LOCKED_MUSIC_BUCKET)
+        .createSignedUrl(track.audio_file_path, 60 * 60);
+      if (error) throw error;
+      return data?.signedUrl ?? null;
+    },
+    enabled: enabled && !!user && !!track.audio_file_path,
+    staleTime: 50 * 60 * 1000,
+    retry: 1,
+  });
+};
+
+/** Sales per track for the artist (RLS shows an artist only purchases of their own tracks). */
+export const useTrackSales = (artistUserId: string | undefined, enabled: boolean) => {
+  return useQuery({
+    queryKey: ["exclusive-track-sales", artistUserId],
+    queryFn: async (): Promise<Record<string, TrackSales>> => {
+      const { data: own, error: tracksError } = await supabase
+        .from("exclusive_tracks")
+        .select("id")
+        .eq("artist_user_id", artistUserId as string);
+      if (tracksError) throw tracksError;
+      const ids = (own || []).map((t) => t.id);
+      if (ids.length === 0) return {};
+      const { data, error } = await supabase
+        .from("exclusive_track_purchases")
+        .select("track_id, amount_cents, payment_status")
+        .in("track_id", ids);
+      if (error) throw error;
+      return summarizeSales(data || []);
+    },
+    enabled: enabled && !!artistUserId,
+  });
 };

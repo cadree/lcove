@@ -5,13 +5,11 @@ import {
   Calendar,
   Users,
   Radio,
-  Film,
   Folder,
   Briefcase,
   Store,
   Wallet,
   Settings,
-  Heart,
   Bell,
   User,
   Sparkles,
@@ -43,7 +41,6 @@ export const homeItems: HomeItem[] = [
   { id: "directory", label: "Directory", route: "/directory", icon: Users, category: "discover", description: "Find creators" },
   { id: "portfolios", label: "Portfolios", route: "/portfolios", icon: Folder, category: "discover", description: "Browse work" },
   { id: "live", label: "Live", route: "/live", icon: Radio, category: "discover", description: "Watch streams" },
-  { id: "cinema", label: "Cinema", route: "/cinema", icon: Film, category: "discover", description: "Films & networks" },
   { id: "nuance", label: "Nuance", route: "/nuance", icon: Shirt, category: "discover", description: "Clothing line" },
   
   // Create
@@ -54,7 +51,6 @@ export const homeItems: HomeItem[] = [
   { id: "store", label: "My Store", route: "/store", icon: Store, category: "business", description: "Sell products" },
   { id: "wallet", label: "Wallet", route: "/wallet", icon: Wallet, category: "business", description: "Earnings" },
   { id: "mall", label: "Mall", route: "/mall", icon: ShoppingBag, category: "business", description: "Shop" },
-  { id: "fund", label: "Fund", route: "/fund", icon: Heart, category: "business", description: "Community fund" },
   { id: "brand-partners", label: "Partners", route: "/brand-partners", icon: Handshake, category: "business", description: "Brand deals" },
   
   // Profile & Settings
