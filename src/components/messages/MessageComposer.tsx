@@ -43,7 +43,9 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
   const hasAttachment = attachment.kind !== 'none';
   const [isRecording, setIsRecording] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const photosInputRef = useRef<HTMLInputElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Choosing Reply puts the cursor in the field.
@@ -71,7 +73,8 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
 
   const clearFile = () => {
     setAttachment({ kind: 'none' });
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (photosInputRef.current) photosInputRef.current.value = '';
+    if (mediaInputRef.current) mediaInputRef.current.value = '';
   };
 
   const handleSend = async () => {
@@ -124,15 +127,25 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
 
   const canSend = Boolean(content.trim() || hasAttachment);
 
-  const pickMedia = (accept: string) => {
-    fileInputRef.current?.setAttribute("accept", accept);
-    fileInputRef.current?.click();
+  // Separate inputs: iOS drops the pick when one input is `multiple` and
+  // also accepts video, and React would reset a mutated `accept` when the
+  // keyboard hides for the picker and this composer re-renders.
+  const pickPhotos = () => {
+    setAttachOpen(false);
+    setEmojiOpen(false);
+    photosInputRef.current?.click();
+  };
+
+  const pickClip = () => {
+    setAttachOpen(false);
+    setEmojiOpen(false);
+    mediaInputRef.current?.click();
   };
 
   return (
     <div
       data-testid="message-composer"
-      className="shrink-0 bg-background px-2 pt-0.5"
+      className="relative shrink-0 bg-background px-2 pt-0.5"
       style={{ paddingBottom: composerBottomPad(keyboardInset) }}
     >
       {replyTo && (
@@ -173,7 +186,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
               <button
                 type="button"
                 aria-label="Add more photos"
-                onClick={() => pickMedia('image/*')}
+                onClick={pickPhotos}
                 className="flex h-16 w-16 shrink-0 touch-manipulation items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground"
               >
                 <Image className="h-5 w-5" />
@@ -225,7 +238,7 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
             type="button"
             size="icon"
             aria-label="Send a photo"
-            onClick={() => pickMedia("image/*")}
+            onClick={pickPhotos}
             className="m-0.5 h-9 w-9 shrink-0 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <Camera className="h-4 w-4" />
@@ -258,7 +271,11 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
                 variant="ghost"
                 size="icon"
                 aria-label="Attach a file"
-                onClick={() => pickMedia("image/*,video/*,audio/*")}
+                aria-expanded={attachOpen}
+                onClick={() => {
+                  setEmojiOpen(false);
+                  setAttachOpen((open) => !open);
+                }}
                 className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
               >
                 <Paperclip className="h-5 w-5" />
@@ -269,7 +286,10 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
                 size="icon"
                 aria-label="Insert emoji"
                 aria-expanded={emojiOpen}
-                onClick={() => setEmojiOpen((open) => !open)}
+                onClick={() => {
+                  setAttachOpen(false);
+                  setEmojiOpen((open) => !open);
+                }}
                 className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
               >
                 <Smile className="h-5 w-5" />
@@ -277,6 +297,27 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
             </>
           )}
         </div>
+        {attachOpen && (
+          <div
+            data-testid="composer-attach-menu"
+            className="absolute bottom-14 right-12 z-10 flex min-w-36 flex-col overflow-hidden rounded-[14px] border border-border bg-popover py-1 text-popover-foreground shadow-md"
+          >
+            <button
+              type="button"
+              className="px-3 py-2 text-left text-sm hover:bg-accent"
+              onClick={pickPhotos}
+            >
+              Photos
+            </button>
+            <button
+              type="button"
+              className="px-3 py-2 text-left text-sm hover:bg-accent"
+              onClick={pickClip}
+            >
+              Video or audio
+            </button>
+          </div>
+        )}
         {emojiOpen && (
           <div className="absolute bottom-14 right-3 z-10 grid w-56 grid-cols-8 gap-1 rounded-[14px] border border-border bg-popover p-2 text-popover-foreground shadow-md">
             {EMOJIS.map((emoji) => (
@@ -294,12 +335,25 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
       </div>
 
       <input
-        ref={fileInputRef}
+        ref={photosInputRef}
+        data-testid="composer-photos-input"
         type="file"
-        accept="image/*,video/*,audio/*"
+        accept="image/*"
         multiple
         onChange={handleFileSelect}
-        className="hidden"
+        className="pointer-events-none absolute h-px w-px overflow-hidden opacity-0"
+        tabIndex={-1}
+        aria-hidden
+      />
+      <input
+        ref={mediaInputRef}
+        data-testid="composer-media-input"
+        type="file"
+        accept="video/*,audio/*"
+        onChange={handleFileSelect}
+        className="pointer-events-none absolute h-px w-px overflow-hidden opacity-0"
+        tabIndex={-1}
+        aria-hidden
       />
     </div>
   );
