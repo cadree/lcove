@@ -10,6 +10,7 @@ import { reviewImageUpload } from "@/lib/nsfwImageCheck";
 import { EXPLICIT_REMOVED_MESSAGE, IMAGE_CHECK_WAIT_MS, settleReview } from "@/lib/nsfwGate";
 import { retractFlaggedImage, type FlaggedImageDb } from "@/lib/nsfwRetract";
 import { fileKind, isStorageSizeRejection, storageLimitMessage } from "@/lib/storageLimit";
+import { blobSha256Hex, isMissingMediaHashRoutine, TAKEN_DOWN_MEDIA_MESSAGE } from "@/lib/mediaHash";
 import { supabaseProjectRef } from "@/lib/supabaseTarget.mjs";
 import { sendStorageObject } from "@/lib/storageTransport";
 import { withAuthDeadline } from "@/lib/authFetchDeadline";
@@ -119,6 +120,39 @@ async function removePublishedImage(
   }
 }
 
+
+type UntypedRpc = {
+  rpc: (
+    fn: string,
+    params?: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }>;
+};
+
+/** Exact SHA-256 check against already taken-down files. Missing SQL fails open. */
+async function checkTakenDownMedia(body: Blob): Promise<{ hash: string; blocked: boolean }> {
+  const hash = await blobSha256Hex(body);
+  const { data, error } = await (supabase as unknown as UntypedRpc).rpc("check_taken_down_media_hash", {
+    p_sha256: hash,
+  });
+  if (error) {
+    if (!isMissingMediaHashRoutine(error)) {
+      console.error("Taken-down media check failed open", error);
+    }
+    return { hash, blocked: false };
+  }
+  return { hash, blocked: data === true };
+}
+
+function recordMediaUploadHash(path: string, hash: string) {
+  void (supabase as unknown as UntypedRpc)
+    .rpc("record_media_upload_hash", { p_sha256: hash, p_storage_path: path })
+    .then(({ error }) => {
+      if (error && !isMissingMediaHashRoutine(error)) {
+        console.error("Media hash record failed open", error);
+      }
+    });
+}
+
 type StorageBucket = ReturnType<typeof supabase.storage.from>;
 type UploadArgs = Parameters<StorageBucket["upload"]>;
 type UploadResult = Awaited<ReturnType<StorageBucket["upload"]>>;
@@ -181,6 +215,17 @@ async function guardedUpload(
     }
 
     const name = blob instanceof File ? blob.name : "";
+    const hashBody = body instanceof Blob ? body : blob;
+    let uploadHash: string | null = null;
+    try {
+      const check = await checkTakenDownMedia(hashBody);
+      uploadHash = check.hash;
+      if (check.blocked) {
+        return { data: null, error: blockedImageError(TAKEN_DOWN_MEDIA_MESSAGE) };
+      }
+    } catch (error) {
+      console.error("Taken-down media check failed open", error);
+    }
     const ownsThisUpload = claimStoragePath(bucketId, path);
     const started = Date.now();
     const reviewPromise = reviewImageUpload(imageForReview, name).catch((error) => {
@@ -208,6 +253,7 @@ async function guardedUpload(
         if (late.ok === false) void removePublishedImage(bucket, bucketId, path, ownsThisUpload);
       });
     }
+    if (uploadHash) recordMediaUploadHash(path, uploadHash);
     return result;
   }
 

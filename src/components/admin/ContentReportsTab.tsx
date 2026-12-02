@@ -114,6 +114,10 @@ export function ContentReportsTab() {
 
   return (
     <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        Hide or remove on an intellectual property, plagiarism, or violent extremism report records a strike
+        against the author. Three strikes suspend the account.
+      </p>
       <Button size="sm" variant={aiOnly ? "default" : "outline"} onClick={() => setAiOnly((value) => !value)}>
         AI-rule violations
       </Button>

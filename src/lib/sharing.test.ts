@@ -79,6 +79,7 @@ test("story playback waits while a reply or the share sheet is open", () => {
   assert.equal(storyAdvanceHeld({ replyFocused: false, shareOpen: true }), true);
   assert.equal(storyAdvanceHeld({ replyFocused: false, shareOpen: false, sending: true }), true);
   assert.equal(storyAdvanceHeld({ replyFocused: false, shareOpen: false, hasDraft: true }), true);
+  assert.equal(storyAdvanceHeld({ replyFocused: false, shareOpen: false, reportOpen: true }), true);
 });
 
 test("share sheet hold pauses the story video and resumes it when released", () => {

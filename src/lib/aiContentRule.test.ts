@@ -22,6 +22,8 @@ describe("AI content rule", () => {
       "Hate or violence",
       "Sexual content",
       "Scam or fraud",
+      "Intellectual property / copyright infringement",
+      "Violent extremism or terrorism",
       "Fake or AI-generated person",
       "Fully AI-generated scene passed off as real work",
       "AI slop / spam promotion",

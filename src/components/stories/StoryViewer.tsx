@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { X, ChevronLeft, ChevronRight, Eye, Heart, Share2, Send, Trash2 } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Eye, Heart, Share2, Send, Trash2, Flag } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useStories } from '@/hooks/useStories';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { ShareSheet } from '@/components/share/ShareSheet';
+import { ReportDialog } from '@/components/safety/ReportDialog';
 import { toast } from 'sonner';
 import { useNativeKeyboardInset } from '@/hooks/useNativeKeyboardInset';
 import { isSwipeDownClose } from '@/lib/storyQueue';
@@ -69,6 +70,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
   const [reply, setReply] = useState('');
   const [hearted, setHearted] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const { recordView } = useStories();
   const { sendStoryReply } = useSharingActions();
   const { user } = useAuth();
@@ -80,6 +82,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
   const heldRef = useRef(false);
   const replyFocusedRef = useRef(false);
   const shareOpenRef = useRef(false);
+  const reportOpenRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const replyRef = useRef('');
   // One step per story: a tap and the timer finishing together must not skip a story or a person.
@@ -96,6 +99,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
     const held = storyAdvanceHeld({
       replyFocused: replyFocusedRef.current,
       shareOpen: shareOpenRef.current,
+      reportOpen: reportOpenRef.current,
       sending: sendStoryReply.isPending,
       hasDraft: replyRef.current.trim().length > 0,
     });
@@ -169,7 +173,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
   }, [storyId]);
 
   const handleNext = useCallback(() => {
-    if (shareOpenRef.current) return;
+    if (shareOpenRef.current || reportOpenRef.current) return;
     const from = stories[currentIndex]?.id ?? null;
     if (steppedFromRef.current === from) return;
     steppedFromRef.current = from;
@@ -232,7 +236,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
   }, [storyMediaType, handleNext, paused]);
 
   const handlePrev = useCallback(() => {
-    if (shareOpenRef.current) return;
+    if (shareOpenRef.current || reportOpenRef.current) return;
     if (currentIndex > 0) {
       setCurrentIndex((prev) => prev - 1);
       setProgress(0);
@@ -256,7 +260,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
 
   // Swipe down on the story to close it. Taps still go to the tap zones.
   const onSwipeDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (shareOpenRef.current || swipeRef.current) return;
+    if (shareOpenRef.current || reportOpenRef.current || swipeRef.current) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest('form, input, textarea, [data-no-swipe]')) return;
     suppressTapRef.current = false;
@@ -354,7 +358,7 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target;
       if (target instanceof HTMLElement && target.closest('input, textarea')) return;
-      if (shareOpenRef.current) return;
+      if (shareOpenRef.current || reportOpenRef.current) return;
       if (e.key === 'ArrowLeft') handlePrev();
       if (e.key === 'ArrowRight') handleNext();
       if (e.key === 'Escape') onClose();
@@ -708,6 +712,29 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
                   type="button"
                   variant="glass"
                   size="icon"
+                  aria-label="Report story"
+                  data-testid="story-report"
+                  onPointerDown={() => {
+                    reportOpenRef.current = true;
+                    syncHold();
+                  }}
+                  onPointerCancel={() => {
+                    if (!reportOpenRef.current) return;
+                    reportOpenRef.current = reportOpen;
+                    syncHold();
+                  }}
+                  onClick={() => {
+                    reportOpenRef.current = true;
+                    setReportOpen(true);
+                    syncHold();
+                  }}
+                >
+                  <Flag className="h-5 w-5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="glass"
+                  size="icon"
                   aria-label="Share"
                   onPointerDown={() => {
                     shareOpenRef.current = true;
@@ -745,6 +772,18 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {currentStory && (
+        <ReportDialog
+          open={reportOpen}
+          onOpenChange={(next) => {
+            reportOpenRef.current = next;
+            setReportOpen(next);
+            syncHold();
+          }}
+          targetType="story"
+          targetId={currentStory.id}
+        />
+      )}
       <ShareSheet
         open={shareOpen}
         onOpenChange={(next) => {

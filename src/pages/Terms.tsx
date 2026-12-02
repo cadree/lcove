@@ -7,7 +7,7 @@ import { PageMeta } from "@/components/seo/PageMeta";
 import { AI_CONTENT_RULE_ALLOWED, AI_CONTENT_RULE_FORBIDDEN } from "@/lib/aiContentRule";
 
 const Terms = () => {
-  const lastUpdated = "November 28, 2026";
+  const lastUpdated = "December 2, 2026";
 
   return (
     <div className="min-h-screen bg-background">
@@ -162,8 +162,10 @@ const Terms = () => {
                   If you believe content on the Platform infringes your copyright, send a notice to {LEGAL_EMAIL} identifying
                   the work, the infringing material and its location, your contact information, a statement of good-faith belief
                   that the use is unauthorized, and a statement under penalty of perjury that your notice is accurate and that
-                  you are the owner or authorized to act for the owner, with your signature. We will remove infringing material
-                  and terminate the accounts of repeat infringers.
+                  you are the owner or authorized to act for the owner, with your signature. That address is the contact
+                  for DMCA and other copyright takedown notices. We will remove infringing material. A hide or remove
+                  action on a copyright, plagiarism, or violent extremism report records a strike against the author;
+                  three strikes suspend the account, and we may terminate the accounts of repeat infringers.
                 </p>
               </div>
             </AccordionContent>
