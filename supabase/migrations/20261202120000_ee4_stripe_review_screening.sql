@@ -31,7 +31,6 @@ DECLARE
     'tahrir al sham',
     'heil hitler',
     'sieg heil',
-    'kill all',
     'make a bomb',
     'build a bomb',
     'pipe bomb',
