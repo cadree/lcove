@@ -1,3 +1,4 @@
+// cspell:ignore isil qaeda qaida boko haram shabaab hayat tahrir sieg
 /** Text filter for posts, comments, messages, live chat, profiles, and repost captions. */
 
 export const OBJECTIONABLE_MESSAGE = "That text isn't allowed.";
