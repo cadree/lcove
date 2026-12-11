@@ -108,10 +108,11 @@ export function shouldRecordPostView(viewerId: string | null | undefined, ownerI
 export function storyAdvanceHeld(input: {
   replyFocused: boolean;
   shareOpen: boolean;
+  reportOpen?: boolean;
   sending?: boolean;
   hasDraft?: boolean;
 }): boolean {
-  return input.replyFocused || input.shareOpen || Boolean(input.sending) || Boolean(input.hasDraft);
+  return input.replyFocused || input.shareOpen || Boolean(input.reportOpen) || Boolean(input.sending) || Boolean(input.hasDraft);
 }
 
 /**

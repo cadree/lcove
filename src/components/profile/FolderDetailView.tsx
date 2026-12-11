@@ -1,7 +1,7 @@
 import { FeedVideo } from "@/components/media/FeedVideo";
 import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Paintbrush, Plus, ImageIcon, Camera, Play, Check, Upload, Link, ExternalLink, Trash2, Crop } from 'lucide-react';
+import { ArrowLeft, Paintbrush, Plus, ImageIcon, Camera, Play, Check, Upload, Link, ExternalLink, Trash2, Crop, Flag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -42,6 +42,7 @@ import { EmbedThumbnail } from '@/components/feed/EmbedPlayer';
 import { VideoTile } from '@/components/profile/ProfilePostsGrid';
 import { CoverCropDialog } from '@/components/media/CoverCropDialog';
 import { uploadFileName } from '@/lib/uploadFileName';
+import { ReportDialog } from '@/components/safety/ReportDialog';
 
 interface FolderDetailViewProps {
   folder: PortfolioFolder;
@@ -58,6 +59,7 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
   const { updateFolder, assignPostToFolder } = usePortfolioFolders(userId);
   const addPortfolioItem = useAddPortfolioItem(userId);
   const deletePortfolioItem = useDeletePortfolioItem(userId);
+  const [reportOpen, setReportOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<PortfolioItem | null>(null);
   const [showAddPostsDialog, setShowAddPostsDialog] = useState(false);
   const [showAddLinkDialog, setShowAddLinkDialog] = useState(false);
@@ -225,6 +227,11 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
                 : `${folderPosts?.length || 0} ${folderPosts?.length === 1 ? 'item' : 'items'}`}
             </p>
           </div>
+          {!isOwner && (
+            <Button variant="ghost" size="icon" aria-label="Report" data-testid="folder-report" onClick={() => setReportOpen(true)}>
+              <Flag className="w-5 h-5" />
+            </Button>
+          )}
           {isOwner && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -599,6 +606,12 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <ReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        targetType="profile"
+        targetId={userId}
+      />
     </div>
   );
 }

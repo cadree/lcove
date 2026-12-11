@@ -1,7 +1,8 @@
+// cspell:ignore qaeda
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { objectionableMessage } from "./objectionableText.ts";
+import { EXTREMISM_MESSAGE, EXTREMISM_TERMS, objectionableMessage } from "./objectionableText.ts";
 import { digitalPurchasesAllowed, IOS_DIGITAL_PURCHASES_ENABLED } from "./platform.ts";
 
 describe("objectionable text", () => {
@@ -15,6 +16,20 @@ describe("objectionable text", () => {
     assert.ok(objectionableMessage("just kill yourself"));
     assert.ok(objectionableMessage("k1ll yourself"));
     assert.equal(objectionableMessage(""), null);
+  });
+
+  it("blocks a conservative violent-extremism list and leaves ordinary phrases alone", () => {
+    assert.equal(objectionableMessage("ISIS recruitment"), EXTREMISM_MESSAGE);
+    assert.equal(objectionableMessage("join ISIS now"), EXTREMISM_MESSAGE);
+    assert.equal(objectionableMessage("heil hitler"), EXTREMISM_MESSAGE);
+    assert.equal(objectionableMessage("make a bomb"), EXTREMISM_MESSAGE);
+    assert.equal(objectionableMessage("al-Qaeda"), EXTREMISM_MESSAGE);
+    assert.equal(objectionableMessage("Looking for a portrait session in Charlotte"), null);
+    assert.equal(objectionableMessage("classic lighting"), null);
+    assert.equal(objectionableMessage("Bombay street photos"), null);
+    assert.equal(objectionableMessage("This is isolated work"), null);
+    assert.equal(objectionableMessage("analysis of the renaissance"), null);
+    assert.ok((EXTREMISM_TERMS as readonly string[]).includes("isis"));
   });
 });
 
@@ -47,5 +62,15 @@ describe("iOS digital purchases", () => {
       assert.match(sql, new RegExp(`'${token}'`));
     }
     assert.match(sql, /kill yourself/);
+  });
+
+  it("keeps the violent-extremism terms in the follow-up database filter", () => {
+    const sql = readFileSync("supabase/migrations/20261202120000_ee4_stripe_review_screening.sql", "utf8");
+    for (const term of EXTREMISM_TERMS) {
+      assert.ok(sql.includes(term), `missing SQL term: ${term}`);
+    }
+    for (const token of ["porn", "xxx", "nude"]) {
+      assert.match(sql, new RegExp(`'${token}'`));
+    }
   });
 });
