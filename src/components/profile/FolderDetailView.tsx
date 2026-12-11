@@ -1,6 +1,7 @@
+import { FeedVideo } from "@/components/media/FeedVideo";
 import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Paintbrush, Plus, ImageIcon, Camera, Play, Check, Upload, Link, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Paintbrush, Plus, ImageIcon, Camera, Play, Check, Upload, Link, ExternalLink, Trash2, Crop, Flag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,13 +19,30 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { PortfolioFolder, useFolderPosts, usePortfolioFolders, useAddPortfolioItem, PortfolioItem } from '@/hooks/usePortfolioFolders';
+import { PortfolioFolder, useFolderPosts, usePortfolioFolders, useAddPortfolioItem, useDeletePortfolioItem, PortfolioItem } from '@/hooks/usePortfolioFolders';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { useProfilePosts } from '@/hooks/useProfilePosts';
 import { ProfilePost } from '@/types/post';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { errorMessage } from '@/lib/errorMessage';
 import { useAuth } from '@/contexts/AuthContext';
+import { embedFromPost } from '@/lib/videoEmbed';
+import { EmbedThumbnail } from '@/components/feed/EmbedPlayer';
+import { VideoTile } from '@/components/profile/ProfilePostsGrid';
+import { CoverCropDialog } from '@/components/media/CoverCropDialog';
+import { uploadFileName } from '@/lib/uploadFileName';
+import { ReportDialog } from '@/components/safety/ReportDialog';
 
 interface FolderDetailViewProps {
   folder: PortfolioFolder;
@@ -40,6 +58,9 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
   const { posts: allPosts, refetch: refetchAllPosts } = useProfilePosts(userId);
   const { updateFolder, assignPostToFolder } = usePortfolioFolders(userId);
   const addPortfolioItem = useAddPortfolioItem(userId);
+  const deletePortfolioItem = useDeletePortfolioItem(userId);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<PortfolioItem | null>(null);
   const [showAddPostsDialog, setShowAddPostsDialog] = useState(false);
   const [showAddLinkDialog, setShowAddLinkDialog] = useState(false);
   const [selectedPosts, setSelectedPosts] = useState<string[]>([]);
@@ -47,25 +68,31 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [linkForm, setLinkForm] = useState({ title: '', url: '', thumbnailUrl: '' });
   const mediaInputRef = useRef<HTMLInputElement>(null);
+  const [cropSource, setCropSource] = useState<File | string | null>(null);
+  // The folder prop is a snapshot from the profile; show a new cover right away.
+  const [coverUrl, setCoverUrl] = useState<string | null>(folder.cover_image_url);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
 
   // Filter posts that aren't already in this folder
   const availablePosts = allPosts.filter(
-    post => post.media_url && post.folder_id !== folder.id
+    post => (post.media_url || embedFromPost(post)) && post.folder_id !== folder.id
   );
 
-  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCoverPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    if (file) setCropSource(file);
+  };
 
+  const saveCroppedCover = async (cover: Blob) => {
+    if (!user) return;
     setIsUploadingCover(true);
     try {
-      const fileExt = file.name.split('.').pop();
-      if (!user) return;
-      const filePath = `${user.id}/folder-covers/${folder.id}/${Date.now()}.${fileExt}`;
+      const filePath = `${user.id}/folder-covers/${folder.id}/${Date.now()}.jpg`;
 
       const { error: uploadError } = await supabase.storage
         .from('media')
-        .upload(filePath, file);
+        .upload(filePath, cover, { contentType: 'image/jpeg' });
 
       if (uploadError) throw uploadError;
 
@@ -74,7 +101,8 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
         .getPublicUrl(filePath);
 
       await updateFolder.mutateAsync({ id: folder.id, cover_image_url: publicUrl });
-      toast.success('Cover updated!');
+      setCoverUrl(publicUrl);
+      setCropSource(null);
     } catch (error) {
       console.error('Error uploading cover:', error);
       toast.error('Failed to update cover');
@@ -88,12 +116,14 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
     if (!files || files.length === 0 || !user) return;
 
     setIsUploadingMedia(true);
+    const picked = Array.from(files);
+    setUploadProgress({ done: 0, total: picked.length });
     try {
-      for (const file of Array.from(files)) {
+      for (const [index, file] of picked.entries()) {
         const fileExt = file.name.split('.').pop()?.toLowerCase();
-        const isVideo = ['mp4', 'mov', 'webm', 'avi'].includes(fileExt || '');
+        const isVideo = file.type.startsWith('video/') || ['mp4', 'mov', 'm4v', 'webm', 'avi'].includes(fileExt || '');
         const mediaType = isVideo ? 'video' : 'photo';
-        const filePath = `${user.id}/portfolio/${Date.now()}-${file.name}`;
+        const filePath = `${user.id}/portfolio/${Date.now()}-${uploadFileName(file.name, isVideo ? 'video' : 'photo')}`;
 
         const { error: uploadError } = await supabase.storage
           .from('media')
@@ -116,6 +146,7 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
           });
 
         if (itemError) throw itemError;
+        setUploadProgress({ done: index + 1, total: picked.length });
       }
 
       toast.success(`${files.length} item${files.length > 1 ? 's' : ''} added!`);
@@ -123,9 +154,10 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
       refetchAllPosts();
     } catch (error) {
       console.error('Error uploading media:', error);
-      toast.error('Failed to upload media');
+      toast.error(errorMessage(error, 'Failed to upload media'));
     } finally {
       setIsUploadingMedia(false);
+      setUploadProgress(null);
       if (mediaInputRef.current) {
         mediaInputRef.current.value = '';
       }
@@ -133,8 +165,8 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
   };
 
   const togglePostSelection = (postId: string) => {
-    setSelectedPosts(prev => 
-      prev.includes(postId) 
+    setSelectedPosts(prev =>
+      prev.includes(postId)
         ? prev.filter(id => id !== postId)
         : [...prev, postId]
     );
@@ -157,7 +189,7 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
       toast.error('Please enter a URL');
       return;
     }
-    
+
     await addPortfolioItem.mutateAsync({
       folder_id: folder.id,
       title: linkForm.title || 'External Work',
@@ -165,7 +197,7 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
       thumbnail_url: linkForm.thumbnailUrl || undefined,
       media_type: 'link',
     });
-    
+
     setLinkForm({ title: '', url: '', thumbnailUrl: '' });
     setShowAddLinkDialog(false);
     refetchFolderPosts();
@@ -182,17 +214,24 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
   return (
     <div className="min-h-[400px]">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border/50">
+      <div className="safe-header sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border/50">
         <div className="flex items-center gap-3 px-5 py-4">
           <Button variant="ghost" size="icon" onClick={onBack}>
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div className="flex-1">
             <h2 className="font-display text-lg font-medium text-foreground">{folder.name}</h2>
-            <p className="text-xs text-muted-foreground">
-              {folderPosts?.length || 0} items
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              {uploadProgress
+                ? `Uploading ${Math.min(uploadProgress.done + 1, uploadProgress.total)} of ${uploadProgress.total}...`
+                : `${folderPosts?.length || 0} ${folderPosts?.length === 1 ? 'item' : 'items'}`}
             </p>
           </div>
+          {!isOwner && (
+            <Button variant="ghost" size="icon" aria-label="Report" data-testid="folder-report" onClick={() => setReportOpen(true)}>
+              <Flag className="w-5 h-5" />
+            </Button>
+          )}
           {isOwner && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -208,7 +247,7 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => mediaInputRef.current?.click()}>
                   <Upload className="w-4 h-4 mr-2" />
-                  Upload Media
+                  Upload from phone
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowAddLinkDialog(true)}>
                   <Link className="w-4 h-4 mr-2" />
@@ -243,9 +282,9 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
               "bg-gradient-to-br from-muted to-muted/50",
               "border border-dashed border-border hover:border-primary/50 transition-colors"
             )}>
-              {folder.cover_image_url ? (
-                <img 
-                  src={folder.cover_image_url} 
+              {coverUrl ? (
+                <img
+                  src={coverUrl}
                   alt={folder.name}
                   className="w-full h-full object-cover"
                 />
@@ -255,7 +294,7 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
                   <span className="text-sm">Add cover image</span>
                 </div>
               )}
-              {folder.cover_image_url && (
+              {coverUrl && (
                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
                   <Camera className="w-6 h-6 text-white" />
                   <span className="text-white ml-2 text-sm">Change cover</span>
@@ -267,14 +306,20 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
                 </div>
               )}
             </div>
-            <input 
-              type="file" 
-              accept="image/*" 
-              className="hidden" 
-              onChange={handleCoverUpload}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleCoverPick}
               disabled={isUploadingCover}
             />
           </label>
+          {coverUrl && (
+            <Button type="button" variant="ghost" size="sm" className="mt-2 h-11" onClick={() => setCropSource(coverUrl)}>
+              <Crop className="w-4 h-4 mr-2" />
+              Adjust cover
+            </Button>
+          )}
         </div>
       )}
 
@@ -295,23 +340,29 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
             Add photos or videos to this folder to showcase your work
           </p>
           {isOwner && (
-            <Button onClick={() => setShowAddPostsDialog(true)}>
-              <Plus className="w-4 h-4 mr-2" />
-              Add from Posts
-            </Button>
+            <div className="flex flex-col items-stretch gap-2">
+              <Button onClick={() => mediaInputRef.current?.click()} disabled={isUploadingMedia}>
+                <Upload className="w-4 h-4 mr-2" />
+                Upload from phone
+              </Button>
+              <Button variant="outline" onClick={() => setShowAddPostsDialog(true)}>
+                <Plus className="w-4 h-4 mr-2" />
+                Add from Posts
+              </Button>
+            </div>
           )}
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-0.5 sm:gap-1">
           {folderPosts?.map((item, index) => (
-            <motion.button
+            <motion.div
               key={item.id}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: index * 0.02 }}
               className="aspect-square relative group overflow-hidden bg-muted"
-              onClick={() => handleItemClick(item)}
             >
+              <button type="button" className="absolute inset-0" aria-label={item.title || item.content || "Open item"} onClick={() => handleItemClick(item)} />
               {/* External Link Item */}
               {item.external_url ? (
                 <>
@@ -336,14 +387,26 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
                     </div>
                   )}
                 </>
+              ) : embedFromPost(item) ? (
+                <>
+                  <EmbedThumbnail
+                    embed={embedFromPost(item)!}
+                    thumbnailUrl={item.embed_thumbnail_url}
+                    title={item.embed_title || item.content}
+                  />
+                  <div className="absolute top-2 right-2">
+                    <Play className="w-4 h-4 text-white drop-shadow-lg" fill="white" />
+                  </div>
+                </>
               ) : item.media_type === 'video' ? (
                 <>
-                  <video
-                    src={item.media_url || undefined}
-                    className="w-full h-full object-cover"
-                    muted
-                    preload="metadata"
-                  />
+                  {item.source === 'post' ? (
+                    <VideoTile post={item as unknown as ProfilePost} ownerId={isOwner ? item.user_id : undefined} />
+                  ) : item.thumbnail_url ? (
+                    <img src={item.thumbnail_url} alt={item.title || 'Video'} className="w-full h-full object-cover" loading="lazy" />
+                  ) : (
+                    <FeedVideo loop={false} src={item.media_url || undefined} className="w-full h-full object-cover" frameAt={1} />
+                  )}
                   <div className="absolute top-2 right-2">
                     <Play className="w-4 h-4 text-white drop-shadow-lg" fill="white" />
                   </div>
@@ -356,14 +419,18 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
                   loading="lazy"
                 />
               )}
-              
-              {/* Hover overlay */}
-              <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <span className="text-white text-xs">
-                  {item.external_url ? 'Open Link' : 'View'}
-                </span>
-              </div>
-            </motion.button>
+
+              {isOwner && item.source === 'portfolio_item' && (
+                <button
+                  type="button"
+                  className="absolute left-1 top-1 z-[2] flex h-11 w-11 items-center justify-center rounded-full bg-background/85 text-destructive"
+                  aria-label={`Delete ${item.title || "item"}`}
+                  onClick={() => setItemToDelete(item)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+            </motion.div>
           ))}
         </div>
       )}
@@ -374,12 +441,20 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
           <DialogHeader>
             <DialogTitle className="font-display">Add to {folder.name}</DialogTitle>
           </DialogHeader>
-          
+
           {availablePosts.length === 0 ? (
             <div className="py-8 text-center text-muted-foreground">
               <ImageIcon className="w-12 h-12 mx-auto mb-3 opacity-40" />
               <p className="text-sm">No more posts to add</p>
               <p className="text-xs mt-1">All your posts are already in this folder or have no media</p>
+              <Button
+                className="mt-4"
+                onClick={() => { setShowAddPostsDialog(false); mediaInputRef.current?.click(); }}
+                disabled={isUploadingMedia}
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                Upload from phone
+              </Button>
             </div>
           ) : (
             <>
@@ -388,23 +463,27 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
                   {availablePosts.map((post) => (
                     <button
                       key={post.id}
+                      type="button"
+                      aria-pressed={selectedPosts.includes(post.id)}
+                      aria-label={post.content || 'Post'}
                       onClick={() => togglePostSelection(post.id)}
                       className={cn(
-                        "aspect-square relative rounded-lg overflow-hidden",
+                        "aspect-square relative rounded-lg overflow-hidden bg-muted",
                         "ring-2 transition-all",
                         selectedPosts.includes(post.id)
                           ? "ring-primary"
                           : "ring-transparent hover:ring-primary/50"
                       )}
                     >
-                      {post.media_type === 'video' ? (
+                      {embedFromPost(post) ? (
+                        <EmbedThumbnail
+                          embed={embedFromPost(post)!}
+                          thumbnailUrl={post.embed_thumbnail_url}
+                          title={post.embed_title || post.content}
+                        />
+                      ) : post.media_type === 'video' ? (
                         <>
-                          <video
-                            src={post.media_url || undefined}
-                            className="w-full h-full object-cover"
-                            muted
-                            preload="metadata"
-                          />
+                          <VideoTile post={post} ownerId={isOwner ? post.user_id : undefined} />
                           <div className="absolute top-1 right-1">
                             <Play className="w-3 h-3 text-white drop-shadow-lg" fill="white" />
                           </div>
@@ -416,7 +495,7 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
                           className="w-full h-full object-cover"
                         />
                       )}
-                      
+
                       {selectedPosts.includes(post.id) && (
                         <div className="absolute inset-0 bg-primary/30 flex items-center justify-center">
                           <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center">
@@ -428,12 +507,12 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
                   ))}
                 </div>
               </ScrollArea>
-              
+
               <div className="flex justify-between items-center pt-4 border-t">
                 <span className="text-sm text-muted-foreground">
                   {selectedPosts.length} selected
                 </span>
-                <Button 
+                <Button
                   onClick={handleAddSelectedPosts}
                   disabled={selectedPosts.length === 0 || assignPostToFolder.isPending}
                 >
@@ -489,7 +568,7 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
             <Button variant="outline" onClick={() => setShowAddLinkDialog(false)}>
               Cancel
             </Button>
-            <Button 
+            <Button
               onClick={handleAddLink}
               disabled={!linkForm.url.trim() || addPortfolioItem.isPending}
             >
@@ -498,6 +577,41 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <CoverCropDialog
+        source={cropSource}
+        busy={isUploadingCover}
+        onCancel={() => setCropSource(null)}
+        onDone={saveCroppedCover}
+      />
+      <AlertDialog open={!!itemToDelete} onOpenChange={(open) => { if (!open) setItemToDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this item?</AlertDialogTitle>
+            <AlertDialogDescription>This removes it from your portfolio. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletePortfolioItem.isPending}
+              onClick={() => {
+                if (!itemToDelete) return;
+                deletePortfolioItem.mutate(
+                  { id: itemToDelete.id, folderId: folder.id },
+                  { onSettled: () => setItemToDelete(null) },
+                );
+              }}
+            >
+              {deletePortfolioItem.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <ReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        targetType="profile"
+        targetId={userId}
+      />
     </div>
   );
 }

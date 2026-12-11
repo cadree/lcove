@@ -8,9 +8,15 @@ import StoryAvatar from './StoryAvatar';
 import StoryViewer from './StoryViewer';
 import StoryUpload from './StoryUpload';
 import { Button } from '@/components/ui/button';
+import { storyPeopleOrder, storyPersonStep } from '@/lib/storyQueue';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
-const StoriesRow = () => {
+interface StoriesRowProps {
+  /** Narrows other members' stories, for example to the Home feed's Location. */
+  showUser?: (userId: string) => boolean;
+}
+
+const StoriesRow = ({ showUser }: StoriesRowProps = {}) => {
   const {
     user
   } = useAuth();
@@ -26,60 +32,47 @@ const StoriesRow = () => {
     toggleFavorite
   } = useFavorites();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  // Set when stepping back to someone: open on their last story, so the order reads straight back.
+  const [startStoryId, setStartStoryId] = useState<string | undefined>(undefined);
   const [showUpload, setShowUpload] = useState(false);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const userStories = groupedStories[user?.id || ''] || [];
 
   // Filter other users' stories based on favorites filter
-  const otherUsersWithStories = Object.entries(groupedStories).filter(([userId]) => userId !== user?.id).filter(([userId]) => !showFavoritesOnly || isFavorite(userId));
+  const otherUsersWithStories = Object.entries(groupedStories).filter(([userId]) => userId !== user?.id).filter(([userId]) => !showFavoritesOnly || isFavorite(userId)).filter(([userId]) => !showUser || showUser(userId));
+  const peopleOrder = storyPeopleOrder(user?.id, userStories.length > 0, otherUsersWithStories.map(([userId]) => userId));
   const handleOpenStory = (userId: string) => {
+    setStartStoryId(undefined);
     setSelectedUserId(userId);
   };
   const handleCloseStory = () => {
     setSelectedUserId(null);
+    setStartStoryId(undefined);
   };
+  // Walk the people in the order the row shows them, not the raw story map.
   const handleNextUser = () => {
-    const userIds = Object.keys(groupedStories);
-    const currentIndex = userIds.indexOf(selectedUserId || '');
-    const nextIndex = currentIndex + 1;
-    if (nextIndex < userIds.length) {
-      setSelectedUserId(userIds[nextIndex]);
-    } else {
-      setSelectedUserId(null);
-    }
+    setStartStoryId(undefined);
+    setSelectedUserId(storyPersonStep(peopleOrder, selectedUserId, 1));
+  };
+  const handlePrevUser = () => {
+    const prev = storyPersonStep(peopleOrder, selectedUserId, -1);
+    if (!prev) return;
+    const prevStories = groupedStories[prev] || [];
+    setStartStoryId(prevStories[prevStories.length - 1]?.id);
+    setSelectedUserId(prev);
   };
 
   const handleRetry = async () => {
     await refetch();
   };
 
-  // Loading state
-  if (isLoading) {
-    return (
-      <div className="flex gap-3 overflow-x-auto py-4 px-1 scrollbar-hide">
-        {[...Array(6)].map((_, i) => (
-          <div key={i} className="w-16 h-16 rounded-full bg-muted animate-pulse shrink-0" />
-        ))}
-      </div>
-    );
-  }
-
-  // Error state
   if (storiesError) {
     console.error('[StoriesRow] Error loading stories:', storiesError);
-    return (
-      <div className="flex items-center justify-center gap-2 py-4 px-4">
-        <AlertCircle className="w-4 h-4 text-destructive" />
-        <span className="text-sm text-muted-foreground">Failed to load stories</span>
-        <Button variant="ghost" size="sm" onClick={handleRetry} className="h-7 px-2">
-          <RefreshCw className="w-3.5 h-3.5 mr-1" />
-          Retry
-        </Button>
-      </div>
-    );
   }
+
   return <>
-      <div className="flex items-center gap-2 px-1 pt-2">
+      <div className="flex items-center justify-between gap-2 px-1 pt-2">
+        <p className="kicker">Stories</p>
         {user && favorites.length > 0 && <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className={`h-8 gap-1.5 text-xs ${showFavoritesOnly ? 'text-primary' : 'text-muted-foreground'}`}>
@@ -99,6 +92,17 @@ const StoriesRow = () => {
           </DropdownMenu>}
       </div>
 
+      {storiesError && (
+        <div className="flex items-center gap-2 px-1 pb-1">
+          <AlertCircle className="h-4 w-4 text-destructive" />
+          <span className="text-sm text-muted-foreground">Stories did not load</span>
+          <Button variant="ghost" size="sm" onClick={handleRetry} className="h-7 px-2">
+            <RefreshCw className="mr-1 h-3.5 w-3.5" />
+            Retry
+          </Button>
+        </div>
+      )}
+
       <motion.div initial={{
       opacity: 0,
       y: -10
@@ -107,24 +111,54 @@ const StoriesRow = () => {
       y: 0
     }} className="flex gap-3 overflow-x-auto py-4 px-1 scrollbar-hide">
         {/* Add Story Button / Your Story */}
-        {user && <motion.button whileTap={{
+        {user && <motion.div role="button" tabIndex={0} whileTap={{
         scale: 0.95
-      }} onClick={() => userStories.length > 0 ? handleOpenStory(user.id) : setShowUpload(true)} className="relative shrink-0 group">
-            <div className="w-16 h-16 rounded-full relative">
-              {/* Glass ring */}
-              <div className={`absolute inset-0 rounded-full ${userStories.length > 0 ? 'bg-gradient-to-br from-primary to-primary/60 p-[2px]' : 'bg-gradient-to-br from-muted-foreground/30 to-muted-foreground/10 p-[2px]'}`}>
-                <div className="w-full h-full rounded-full bg-card p-[2px]">
-                  <div className="w-full h-full rounded-full overflow-hidden bg-muted flex items-center justify-center">
-                    {userStories.length > 0 && userStories[0].profile?.avatar_url ? <img src={userStories[0].profile.avatar_url} alt="Your story" className="w-full h-full object-cover" /> : <Plus className="w-5 h-5 text-muted-foreground group-hover:text-foreground transition-colors" />}
+      }} onClick={() => userStories.length > 0 ? handleOpenStory(user.id) : setShowUpload(true)} onKeyDown={(event) => {
+        if (event.key !== "Enter") return;
+        if (userStories.length > 0) handleOpenStory(user.id);
+        else setShowUpload(true);
+      }} className="relative shrink-0 group">
+            <div className="relative h-[92px] w-[76px]">
+              {userStories.length > 0 && userStories[0].media_url ? (
+                <div className="absolute inset-0 rounded-[26px] bg-[linear-gradient(160deg,#ffc6de,#ff9fc8_45%,#c4142d)] p-[2.5px]">
+                  <div className="h-full w-full rounded-[24px] bg-card p-[2px]">
+                    <img src={userStories[0].media_url} alt="Your story" className="h-full w-full rounded-[22px] object-cover" />
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center rounded-[26px] border border-border bg-muted/70 shadow-[inset_0_1px_0_rgba(255,255,255,.25)] backdrop-blur">
+                  <Plus className="h-6 w-6 text-muted-foreground transition-colors group-hover:text-foreground" />
+                </div>
+              )}
+              {userStories.length > 0 && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Add another story"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setShowUpload(true);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.stopPropagation();
+                      setShowUpload(true);
+                    }
+                  }}
+                  className="absolute bottom-0 right-0 z-[1] flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-foreground"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </span>
+              )}
             </div>
-            <span className="text-[10px] text-muted-foreground mt-1.5 block text-center truncate w-16">
-              {userStories.length > 0 ? 'Your Story' : 'Add'}
+            <span className="mt-1.5 block w-[76px] truncate text-center font-body text-[11px] font-semibold text-foreground">
+              {userStories.length > 0 ? "Your story" : "Add story"}
             </span>
-            {userStories.length === 0}
-          </motion.button>}
+          </motion.div>}
+
+        {isLoading && [0, 1, 2, 3].map((slot) => (
+          <div key={slot} className="h-[92px] w-[76px] shrink-0 animate-pulse rounded-[26px] bg-muted" />
+        ))}
 
         {/* Other Users' Stories */}
         <AnimatePresence mode="popLayout">
@@ -145,7 +179,7 @@ const StoriesRow = () => {
 
       {/* Story Viewer Modal */}
       <AnimatePresence>
-        {selectedUserId && groupedStories[selectedUserId] && <StoryViewer stories={groupedStories[selectedUserId]} onClose={handleCloseStory} onNextUser={handleNextUser} />}
+        {selectedUserId && groupedStories[selectedUserId] && <StoryViewer key={selectedUserId} stories={groupedStories[selectedUserId]} initialStoryId={startStoryId} onClose={handleCloseStory} onNextUser={handleNextUser} onPrevUser={storyPersonStep(peopleOrder, selectedUserId, -1) ? handlePrevUser : undefined} />}
       </AnimatePresence>
 
       {/* Upload Dialog */}

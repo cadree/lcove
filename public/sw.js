@@ -101,7 +101,7 @@ self.addEventListener("notificationclick", (event) => {
       let targetPath = notificationData.url || "/notifications";
       
       // Type-specific deep links for better UX
-      if (notificationType === "message" && notificationData.conversation_id) {
+      if ((notificationType === "message" || notificationType === "trip_task") && notificationData.conversation_id) {
         targetPath = `/messages?chat=${notificationData.conversation_id}`;
       } else if (notificationType === "project_invite" && notificationData.project_id) {
         targetPath = `/projects?id=${notificationData.project_id}`;
@@ -111,6 +111,8 @@ self.addEventListener("notificationclick", (event) => {
         targetPath = `/calendar?event=${notificationData.event_id}`;
       } else if ((notificationType === "like" || notificationType === "comment") && notificationData.post_id) {
         targetPath = `/feed?post=${notificationData.post_id}`;
+      } else if (notificationType === "match" && /^[0-9a-f-]{36}$/i.test(String(notificationData.user_id || ""))) {
+        targetPath = `/explore?section=people&connected=${notificationData.user_id}`;
       }
 
       // Ensure same-origin URL
