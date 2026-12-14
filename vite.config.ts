@@ -163,6 +163,7 @@ function routePreloadPlugin() {
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
+  define: { __BUILD_ID__: JSON.stringify((process.env.CF_PAGES_COMMIT_SHA ?? "local").slice(0, 8)) },
   server: {
     host: "::",
     port: 8080,
