@@ -17,9 +17,9 @@ export function LandingNav() {
       className="safe-header fixed top-0 left-0 right-0 z-40 border-b border-border/60 bg-[var(--bar)] backdrop-blur-[18px]"
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
-      <div className="px-4 sm:px-6">
-        <nav className="flex min-h-[54px] items-center justify-between gap-3">
-          <button type="button" onClick={() => navigate("/")} className="kicker min-h-11 text-left">
+      <div className="px-4 max-[359px]:px-3 sm:px-6">
+        <nav className="flex min-h-[54px] items-center justify-between gap-3 max-[359px]:gap-2">
+          <button type="button" onClick={() => navigate("/")} className="kicker min-h-11 whitespace-nowrap text-left max-[359px]:tracking-[0.12em]">
             Familcy // Lcove
           </button>
 
@@ -38,19 +38,19 @@ export function LandingNav() {
 
           <div className="flex items-center gap-1">
             {user ? (
-              <button type="button" className="mono-label min-h-11 px-2 text-[12px]" onClick={() => navigate("/feed")}>
+              <button type="button" className="mono-label min-h-11 whitespace-nowrap px-2 text-[12px] max-[359px]:px-1 max-[359px]:tracking-[0.08em]" onClick={() => navigate("/feed")}>
                 Home
               </button>
             ) : (
               <>
                 <button
                   type="button"
-                  className="mono-label min-h-11 px-2 text-[12px]"
+                  className="mono-label min-h-11 whitespace-nowrap px-2 text-[12px] max-[359px]:px-1 max-[359px]:tracking-[0.08em]"
                   onClick={() => navigate(publicJoinPath(location.search))}
                 >
                   Join
                 </button>
-                <button type="button" className="mono-label min-h-11 px-2 text-[12px]" onClick={() => navigate("/auth")}>
+                <button type="button" className="mono-label min-h-11 whitespace-nowrap px-2 text-[12px] max-[359px]:px-1 max-[359px]:tracking-[0.08em]" onClick={() => navigate("/auth")}>
                   Sign in
                 </button>
               </>

@@ -25,3 +25,22 @@ test("a normal name or alias passes, and email-shaped values are rejected", () =
   assert.equal(displayNameError("someone@ether.app"), "Use your name here, not your email.");
   assert.equal(displayNameError("Name@Company"), "Use your name here, not your email.");
 });
+
+// cspell:disable -- Unicode names are intentional test data.
+test("display names accept accented and other Unicode letters", () => {
+  for (const name of ["José Núñez", "Zoë", "François D'Angelo", "李小龍", "Мария", "محمد", "हिन्दी", "Jose\u0301"]) {
+    assert.equal(displayNameError(name), null, name);
+  }
+});
+
+test("Unicode display names keep the existing restrictions", () => {
+  assert.equal(displayNameError("josé@example.com"), "Use your name here, not your email.");
+  for (const name of ["José2", "José_", "José😀", "José＠example", "Jo\u200bse", "Jo\u202ese", "\u0301José", "Jose \u0301", "\u3164\u3164"]) {
+    assert.ok(displayNameError(name), JSON.stringify(name));
+  }
+  assert.equal(displayNameError("É"), "Name must be at least 2 characters.");
+  assert.equal(displayNameError("é".repeat(51)), "Name must be 50 characters or less.");
+  assert.equal(displayNameError("pörn"), "That text isn't allowed.");
+  assert.equal(displayNameError("po\u0308rn"), "That text isn't allowed.");
+});
+// cspell:enable
