@@ -1,6 +1,7 @@
 import { objectionableMessage } from "./objectionableText.ts";
 
-const NAME_CHAR = /[\p{L}\s\-'.]/u;
+// iOS and other keyboards insert a typographic apostrophe (O’Neil).
+const NAME_CHAR = /[\p{L}\s\-'\u2019.]/u;
 const NAME_MARK = /\p{M}/u;
 const LETTER = /\p{L}/u;
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;

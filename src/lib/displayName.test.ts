@@ -11,6 +11,14 @@ test("a display name with a bracket says which character was rejected", () => {
   assert.equal(displayNameError("O'Neil-Smith"), null);
 });
 
+test("display names accept the typographic apostrophe and keep moderation", () => {
+  assert.equal(displayNameError("O\u2019Neil"), null);
+  assert.equal(displayNameError("Zo\u00eb D\u2019Angelo"), null);
+  assert.ok(displayNameError("O\u2019Neil2"));
+  assert.ok(displayNameError("O\u201CNeil"));
+  assert.equal(displayNameError("p\u00f6rn O\u2019Neil"), "That text isn't allowed.");
+});
+
 test("an email in the name field asks for a name and is never pre-filled", () => {
   assert.equal(displayNameError("jobs4someone@gmail.com"), "Use your name here, not your email.");
   assert.equal(prefillName(" someone@gmail.com "), "");

@@ -12,7 +12,7 @@
     "lint:spell": "cspell \"src/**/*.{ts,tsx}\" --no-progress --gitignore",
     "typecheck": "tsc -b --pretty false",
     "preview": "vite preview",
-    "test:webhook": "node scripts/stripe-webhook-fixtures.test.mjs",
+    "test:webhook": "node scripts/stripe-webhook-fixtures.test.mjs && node --test scripts/additional-webhooks.test.mjs",
     "test:chat-db": "node scripts/message-reactions-photos-db.test.mjs",
     "test:post-media-db": "node scripts/post-media-items-db.test.mjs",
     "test:trip-groups-db": "node scripts/trip-groups-db.test.mjs",

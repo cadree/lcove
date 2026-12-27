@@ -128,19 +128,17 @@ type UntypedRpc = {
   ) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }>;
 };
 
-/** Exact SHA-256 check against already taken-down files. Missing SQL fails open. */
+const MEDIA_CHECK_FAILED_MESSAGE = "We couldn't check this file. Please try uploading it again.";
+
+/** Exact SHA-256 check against already taken-down files. An unchecked file is not uploaded. */
 async function checkTakenDownMedia(body: Blob): Promise<{ hash: string; blocked: boolean }> {
   const hash = await blobSha256Hex(body);
   const { data, error } = await (supabase as unknown as UntypedRpc).rpc("check_taken_down_media_hash", {
     p_sha256: hash,
   });
-  if (error) {
-    if (!isMissingMediaHashRoutine(error)) {
-      console.error("Taken-down media check failed open", error);
-    }
-    return { hash, blocked: false };
-  }
-  return { hash, blocked: data === true };
+  if (error) throw new Error(error.message || MEDIA_CHECK_FAILED_MESSAGE);
+  if (typeof data !== "boolean") throw new Error(MEDIA_CHECK_FAILED_MESSAGE);
+  return { hash, blocked: data };
 }
 
 function recordMediaUploadHash(path: string, hash: string) {
@@ -224,7 +222,8 @@ async function guardedUpload(
         return { data: null, error: blockedImageError(TAKEN_DOWN_MEDIA_MESSAGE) };
       }
     } catch (error) {
-      console.error("Taken-down media check failed open", error);
+      console.error("Taken-down media check failed; upload blocked", error);
+      return { data: null, error: blockedImageError(MEDIA_CHECK_FAILED_MESSAGE) };
     }
     const ownsThisUpload = claimStoragePath(bucketId, path);
     const started = Date.now();
