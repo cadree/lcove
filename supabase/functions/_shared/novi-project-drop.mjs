@@ -239,6 +239,32 @@ export function sanitizeAiProjectDraft(value, input) {
   const fallback = parseProjectDrop(input);
   const draft = sanitizeProjectDraft(v, fallback);
   draft.links = fallback.links;
+  return boundAiDraft(draft, fallback);
+}
+
+// An AI draft is a suggestion the creative reviews, so absurd numbers are dropped
+// instead of shown. Values the creative typed into their notes still win.
+export const AI_DRAFT_CAPS = { money: 250000, credits: 10000, slots: 50 };
+
+function boundAiDraft(draft, fallback) {
+  const sane = (n, max) => typeof n === 'number' && n <= max;
+  if (draft.total_budget !== null && !sane(draft.total_budget, AI_DRAFT_CAPS.money)) {
+    const fromNotes = fallback.project_type === "volunteer" ? null : fallback.total_budget;
+    draft.total_budget = fromNotes !== null && sane(fromNotes, AI_DRAFT_CAPS.money) ? fromNotes : (draft.project_type === 'volunteer' ? 0 : null);
+    if (draft.project_type !== 'volunteer') {
+      draft.budget_range = draft.total_budget ? budgetRangeFor(draft.total_budget, draft.project_type) : '';
+    }
+  }
+  draft.roles = draft.roles.map((role) => {
+    const noted = fallback.roles.find((r) => r.role_name.toLowerCase() === role.role_name.toLowerCase());
+    const pickNoted = (key, max) => (noted && sane(noted[key], max) ? noted[key] : 0);
+    return {
+      ...role,
+      payout_amount: sane(role.payout_amount, AI_DRAFT_CAPS.money) ? role.payout_amount : pickNoted('payout_amount', AI_DRAFT_CAPS.money),
+      credit_amount: sane(role.credit_amount, AI_DRAFT_CAPS.credits) ? role.credit_amount : pickNoted('credit_amount', AI_DRAFT_CAPS.credits),
+      slots_available: sane(role.slots_available, AI_DRAFT_CAPS.slots) ? role.slots_available : Math.max(1, pickNoted('slots_available', AI_DRAFT_CAPS.slots)),
+    };
+  });
   return draft;
 }
 

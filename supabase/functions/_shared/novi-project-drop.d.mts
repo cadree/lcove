@@ -49,6 +49,7 @@ export function dropInputError(value: unknown): string | null;
 export function normalizeDropInput(value: unknown): NoviDropInput;
 export function budgetRangeFor(amount: number | null, projectType?: NoviProjectDraft["project_type"]): string;
 export function sanitizeProjectDraft(value: unknown, fallback?: NoviProjectDraft | null): NoviProjectDraft;
+export const AI_DRAFT_CAPS: { money: number; credits: number; slots: number };
 export function sanitizeAiProjectDraft(value: unknown, input: Partial<NoviDropInput> | string): NoviProjectDraft | null;
 export function parseProjectDrop(input: Partial<NoviDropInput> | string, now?: Date): NoviProjectDraft;
 export const NOVI_DRAFT_SCHEMA: Record<string, unknown>;

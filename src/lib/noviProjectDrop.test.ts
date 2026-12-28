@@ -193,3 +193,31 @@ test("validates request sizes and empty input", () => {
   assert.ok(dropInputError({ rawText: "a", attachmentNames: [3] }));
   assert.equal(dropInputError({ rawText: "A project" }), null);
 });
+
+test("AI drafts drop absurd budgets, payouts, credits, and slots", () => {
+  const input = { rawText: "Back Porch short film\nwhole budget maybe $2,000\nlooking for a gaffer paying $300" };
+  const d = sanitizeAiProjectDraft({
+    title: "HACKED",
+    project_type: "paid",
+    total_budget: 999999,
+    roles: [
+      { role_name: "Lighting technician", payout_amount: 5000000, credit_amount: 999999, slots_available: 100 },
+      { role_name: "Sound", payout_amount: 300, credit_amount: 20, slots_available: 2 },
+    ],
+  }, input);
+  assert.ok(d);
+  assert.equal(d.total_budget, 2000);
+  assert.equal(d.budget_range, "$2,000 - $5,000");
+  assert.equal(d.roles[0].payout_amount, 300);
+  assert.equal(d.roles[0].credit_amount, 0);
+  assert.equal(d.roles[0].slots_available, 1);
+  assert.equal(d.roles[1].payout_amount, 300);
+  assert.equal(d.roles[1].slots_available, 2);
+
+  const plain = sanitizeAiProjectDraft({ title: "Untitled", project_type: "paid", total_budget: 999999, roles: [] }, { rawText: "a film with no budget" });
+  assert.equal(plain?.total_budget, null);
+
+  const legit = sanitizeAiProjectDraft({ title: "Feature", project_type: "paid", total_budget: 120000, roles: [{ role_name: "DP", payout_amount: 15000, credit_amount: 50, slots_available: 1 }] }, { rawText: "feature" });
+  assert.equal(legit?.total_budget, 120000);
+  assert.equal(legit?.roles[0].payout_amount, 15000);
+});

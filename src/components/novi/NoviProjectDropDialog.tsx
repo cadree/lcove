@@ -282,7 +282,30 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
         attachments.push({ file_url: link.url, file_name: link.name, file_type: link.type, file_size: null });
       }
 
-      const project = await new Promise<{ id: string }>((resolve, reject) => {
+      // If saving roles fails after the project row exists, remove that half-posted
+      // project so tapping Post again doesn't leave a duplicate behind.
+      const attemptStart = new Date(Date.now() - 5_000).toISOString();
+      const wantedRoles = d.roles.filter((r) => r.role_name.trim()).length;
+      const discardHalfPosted = async () => {
+        if (!wantedRoles) return;
+        try {
+          const { data: recent } = await supabase.from("projects").select("id")
+            .eq("creator_id", user.id).eq("title", d.title).gte("created_at", attemptStart);
+          for (const row of recent ?? []) {
+            const { count } = await supabase.from("project_roles")
+              .select("id", { count: "exact", head: true }).eq("project_id", row.id);
+            if ((count ?? 0) < wantedRoles) {
+              await supabase.from("projects").delete().eq("id", row.id).eq("creator_id", user.id);
+            }
+          }
+        } catch {
+          // Leave the error message to the caller; nothing else to recover here.
+        }
+      };
+
+      let project: { id: string };
+      try {
+        project = await new Promise<{ id: string }>((resolve, reject) => {
         createProject({
           title: d.title,
           description: d.description,
@@ -312,13 +335,17 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
             { title: "Final Delivery", phase: "final_delivery" },
           ],
         }, { onSuccess: (p) => resolve(p), onError: (e) => reject(e) });
-      });
+        });
+      } catch (createError) {
+        await discardHalfPosted();
+        throw createError;
+      }
 
       if (attachments.length) {
         try {
-          const { error: attachmentError } = await supabase.from("project_attachments").insert(
-            attachments.map((a) => ({ project_id: project.id, uploaded_by: user.id, ...a })),
-          );
+          const rows = attachments.map((a) => ({ project_id: project.id, uploaded_by: user.id, ...a }));
+          let { error: attachmentError } = await supabase.from("project_attachments").insert(rows);
+          if (attachmentError) ({ error: attachmentError } = await supabase.from("project_attachments").insert(rows));
           if (attachmentError) throw attachmentError;
         } catch {
           toast.error("Your project was posted, but its attachments couldn't be saved. Add them from the project page.");
