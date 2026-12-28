@@ -7,6 +7,7 @@ import { ExploreBrowse } from "@/components/explore/ExploreBrowse";
 import { PeopleDiscovery } from "@/components/people/PeopleDiscovery";
 import { OpenCallsNearby } from "@/components/openCalls/OpenCallsNearby";
 import { QuestCard } from "@/components/novi/QuestCard";
+import { NoviProjectDropEntry } from "@/components/novi/NoviProjectDropEntry";
 import { Input } from "@/components/ui/input";
 import { useNoviQuests } from "@/hooks/useNoviQuests";
 import { homeQuestCard } from "@/lib/noviQuests";
@@ -86,6 +87,9 @@ const Explore = () => {
           ))}
         </nav>
 
+        {section === "people" && params.get("welcome") === "1" && !query && (
+          <NoviProjectDropEntry variant="onboarding" />
+        )}
         {(section === "for-you" || section === "people") && (
           <PeopleDiscovery query={query} />
         )}

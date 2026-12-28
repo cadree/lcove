@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Sparkles, ArrowRight } from 'lucide-react';
+import { NoviProjectDropEntry } from "@/components/novi/NoviProjectDropEntry";
 
 interface Props {
   accessLevel: 'level_1' | 'level_2' | 'level_3' | null;
@@ -67,6 +68,7 @@ const OnboardingCompletion = ({ accessLevel }: Props) => {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.8 }}
           >
+            <NoviProjectDropEntry variant="onboarding" />
             <Button
               onClick={() => navigate('/feed')}
               className="h-14 px-8 text-lg bg-primary hover:bg-primary/90 glow-pink"
