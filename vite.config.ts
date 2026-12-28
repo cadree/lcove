@@ -186,6 +186,13 @@ export default defineConfig(() => ({
   build: {
     rollupOptions: {
       output: {
+        // Cloudflare cached an HTML fallback for the previous main stylesheet.
+        assetFileNames(asset) {
+          const name = asset.names?.[0] ?? "";
+          return name.endsWith(".css")
+            ? "assets/[name]-[hash]-r2[extname]"
+            : "assets/[name]-[hash][extname]";
+        },
         // A lazy route's chart/editor chunk must not be hoisted onto the entry.
         hoistTransitiveImports: false,
         manualChunks(id, { getModuleInfo }) {
