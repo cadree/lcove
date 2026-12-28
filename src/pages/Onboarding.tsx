@@ -281,7 +281,8 @@ const Onboarding = () => {
         onboarding_completed: true,
         mindset_level: level,
         onboarding_level: level,
-        access_status: 'pending',
+        // Members who are already active keep their access when finishing onboarding.
+        access_status: profile?.access_status === 'active' ? 'active' : 'pending',
         onboarding_score: score,
         passed_exam: passedExam,
       });
@@ -290,8 +291,9 @@ const Onboarding = () => {
       clearQuizSeed(window.sessionStorage);
       clearOnboardingDraft(window.localStorage, user.id);
 
-      // A human still has to approve access. The pending screen is the next step.
-      navigate(takeEventReturn() || '/pending', { replace: true });
+      // New applicants still need approval; existing active members keep their access.
+      const nextPath = profile?.access_status === 'active' ? '/welcome' : '/pending';
+      navigate(takeEventReturn() || nextPath, { replace: true });
     } catch (error) {
       console.error('Error saving onboarding data:', error);
       saveErrorToast.current = toast({

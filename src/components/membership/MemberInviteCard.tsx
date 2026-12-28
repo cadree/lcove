@@ -29,8 +29,8 @@ export function MemberInviteCard({ mode }: Props) {
     setFailure("");
     callRpc<string>("get_my_member_referral_code")
       .then((value) => { if (!cancelled) setCode(value); })
-      .catch((error: unknown) => {
-        if (!cancelled) setFailure(error instanceof Error ? error.message : "Your invitation link is unavailable.");
+      .catch(() => {
+        if (!cancelled) setFailure("Your invitation link couldn't be loaded. Please try again.");
       })
       .finally(() => { if (!cancelled) setBusy(false); });
     return () => { cancelled = true; };
@@ -157,7 +157,7 @@ export function MemberInviteCard({ mode }: Props) {
         <Button type="button" variant="outline" className="mt-4 min-h-11"
           onClick={() => { setFailure(""); setBusy(true);
             callRpc<string>("get_my_member_referral_code")
-              .then(setCode).catch((error: unknown) => setFailure(error instanceof Error ? error.message : "Could not load invites"))
+              .then(setCode).catch(() => setFailure("Your invitation link couldn't be loaded. Please try again."))
               .finally(() => setBusy(false)); }}>
           Retry invitations
         </Button>

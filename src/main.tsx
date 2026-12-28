@@ -17,8 +17,12 @@ import { startPushTapListener } from "@/lib/pushTap";
 import { notifyLiveUpdateReady } from "@/lib/liveUpdates";
 import { isIosApp } from "@/lib/platform";
 import { markInsetWebView } from "@/lib/webViewInset";
+import { installClientErrorReporting } from "@/lib/clientErrors";
 
 // Ether Application Bootstrap - v2
+
+// First, so an error during startup is reported too.
+installClientErrorReporting();
 
 // One top safe-area only: drop the CSS copy when iOS already insets the WebView.
 markInsetWebView(isIosApp());

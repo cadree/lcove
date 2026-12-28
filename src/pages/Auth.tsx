@@ -1022,10 +1022,12 @@ const Auth = () => {
                 >
                   {mode === 'login' || mode === 'confirmed-signin' ? (
                     <>
-                      Don&apos;t have an account? Use the Join tab above.{" "}
-                      <Link to="/privacy" className="text-primary underline">Privacy</Link>
-                      {" · "}
-                      <Link to="/terms" className="text-primary underline">Terms</Link>
+                      Don&apos;t have an account? Use the Join tab above.
+                      <span className="mt-2 block">
+                        <Link to="/privacy" className="text-primary underline">Privacy</Link>
+                        {" · "}
+                        <Link to="/terms" className="text-primary underline">Terms</Link>
+                      </span>
                     </>
                   ) : (
                     <>

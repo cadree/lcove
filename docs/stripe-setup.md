@@ -55,6 +55,9 @@ If any name is unset, membership checkout, the customer portal, and a subscripti
    - `customer.subscription.updated`
    - `customer.subscription.deleted`
    - `charge.refunded`
+   - `charge.dispute.created`
+   - `charge.dispute.closed`
+   - `transfer.reversed`
 6. Open the endpoint, reveal the signing secret, and save it as the GitHub Actions secret `STRIPE_WEBHOOK_SECRET`. Run the "Deploy Supabase functions" workflow so it is copied onto the project. The click path is in `docs/deploy-ether-prod.md`. Do not paste the secret into git or chat.
 7. Send a test event from the Stripe dashboard only after the secret is saved. Do not use the live account from a development machine.
 
@@ -101,3 +104,10 @@ Sellers arrange their own shipping. Checkout adds the amount the seller entered 
 The iOS app does not open Stripe for memberships, exclusive music, or store card checkout. Physical goods can show a text link to the Ether website. Credits already on the account can still be spent.
 
 Donations and membership checkout stay off on iOS unless StoreKit reports the USA storefront, in which case they open Safari. `IOS_DONATIONS_ENABLED` stays `false`. Exclusive music, paid films, and live card gifts stay hidden on every storefront. See `docs/ios-release.md`.
+
+## Disputes and reversed transfers
+
+Apply `supabase/migrations/20261227020000_email_and_payment_webhook_events.sql` before deploying the webhook.
+Stripe disputes and reversed creator transfers are stored in `public.stripe_payment_issues` for manual review.
+Only service-role functions and admins can read this table. A fully reversed transfer marks its payout as failed.
+Credits are not restored automatically, and no notification is sent.

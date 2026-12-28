@@ -39,10 +39,10 @@ export function ProfileOpenTo({ userId, isOwner }: { userId: string; isOwner: bo
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="flex min-h-11 w-full items-center gap-2 rounded-2xl border border-dashed border-border px-3 text-left text-sm text-muted-foreground"
+          className="flex min-h-11 w-full items-center gap-2 rounded-2xl border border-dashed border-border px-3 py-2 text-left text-sm leading-5 text-muted-foreground"
         >
           <Plus className="h-4 w-4 shrink-0" />
-          {expired ? "Your “open to” tags expired. Tap to renew them." : "Add what you're open to: shoots, collabs, paid gigs…"}
+          <span className="min-w-0 break-words">{expired ? "Your “open to” tags expired. Tap to renew them." : "Add what you're open to: shoots, collabs, paid gigs…"}</span>
         </button>
       ) : null}
       {isOwner && <OpenToSheet open={editing} onOpenChange={setEditing} userId={userId} row={row.data ?? null} />}

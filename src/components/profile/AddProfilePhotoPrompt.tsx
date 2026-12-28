@@ -44,17 +44,17 @@ export function AddProfilePhotoPrompt({ profile, userId, className }: AddProfile
   };
 
   return (
-    <div className={`file-panel flex items-center gap-3 px-4 py-3 ${className ?? ""}`}>
+    <div className={`file-panel flex items-center gap-3 px-4 py-3 max-[359px]:flex-wrap ${className ?? ""}`}>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-background/60">
         {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5 text-muted-foreground" />}
       </span>
-      <p className="min-w-0 flex-1 font-body text-sm font-medium text-foreground">
+      <p className="min-w-0 flex-1 max-[359px]:basis-[calc(100%-3.25rem)] font-body text-sm font-medium text-foreground">
         {MISSING_PHOTO_PROMPT}
       </p>
       <Button
         type="button"
         size="sm"
-        className="min-h-11 shrink-0"
+        className="min-h-11 shrink-0 max-[359px]:w-full"
         disabled={uploading}
         onClick={() => inputRef.current?.click()}
       >

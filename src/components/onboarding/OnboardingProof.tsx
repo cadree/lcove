@@ -42,7 +42,7 @@ export default function OnboardingProof({ socialProfile, website, verifiedEmail,
   return (
     <div className="min-h-[100dvh] bg-background px-6 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-10">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-        className="mx-auto w-full max-w-lg">
+        className="mx-auto w-full min-w-0 max-w-lg">
         <p className="mb-2 text-sm font-medium text-primary">Step 4 of 5</p>
         <h1 className="font-display text-3xl text-foreground md:text-4xl">Show us your work</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -52,8 +52,8 @@ export default function OnboardingProof({ socialProfile, website, verifiedEmail,
 
         <form onSubmit={continueToOath} className="mt-8 space-y-5">
           <div className="space-y-2">
-            <Label htmlFor="application-social" className="flex items-center gap-2">
-              <Instagram className="h-4 w-4" /> Social media profile (optional if you add a website)
+            <Label htmlFor="application-social" className="flex items-center gap-2 leading-snug">
+              <Instagram className="h-4 w-4 shrink-0" /> Social media profile (optional if you add a website)
             </Label>
             <Input id="application-social" type="text" inputMode="url" autoCapitalize="none"
               autoComplete="username" placeholder="@yourname or instagram.com/yourname"
@@ -65,8 +65,8 @@ export default function OnboardingProof({ socialProfile, website, verifiedEmail,
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="application-website" className="flex items-center gap-2">
-              <Globe2 className="h-4 w-4" /> Website or portfolio (optional if you add a social profile)
+            <Label htmlFor="application-website" className="flex items-center gap-2 leading-snug">
+              <Globe2 className="h-4 w-4 shrink-0" /> Website or portfolio (optional if you add a social profile)
             </Label>
             <Input id="application-website" type="text" inputMode="url" autoCapitalize="none"
               autoComplete="url" placeholder="https://yourportfolio.com"
@@ -86,11 +86,11 @@ export default function OnboardingProof({ socialProfile, website, verifiedEmail,
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-          <div className="flex items-center gap-3 pt-3">
+          <div className="flex items-center gap-3 pt-3 max-[359px]:flex-col-reverse max-[359px]:items-stretch">
             <Button type="button" variant="outline" className="h-12" onClick={onBack}>
               <ArrowLeft className="mr-1 h-4 w-4" /> Back
             </Button>
-            <Button type="submit" className="h-12 flex-1">
+            <Button type="submit" className="h-12 flex-1 max-[359px]:w-full max-[359px]:flex-none">
               Continue to oath <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </div>

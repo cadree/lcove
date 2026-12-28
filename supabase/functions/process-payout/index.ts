@@ -167,7 +167,7 @@ serve(async (req) => {
         status: "completed",
         stripe_transfer_id: transfer.id,
         completed_at: new Date().toISOString(),
-      }).eq("id", payout.id);
+      }).eq("id", payout.id).neq("status", "failed");
 
       logStep("Credit payout completed", { payoutId: payout.id, transferId: transfer.id });
 

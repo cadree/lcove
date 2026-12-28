@@ -66,9 +66,9 @@ interface ProfileHeaderProps {
   creditBalance?: number | null;
 }
 
-const statCell = "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center px-1 py-1.5 text-center";
+const statCell = "flex min-h-11 min-w-0 flex-1 basis-0 flex-col items-center justify-center px-1 py-1.5 text-center";
 const statValue = "block font-body text-[17px] font-extrabold leading-tight text-foreground tabular-nums";
-const statLabel = "mono-label text-[8px] text-muted-foreground";
+const statLabel = "mono-label max-w-full text-[8px] text-muted-foreground max-[359px]:tracking-[0.04em]";
 
 export function ProfileHeader({
   displayName,

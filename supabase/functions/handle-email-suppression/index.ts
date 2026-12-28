@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { requireInternalSecret } from '../_shared/require-caller.ts'
 
-// Internal suppression writer. Resend bounce webhooks are not connected.
+// Internal suppression writer. Signed Resend events are handled by resend-webhook.
 // Callers POST JSON with header x-internal-secret:
 //   { email, reason: "bounce" | "complaint" | "unsubscribe", message_id?, metadata? }
 

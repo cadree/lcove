@@ -55,6 +55,11 @@ export async function applyStripeEvent(event, db) {
     case "customer.subscription.deleted":
       await db.syncSubscription(event.data.object, event.type);
       return;
+    case "charge.dispute.created":
+    case "charge.dispute.closed":
+    case "transfer.reversed":
+      await db.recordPaymentIssue(event);
+      return;
     case "charge.refunded":
       await db.markChargeRefunded(event.data.object);
       return;
@@ -684,6 +689,67 @@ export function createSupabaseStripeDb(supabase, stripe) {
           .eq("stripe_subscription_id", sub.id);
         throwIf(error);
       }
+    },
+
+    async recordPaymentIssue(event) {
+      const obj = event.data.object;
+      const dispute = event.type === "charge.dispute.created" || event.type === "charge.dispute.closed";
+      const paymentIntentId = dispute ? idOf(obj.payment_intent) : null;
+      const chargeId = dispute ? idOf(obj.charge) : null;
+      const sessionIds = [];
+      let invoiceIds = [];
+      const subscriptionIds = [];
+
+      if (dispute) {
+        if (paymentIntentId && typeof stripe?.checkout?.sessions?.list === "function") {
+          const sessions = await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 10 });
+          for (const session of sessions?.data || []) {
+            if (session.id) sessionIds.push(session.id);
+            const sub = idOf(session.subscription);
+            if (sub) subscriptionIds.push(sub);
+          }
+        }
+        invoiceIds = await invoiceIdsForPaymentIntent(stripe, paymentIntentId);
+        for (const invoiceId of invoiceIds) {
+          const invoice = await stripe.invoices.retrieve(invoiceId);
+          const sub = invoiceSubscriptionId(invoice);
+          if (sub) subscriptionIds.push(sub);
+        }
+      }
+
+      // Keep only the fields needed for review, not customer or dispute evidence.
+      const minimal = dispute
+        ? {
+            id: obj.id,
+            amount: obj.amount,
+            currency: obj.currency,
+            status: obj.status,
+            reason: obj.reason,
+            evidence_details: { due_by: obj.evidence_details?.due_by ?? null },
+          }
+        : {
+            id: obj.id,
+            amount: obj.amount,
+            amount_reversed: obj.amount_reversed,
+            reversed: obj.reversed,
+            currency: obj.currency,
+            metadata: { payout_id: obj.metadata?.payout_id ?? null },
+          };
+      const { error } = await supabase.rpc("record_stripe_payment_issue", {
+        p_event: {
+          id: event.id,
+          type: event.type,
+          created: event.created,
+          livemode: event.livemode === true,
+          data: { object: minimal },
+          payment_intent_id: paymentIntentId,
+          charge_id: chargeId,
+          session_ids: sessionIds,
+          invoice_ids: invoiceIds,
+          subscription_ids: [...new Set(subscriptionIds)],
+        },
+      });
+      throwIf(error);
     },
 
     async markChargeRefunded(charge) {
