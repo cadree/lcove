@@ -264,3 +264,6 @@ verify_jwt = false
 # Public crash reports from the app, including signed-out visitors. Size, rate and alert caps are enforced in the function and database.
 [functions.report-client-error]
 verify_jwt = false
+
+[functions.novi-parse-project]
+verify_jwt = true

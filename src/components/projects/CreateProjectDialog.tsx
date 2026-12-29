@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { canCreateProject, createPayHint, filledProjectExtras } from '@/lib/projectCreate';
 import { milestonesForInsert, roleCreditAmount } from '@/lib/projectCollaborations';
+import type { NoviProjectDraft } from '@/lib/noviProjectDrop';
 import { ItemListField, XpExplainer } from '@/components/projects/ItemListField';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
@@ -60,57 +61,69 @@ const DEFAULT_PHASES = [
   { title: 'Final Delivery', phase: 'final_delivery' },
 ];
 
+export interface CreateProjectInitialDraft {
+  draft: NoviProjectDraft;
+  media: { file: File; name: string; type: string }[];
+  isPrivate?: boolean;
+}
+
 interface CreateProjectDialogProps {
   children?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  initialDraft?: CreateProjectInitialDraft;
 }
 
 export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
   children,
   open: controlledOpen,
-  onOpenChange: controlledOnOpenChange
+  onOpenChange: controlledOnOpenChange,
+  initialDraft
 }) => {
   const { createProject, isCreating } = useProjects();
   const { user } = useAuth();
   const [internalOpen, setInternalOpen] = useState(false);
+  const initial = initialDraft?.draft;
 
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
   const setOpen = isControlled ? controlledOnOpenChange! : setInternalOpen;
 
   // Basic
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [projectType, setProjectType] = useState<ProjectType>('volunteer');
-  const [totalBudget, setTotalBudget] = useState('');
-  const [isPrivate, setIsPrivate] = useState(false);
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [projectType, setProjectType] = useState<ProjectType>(initial?.project_type ?? 'volunteer');
+  const [totalBudget, setTotalBudget] = useState(initial?.total_budget ? String(initial.total_budget) : '');
+  const [isPrivate, setIsPrivate] = useState(initialDraft?.isPrivate ?? false);
   const [hideFromCalendar, setHideFromCalendar] = useState(false);
-  const [listingType, setListingType] = useState<'project' | 'gig'>('project');
-  const [showMore, setShowMore] = useState(false);
+  const [listingType, setListingType] = useState<'project' | 'gig'>(initial?.listing_type ?? 'project');
+  const [showMore, setShowMore] = useState(Boolean(initial));
 
   // Expected outcome
-  const [selectedOutcomes, setSelectedOutcomes] = useState<string[]>([]);
+  const [selectedOutcomes, setSelectedOutcomes] = useState<string[]>(initial?.expected_outcomes ?? []);
 
   // Mood board
-  const [attachments, setAttachments] = useState<AttachmentInput[]>([]);
+  const [attachments, setAttachments] = useState<AttachmentInput[]>(() => initialDraft ? [
+    ...initialDraft.media.map(m => ({ ...m, preview: m.type === 'image' ? URL.createObjectURL(m.file) : undefined })),
+    ...initialDraft.draft.links.map(l => ({ url: l.url, name: l.name, type: l.type })),
+  ] : []);
   const [linkUrl, setLinkUrl] = useState('');
   const [isMoodboardPublic, setIsMoodboardPublic] = useState(false);
   const [isUploadingFiles, setIsUploadingFiles] = useState(false);
 
   // Budget & Resources
-  const [budgetRange, setBudgetRange] = useState('');
-  const [equipmentNeeded, setEquipmentNeeded] = useState('');
+  const [budgetRange, setBudgetRange] = useState(initial?.budget_range ?? '');
+  const [equipmentNeeded, setEquipmentNeeded] = useState(initial?.equipment_needed ?? '');
   const [locationSecured, setLocationSecured] = useState(false);
-  const [venue, setVenue] = useState('');
-  const [propsNeeded, setPropsNeeded] = useState('');
+  const [venue, setVenue] = useState(initial?.venue ?? '');
+  const [propsNeeded, setPropsNeeded] = useState(initial?.props_needed ?? '');
   const [sponsorshipNeeded, setSponsorshipNeeded] = useState(false);
   const [vendorsNeeded, setVendorsNeeded] = useState(false);
 
   // Timeline
-  const [startDate, setStartDate] = useState('');
+  const [startDate, setStartDate] = useState(initial?.start_date ?? '');
   const [startTime, setStartTime] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [endDate, setEndDate] = useState(initial?.end_date ?? '');
   const [endTime, setEndTime] = useState('');
 
   // Milestones
@@ -119,13 +132,13 @@ export const CreateProjectDialog: React.FC<CreateProjectDialogProps> = ({
   );
 
   // Roles
-  const [roles, setRoles] = useState<RoleInput[]>([
+  const [roles, setRoles] = useState<RoleInput[]>(initial?.roles.length ? initial.roles : [
     { role_name: '', description: '', payout_amount: 0, credit_amount: 0, slots_available: 1 }
   ]);
   const [allowCustomRoles, setAllowCustomRoles] = useState(false);
 
   // Deliverables
-  const [deliverables, setDeliverables] = useState<DeliverableInput[]>([
+  const [deliverables, setDeliverables] = useState<DeliverableInput[]>(initial?.deliverables.length ? initial.deliverables : [
     { type: '', publish_date: '', publish_location: '' }
   ]);
 

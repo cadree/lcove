@@ -54,8 +54,12 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Ether uses the camera to take photos and videos for your stories and posts, to go live, and to scan event check-in codes.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Ether checks hashed contact identifiers to show which creatives from your circle are already on Ether and help you invite friends. Your address book is never uploaded or stored.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Ether uses the microphone to record sound for your videos and stories, and so people can hear you when you go live.</string>
+	<string>Ether uses the microphone for voice input when filling out your profile or searching, to record sound for your videos and stories, and so people can hear you when you go live.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Ether uses speech recognition so you can speak your profile details and search by voice instead of typing.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Ether uses your photo library so you can choose photos and videos for your posts, stories, messages, events, and profile.</string>
 	<!-- iOS has no usage-description key for notifications. The system permission

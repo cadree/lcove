@@ -32,6 +32,8 @@
     "test:application-push": "node --test scripts/member-application-push.test.mjs scripts/admin-application-push-db.test.mjs scripts/member-approval-push.test.mjs scripts/member-approval-push-db.test.mjs"
   },
   "dependencies": {
+    "@capacitor-community/contacts": "^8.0.0",
+    "@capacitor-community/speech-recognition": "^8.0.0",
     "@capacitor/android": "^8.0.1",
     "@capacitor/app": "^8.0.0",
     "@capacitor/cli": "^8.0.1",

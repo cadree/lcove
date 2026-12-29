@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useAuth } from '@/contexts/AuthContext';
 import { identityFromMetadata } from '@/lib/pendingSignup';
 import { displayNameError, prefillName } from '@/lib/displayName';
@@ -12,6 +12,9 @@ import OnboardingPassions from '@/components/onboarding/OnboardingPassions';
 import OnboardingCity from '@/components/onboarding/OnboardingCity';
 import OnboardingPledge from '@/components/onboarding/OnboardingPledge';
 import OnboardingProof from '@/components/onboarding/OnboardingProof';
+import { LiveProfileCard } from '@/components/onboarding/LiveProfileCard';
+import { parseVoiceProfileIntro } from '@/lib/voiceProfileParse';
+import { resolveCity } from '@/lib/cities';
 import { applicantLinksError, storedApplicantLink } from '@/lib/applicantLinks';
 import { buildUserPassionInserts } from '@/lib/onboardingPassions';
 import { memberOfError, normalizeMemberOf } from '@/lib/etherId';
@@ -45,6 +48,7 @@ const Onboarding = () => {
   const { toast } = useToast();
 
   const [currentStep, setCurrentStep] = useState(0);
+  const reduceMotion = useReducedMotion();
   // The photo stays in memory (drafts are text only) and uploads when onboarding finishes.
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -305,6 +309,44 @@ const Onboarding = () => {
     }
   };
 
+  const handleVoiceIntro = (transcript: string) => {
+    const parsed = parseVoiceProfileIntro(transcript);
+    const updates: Partial<OnboardingData> = {};
+    const filled: string[] = [];
+    if (parsed.displayName && !(profile?.display_name || identityFromMetadata(user?.user_metadata).displayName || '').trim()) {
+      updates.displayName = parsed.displayName;
+      filled.push('name');
+    }
+    if (parsed.memberOf) {
+      updates.memberOf = parsed.memberOf;
+      filled.push('collective');
+    }
+    if (parsed.passions.length > 0) {
+      const merged = Array.from(new Set([...data.passions, ...parsed.passions])).slice(0, 6);
+      updates.passions = merged;
+      filled.push(parsed.passions.length === 1 ? 'passion' : 'passions');
+    }
+    if (parsed.city) {
+      const resolved = resolveCity(parsed.city);
+      updates.city = resolved.city_display || parsed.city;
+      updates.cityDisplay = resolved.city_display || parsed.city;
+      updates.cityKey = resolved.city_key;
+      filled.push('city');
+    }
+    if (filled.length > 0) {
+      updateData(updates);
+      toast({
+        title: 'Profile updated from voice',
+        description: `Filled ${filled.join(', ')} — review or edit anytime.`,
+      });
+    } else {
+      toast({
+        title: 'Heard you',
+        description: 'Try saying something like "I\'m Maya, a photographer in Atlanta."',
+      });
+    }
+  };
+
   const updateData = (updates: Partial<OnboardingData>) => {
     setData(prev => ({ ...prev, ...updates }));
   };
@@ -335,6 +377,7 @@ const Onboarding = () => {
       nameLocked={Boolean((profile?.display_name || identityFromMetadata(user?.user_metadata).displayName || '').trim())}
       avatarPreview={avatarPreview}
       onAvatar={setAvatarFile}
+      onVoiceIntro={handleVoiceIntro}
     />,
     <OnboardingPassions key="passions" data={data} updateData={updateData} onNext={nextStep} onBack={prevStep} />,
     <OnboardingCity key="city" data={data} updateData={updateData} onNext={nextStep} onBack={prevStep} />,
@@ -344,15 +387,54 @@ const Onboarding = () => {
     <OnboardingPledge key="pledge" onComplete={() => void handleComplete()} onBack={prevStep} submitting={saving} />,
   ];
 
+  const stepLabels = [
+    'Your identity',
+    'Your craft',
+    'Your city',
+    'Your work',
+    'The oath',
+  ];
+  const stepEncouragements = [
+    data.displayName.trim()
+      ? `Looking sharp, ${data.displayName.trim()}. Add your photo to make it real.`
+      : 'Watch your ETHER pass come alive as you fill it in.',
+    data.passions.length > 0
+      ? `${data.passions.length} ${data.passions.length === 1 ? 'craft' : 'crafts'} added — your people will find you by these.`
+      : 'Pick what lights you up. You can change these anytime.',
+    data.city.trim()
+      ? `${data.city.trim()} locked in — local creatives will show up first.`
+      : 'Drop your city so local collaborators can find you.',
+    data.socialProfile.trim() || data.website.trim()
+      ? 'Link ready for human review. One step left.'
+      : 'One link is enough so our team can see your craft.',
+    '',
+  ];
+
   return (
     <div className="min-h-screen bg-background">
+      {currentStep < 4 && (
+        <div className="mx-auto w-full max-w-2xl px-4 pt-4 sm:px-6">
+          <LiveProfileCard
+            compact
+            displayName={data.displayName}
+            memberOf={data.memberOf}
+            city={data.cityDisplay || data.city}
+            passions={data.passions}
+            avatarPreview={avatarPreview || profile?.avatar_url || null}
+            step={currentStep + 1}
+            totalSteps={5}
+            stepLabel={stepLabels[currentStep]}
+            encouragement={stepEncouragements[currentStep]}
+          />
+        </div>
+      )}
       <AnimatePresence mode="wait">
         <motion.div
           key={currentStep}
-          initial={{ opacity: 0, x: 20 }}
+          initial={reduceMotion ? false : { opacity: 0, x: 18 }}
           animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.3 }}
+          exit={reduceMotion ? { opacity: 1 } : { opacity: 0, x: -18 }}
+          transition={{ duration: reduceMotion ? 0 : 0.25 }}
         >
           {steps[currentStep]}
         </motion.div>

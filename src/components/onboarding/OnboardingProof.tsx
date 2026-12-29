@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Globe2, Instagram } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { VoiceMicButton } from '@/components/ui/VoiceMicButton';
+import { normalizeSpokenHandle } from '@/lib/voiceProfileParse';
 import { Label } from '@/components/ui/label';
 import { applicantLinksError, storedApplicantLink } from '@/lib/applicantLinks';
 
@@ -55,12 +57,25 @@ export default function OnboardingProof({ socialProfile, website, verifiedEmail,
             <Label htmlFor="application-social" className="flex items-center gap-2 leading-snug">
               <Instagram className="h-4 w-4 shrink-0" /> Social media profile (optional if you add a website)
             </Label>
-            <Input id="application-social" type="text" inputMode="url" autoCapitalize="none"
-              autoComplete="username" placeholder="@yourname or instagram.com/yourname"
-              value={social} maxLength={500}
-              onChange={(event) => { setSocial(event.target.value); updateLinks({ socialProfile: event.target.value, website: site }); setError(''); }}
-              className="h-12" aria-invalid={Boolean(error) || undefined}
-              aria-describedby="review-links-hint" />
+            <div className="relative">
+              <Input id="application-social" type="text" inputMode="url" autoCapitalize="none"
+                autoComplete="username" placeholder="@yourname or instagram.com/yourname"
+                value={social} maxLength={500}
+                onChange={(event) => { setSocial(event.target.value); updateLinks({ socialProfile: event.target.value, website: site }); setError(''); }}
+                className="h-12 pr-11" aria-invalid={Boolean(error) || undefined}
+                aria-describedby="review-links-hint" />
+              <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                <VoiceMicButton
+                  ariaLabel="Speak your social handle"
+                  onTranscript={(text) => {
+                    const normalized = normalizeSpokenHandle(text);
+                    setSocial(normalized);
+                    updateLinks({ socialProfile: normalized, website: site });
+                    setError('');
+                  }}
+                />
+              </div>
+            </div>
             <p className="text-xs text-muted-foreground">Instagram, TikTok, YouTube, LinkedIn, or another public creative profile. A handle or a full URL both work.</p>
           </div>
 
@@ -68,12 +83,25 @@ export default function OnboardingProof({ socialProfile, website, verifiedEmail,
             <Label htmlFor="application-website" className="flex items-center gap-2 leading-snug">
               <Globe2 className="h-4 w-4 shrink-0" /> Website or portfolio (optional if you add a social profile)
             </Label>
-            <Input id="application-website" type="text" inputMode="url" autoCapitalize="none"
-              autoComplete="url" placeholder="https://yourportfolio.com"
-              value={site} maxLength={500}
-              onChange={(event) => { setSite(event.target.value); updateLinks({ socialProfile: social, website: event.target.value }); setError(''); }}
-              className="h-12" aria-invalid={Boolean(error) || undefined}
-              aria-describedby="review-links-hint" />
+            <div className="relative">
+              <Input id="application-website" type="text" inputMode="url" autoCapitalize="none"
+                autoComplete="url" placeholder="https://yourportfolio.com"
+                value={site} maxLength={500}
+                onChange={(event) => { setSite(event.target.value); updateLinks({ socialProfile: social, website: event.target.value }); setError(''); }}
+                className="h-12 pr-11" aria-invalid={Boolean(error) || undefined}
+                aria-describedby="review-links-hint" />
+              <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                <VoiceMicButton
+                  ariaLabel="Speak your website URL"
+                  onTranscript={(text) => {
+                    const normalized = normalizeSpokenHandle(text);
+                    setSite(normalized);
+                    updateLinks({ socialProfile: social, website: normalized });
+                    setError('');
+                  }}
+                />
+              </div>
+            </div>
           </div>
 
           <p id="review-links-hint" className="text-sm text-muted-foreground">

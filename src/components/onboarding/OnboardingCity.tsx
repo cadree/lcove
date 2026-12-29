@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { VoiceMicButton } from '@/components/ui/VoiceMicButton';
 import { ArrowRight, ArrowLeft, MapPin, Check, X } from 'lucide-react';
 import { OnboardingData } from '@/pages/Onboarding';
 import { resolveCity, suggestCities } from '@/lib/cities';
@@ -124,10 +125,19 @@ const OnboardingCity = ({ data, updateData, onNext, onBack }: Props) => {
                   value={inputValue}
                   onChange={(e) => handleInputChange(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  className={`pl-12 h-14 text-lg bg-input border-border focus:border-primary ${
+                  className={`pl-12 pr-12 h-14 text-lg bg-input border-border focus:border-primary ${
                     isConfirmed && inputValue === confirmedCity ? 'border-primary/50' : ''
                   }`}
                 />
+                <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                  <VoiceMicButton
+                    ariaLabel="Speak your city"
+                    onTranscript={(text, isFinal) => {
+                      setInputValue(text);
+                      if (isFinal && text.trim().length >= 2) confirmCity(text);
+                    }}
+                  />
+                </div>
               </div>
               <Button
                 onClick={() => confirmCity(inputValue)}

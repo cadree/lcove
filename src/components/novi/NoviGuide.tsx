@@ -8,6 +8,7 @@ import { nextQuest, suggestedActions } from "@/lib/noviQuests";
 import { searchGuide } from "@/lib/noviGuide";
 import { NOVI_GUIDE_FALLBACK } from "@/content/noviGuide";
 import { XpMeter } from "@/components/novi/XpMeter";
+import { NoviProjectDropEntry } from "@/components/novi/NoviProjectDropEntry";
 
 function useWideScreen(): boolean {
   const [wide, setWide] = useState(() =>
@@ -90,6 +91,8 @@ export function NoviGuide({
             <XpMeter total={total} burstToken={burstToken} />
           </div>
         </section>
+
+        <NoviProjectDropEntry variant="novi" />
 
         <section className="mt-4">
           <p className="mono-label text-[8px] text-muted-foreground">Next</p>

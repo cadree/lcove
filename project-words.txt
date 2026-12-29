@@ -130,3 +130,8 @@ youtu
 nexttrack
 previoustrack
 seekto
+videography
+Videography
+podcaster
+nodot
+mayalin

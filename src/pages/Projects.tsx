@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ProjectCard } from '@/components/projects/ProjectCard';
 import { ProjectDetail } from '@/components/projects/ProjectDetail';
 import { CreateProjectDialog } from '@/components/projects/CreateProjectDialog';
+import { NoviProjectDropEntry } from "@/components/novi/NoviProjectDropEntry";
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -129,12 +130,15 @@ const Projects: React.FC = () => {
           tile="cyan"
           actions={
             user && (
+              <>
               <CreateProjectDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
                 <Button data-create-project onClick={() => setCreateDialogOpen(true)}>
                   <Plus className="h-4 w-4 mr-2" />
                   New Project
                 </Button>
               </CreateProjectDialog>
+              <NoviProjectDropEntry variant="projects" />
+              </>
             )
           }
           className="mb-8"

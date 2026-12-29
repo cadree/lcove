@@ -7,6 +7,7 @@ import { ArrowRight, ArrowLeft, Camera, User } from 'lucide-react';
 import { displayNameError, prefillName } from '@/lib/displayName';
 import { MEMBER_OF_HINT, MEMBER_OF_LIMIT, memberOfError, normalizeMemberOf } from '@/lib/etherId';
 import { ProfilePhotoInput } from '@/components/profile/ProfilePhotoInput';
+import { VoiceMicButton } from '@/components/ui/VoiceMicButton';
 import {
   ONBOARDING_PHOTO_HINT,
   ONBOARDING_PHOTO_REQUIRED,
@@ -25,9 +26,10 @@ interface Props {
   /** Photo chosen on this step, uploaded when onboarding finishes. Required to continue. */
   avatarPreview?: string | null;
   onAvatar?: (file: File | null) => void;
+  onVoiceIntro?: (transcript: string) => void;
 }
 
-const OnboardingName = ({ displayName, memberOf, updateName, updateMemberOf, onNext, onBack, nameLocked = false, avatarPreview, onAvatar }: Props) => {
+const OnboardingName = ({ displayName, memberOf, updateName, updateMemberOf, onNext, onBack, nameLocked = false, avatarPreview, onAvatar, onVoiceIntro }: Props) => {
   // A saved name that cannot pass validation (an email from AutoFill) stays
   // editable; locking it left Continue failing with no visible error.
   const locked = nameLocked && !displayNameError(displayName);
@@ -72,7 +74,7 @@ const OnboardingName = ({ displayName, memberOf, updateName, updateMemberOf, onN
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-gradient-to-br from-background via-background to-primary/5">
+    <div className="flex items-start justify-center px-4 py-6 sm:px-6 bg-gradient-to-br from-background via-background to-primary/5">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -92,9 +94,20 @@ const OnboardingName = ({ displayName, memberOf, updateName, updateMemberOf, onN
           <h1 className="font-display text-4xl md:text-5xl text-gradient-pink mb-3">
             What's your name?
           </h1>
-          <p className="text-muted-foreground text-lg">
+          <p className="text-muted-foreground text-base sm:text-lg">
             This is how other creators will see you
           </p>
+          {onVoiceIntro && (
+            <div className="mt-4 flex justify-center">
+              <VoiceMicButton
+                label="Speak your intro"
+                ariaLabel="Speak your name, craft, and city to fill your profile"
+                onTranscript={(text, isFinal) => {
+                  if (isFinal) onVoiceIntro(text);
+                }}
+              />
+            </div>
+          )}
         </motion.div>
 
         {/* Name Input */}
@@ -152,24 +165,37 @@ const OnboardingName = ({ displayName, memberOf, updateName, updateMemberOf, onN
             <Label htmlFor="displayName" className="text-base">
               Display Name
             </Label>
-            <Input
-              id="displayName"
-              type="text"
-              placeholder="Enter your name..."
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (error) setError('');
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleNext();
-              }}
-              className="h-14 text-lg bg-background/50"
-              maxLength={50}
-              autoFocus={!onAvatar}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? 'displayName-error' : 'displayName-hint'}
-            />
+            <div className="relative">
+              <Input
+                id="displayName"
+                type="text"
+                placeholder="Enter your name..."
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  updateName(e.target.value);
+                  if (error) setError('');
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleNext();
+                }}
+                className="h-14 pr-12 text-lg bg-background/50"
+                maxLength={50}
+                autoFocus={!onAvatar}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'displayName-error' : 'displayName-hint'}
+              />
+              <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                <VoiceMicButton
+                  ariaLabel="Speak your display name"
+                  onTranscript={(text) => {
+                    setName(text);
+                    updateName(text);
+                    if (error) setError('');
+                  }}
+                />
+              </div>
+            </div>
             {error && (
               <motion.p
                 id="displayName-error"
@@ -191,20 +217,33 @@ const OnboardingName = ({ displayName, memberOf, updateName, updateMemberOf, onN
             <Label htmlFor="memberOf" className="text-base">
               Member of
             </Label>
-            <Input
-              id="memberOf"
-              type="text"
-              placeholder="Your community or brand"
-              value={member}
-              maxLength={MEMBER_OF_LIMIT}
-              onChange={(e) => {
-                setMember(e.target.value);
-                if (memberError) setMemberError('');
-              }}
-              className="h-14 text-lg bg-background/50"
-              aria-invalid={memberError ? true : undefined}
-              aria-describedby={memberError ? 'memberOf-error' : 'memberOf-hint'}
-            />
+            <div className="relative">
+              <Input
+                id="memberOf"
+                type="text"
+                placeholder="Your community or brand"
+                value={member}
+                maxLength={MEMBER_OF_LIMIT}
+                onChange={(e) => {
+                  setMember(e.target.value);
+                  updateMemberOf(e.target.value);
+                  if (memberError) setMemberError('');
+                }}
+                className="h-14 pr-12 text-lg bg-background/50"
+                aria-invalid={memberError ? true : undefined}
+                aria-describedby={memberError ? 'memberOf-error' : 'memberOf-hint'}
+              />
+              <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                <VoiceMicButton
+                  ariaLabel="Speak your community or brand"
+                  onTranscript={(text) => {
+                    setMember(text);
+                    updateMemberOf(text);
+                    if (memberError) setMemberError('');
+                  }}
+                />
+              </div>
+            </div>
             {memberError && (
               <p id="memberOf-error" role="alert" className="text-destructive text-sm">
                 {memberError}
