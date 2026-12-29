@@ -106,6 +106,52 @@ export function mergeProjectLinks(...groups) {
   return out;
 }
 
+const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const NUMBER_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+
+function isoFromUtc(date) {
+  return date.toISOString().slice(0, 10);
+}
+function addDaysIso(isoDate, days) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return isoFromUtc(new Date(Date.UTC(y, m - 1, d + days)));
+}
+function weekdayIndex(isoDate) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** @returns {string} */
+export function validTimeZone(value) {
+  if (typeof value !== 'string' || !value || value.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(value)) return '';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value }).format(new Date());
+    return value;
+  } catch {
+    return '';
+  }
+}
+
+/** Calendar day of an instant in a timezone, as YYYY-MM-DD. */
+export function dateInTimeZone(now, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const get = (type) => parts.find((part) => part.type === type)?.value || '';
+  return validDate(get('year') + '-' + get('month') + '-' + get('day'));
+}
+
+/**
+ * The creative's local day. The client sends its local date and IANA timezone;
+ * anything missing or invalid falls back to America/New_York.
+ * @returns {{today: string, timeZone: string, weekday: string}}
+ */
+export function resolveDropClock(value, now = new Date()) {
+  const v = obj(value);
+  const timeZone = validTimeZone(v.timeZone) || 'America/New_York';
+  const today = validDate(typeof v.today === 'string' ? v.today : '') || dateInTimeZone(now, timeZone) || isoFromUtc(now);
+  const weekday = WEEKDAY_NAMES[weekdayIndex(today)];
+  return { today, timeZone, weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1) };
+}
+
 const URL_PATTERN = /(?:\b[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s<>"']+/gi;
 
 function trimUrl(s) {
@@ -223,7 +269,7 @@ export function sanitizeProjectDraft(value, fallback = null) {
 }
 
 /** AI may organize a draft, but only links supplied by the creative are attached. */
-export function sanitizeAiProjectDraft(value, input) {
+export function sanitizeAiProjectDraft(value, input, clock = null) {
   let v = value;
   if (typeof v === 'string') {
     if (v.length > 100000) return null;
@@ -236,10 +282,58 @@ export function sanitizeAiProjectDraft(value, input) {
     try { v = JSON.parse(cleaned.trim()); } catch { return null; }
   }
   if (!isObj(v) || typeof v.title !== 'string' || !v.title.trim()) return null;
-  const fallback = parseProjectDrop(input);
+  const fallback = parseProjectDrop(input, new Date(), clock);
   const draft = sanitizeProjectDraft(v, fallback);
   draft.links = fallback.links;
-  return boundAiDraft(draft, fallback);
+  const bounded = boundAiDraft(draft, fallback);
+  return reconcileAiDraft(bounded, fallback, input, clock);
+}
+
+const ROLE_ALIASES = new Map([
+  ['sound person', 'sound'], ['sound people', 'sound'], ['sound guy', 'sound'], ['sound designer', 'sound'],
+  ['sound engineer', 'sound'], ['sound recordist', 'sound'], ['sound tech', 'sound'], ['sound technician', 'sound'],
+  ['gaffer', 'lighting'], ['lighting technician', 'lighting'], ['lighting tech', 'lighting'],
+  ['mua', 'makeup'], ['makeup artist', 'makeup'], ['make-up artist', 'makeup'], ['make up artist', 'makeup'],
+  ['dp', 'camera-dp'], ['dop', 'camera-dp'], ['director of photography', 'camera-dp'], ['cinematographer', 'camera-dp'],
+  ['hair stylist', 'hair'], ['hairstylist', 'hair'],
+]);
+function roleKey(name) {
+  const clean = String(name || '').toLowerCase().replace(/[^a-z0-9 -]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (ROLE_ALIASES.has(clean)) return ROLE_ALIASES.get(clean);
+  const singular = clean.replace(/s$/, '');
+  return ROLE_ALIASES.get(singular) || singular;
+}
+
+// The model sometimes drops the second person in a list. When the notes plainly
+// name a role the draft left out, add it back from the notes.
+function reconcileAiDraft(draft, fallback, input, clock) {
+  const raw = typeof input === 'string' ? input : (isObj(input) && typeof input.rawText === 'string' ? input.rawText : '');
+  for (const role of fallback.roles) {
+    if (draft.roles.length >= 20) break;
+    const key = roleKey(role.role_name);
+    if (!draft.roles.some((r) => roleKey(r.role_name) === key)) draft.roles.push({ ...role });
+  }
+
+  const today = clock && validDate(clock.today) ? clock.today : null;
+  if (today) {
+    const relative = relativeDatesIn(raw, today);
+    const hasExplicit = datesIn(raw.replace(URL_PATTERN, ''), new Date(), today).some((d) => !d.relative);
+    if (relative.length && !hasExplicit) {
+      const resolved = relative.map((d) => d.date);
+      const start = fallback.start_date;
+      if (start && resolved.includes(start) && draft.start_date !== start) draft.start_date = start;
+      if (fallback.end_date && resolved.includes(fallback.end_date) && draft.start_date && fallback.end_date >= draft.start_date) {
+        if (draft.end_date !== fallback.end_date) draft.end_date = fallback.end_date;
+      }
+    } else {
+      if (!draft.start_date && fallback.start_date) draft.start_date = fallback.start_date;
+      if (!draft.end_date && fallback.end_date && (!draft.start_date || fallback.end_date >= draft.start_date)) draft.end_date = fallback.end_date;
+    }
+    if (draft.start_date && draft.end_date && draft.end_date < draft.start_date) draft.end_date = '';
+  } else {
+    if (!draft.start_date && fallback.start_date) draft.start_date = fallback.start_date;
+  }
+  return draft;
 }
 
 // An AI draft is a suggestion the creative reviews, so absurd numbers are dropped
@@ -286,9 +380,41 @@ const MONTH = '(?:January|Jan|February|Feb|March|Mar|April|Apr|May|June|Jun|July
 function iso(y, m, d) {
   return validDate(String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'));
 }
-function datesIn(text, now) {
+// Relative phrases resolve from the creative's local day:
+// - "this <weekday>", "coming <weekday>" and a bare weekday: the next occurrence,
+//   or today when today is that weekday.
+// - "next <weekday>": the same upcoming occurrence, except that when today is that
+//   weekday it means a week later.
+// - "in N days/weeks": N days or N*7 days after today. today/tomorrow/day after tomorrow as named.
+function relativeDatesIn(text, today) {
   const found = [];
-  const today = now.toISOString().slice(0, 10);
+  const re = /\b(?:(next|this|coming)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b|\b(today|tomorrow|day after tomorrow)\b|\bin\s+(\d{1,2}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(days?|weeks?)\b/gi;
+  let m;
+  while ((m = re.exec(text))) {
+    let date = '';
+    if (m[2]) {
+      const target = WEEKDAY_NAMES.indexOf(m[2].toLowerCase());
+      const qualifier = (m[1] || '').toLowerCase();
+      let delta = (target - weekdayIndex(today) + 7) % 7;
+      if (delta === 0 && qualifier === 'next') delta = 7;
+      date = addDaysIso(today, delta);
+    } else if (m[3]) {
+      const word = m[3].toLowerCase();
+      date = word === 'today' ? today : addDaysIso(today, word === 'tomorrow' ? 1 : 2);
+    } else if (m[4]) {
+      const n = NUMBER_WORDS[m[4].toLowerCase()] || Number(m[4]);
+      if (n >= 1 && n <= 60) date = addDaysIso(today, m[5].toLowerCase().startsWith('week') ? n * 7 : n);
+    }
+    if (date) found.push({ date, index: m.index, relative: true });
+  }
+  // "next week" on its own means seven days from today.
+  const nextWeek = /\bnext week\b/gi;
+  while ((m = nextWeek.exec(text))) found.push({ date: addDaysIso(today, 7), index: m.index, relative: true });
+  return found;
+}
+
+function datesIn(text, now, today = now.toISOString().slice(0, 10)) {
+  const found = [];
   const re = new RegExp(
     '\\b(\\d{4}-\\d{2}-\\d{2})\\b' +
     '|\\b(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4}|\\d{2})\\b' +
@@ -303,8 +429,8 @@ function datesIn(text, now) {
       const month = MONTHS.indexOf((m[5] || m[9]).slice(0, 3).toLowerCase()) + 1;
       const day = Number(m[6] || m[8]);
       const year = m[7] || m[10];
-      date = iso(year ? Number(year) : now.getUTCFullYear(), month, day);
-      if (!year && date && date < today) date = iso(now.getUTCFullYear() + 1, month, day);
+      date = iso(year ? Number(year) : Number(today.slice(0, 4)), month, day);
+      if (!year && date && date < today) date = iso(Number(today.slice(0, 4)) + 1, month, day);
     }
     if (date) found.push({ date, index: m.index });
   }
@@ -320,13 +446,24 @@ function datesIn(text, now) {
     if (start) first.date = start;
     if (end) found.push({ date: end, index: m.index + m[0].length - 1 });
   }
+  for (const rel of relativeDatesIn(text, today)) {
+    // Skip a weekday word that is part of an explicit date such as "Saturday, Feb 14".
+    if (found.some((d) => Math.abs(d.index - rel.index) <= 12)) continue;
+    found.push(rel);
+  }
   return found.sort((a, b) => a.index - b.index);
+}
+
+/** Relative date phrases in the notes, resolved against the creative's local day. */
+export function relativeDatesInNotes(text, today) {
+  return typeof text === 'string' ? relativeDatesIn(text, today) : [];
 }
 
 const ROLE_NAMES = [
   ['Creative director', 'creative directors?'], ['Art director', 'art directors?'],
   ['Cinematographer', 'cinematographers?|directors? of photography|DPs?'],
   ['Sound designer', 'sound designers?|sound engineers?|sound recordists?'],
+  ['Sound person', 'sound (?:person|people|persons|guy|guys|techs?|technicians?)'],
   ['Makeup artist', 'make-?up artists?|MUAs?'], ['Hair stylist', 'hair stylists?|hairstylists?'],
   ['Wardrobe stylist', 'wardrobe stylists?'], ['Set designer', 'set designers?'],
   ['Graphic designer', 'graphic designers?'], ['Fashion designer', 'fashion designers?'],
@@ -423,7 +560,8 @@ function shorten(text, max = 80) {
  * @param {Date} [now]
  * @returns {NoviProjectDraft}
  */
-export function parseProjectDrop(input, now = new Date()) {
+export function parseProjectDrop(input, now = new Date(), clock = null) {
+  const today = clock && validDate(clock.today) ? clock.today : now.toISOString().slice(0, 10);
   const data = normalizeDropInput(typeof input === 'string' ? { rawText: input } : input);
   const links = mergeProjectLinks(data.links, extractProjectLinks(data.rawText));
   const withoutUrls = data.rawText
@@ -487,7 +625,7 @@ export function parseProjectDrop(input, now = new Date()) {
   let start = '', end = '';
   const generalDates = [];
   for (const l of lines) {
-    const ds = datesIn(l, now);
+    const ds = datesIn(l, now, today);
     if (!ds.length) continue;
     if (/^(?:deliverables?|publish(?:ing)?|release|due)\b/i.test(l)) continue;
     if (/^(?:start(?:s| date)?|begin(?:s)?|starting)\b/i.test(l)) start = ds[0].date;
@@ -511,7 +649,7 @@ export function parseProjectDrop(input, now = new Date()) {
   const addDeliverables = (l, explicit) => {
     let types = DELIVERABLE_PATTERNS.filter(([, re]) => re.test(l)).map(([name]) => name);
     if (!types.length && explicit) types = ['Other'];
-    const ds = datesIn(l, now);
+    const ds = datesIn(l, now, today);
     const platforms = PLATFORMS.filter(([, re]) => re.test(l)).map(([name]) => name);
     for (const type of types) {
       if (!deliverables.some((d) => d.type === type)) {
@@ -581,3 +719,14 @@ export const NOVI_DRAFT_SCHEMA = objectSchema({
   }) },
   links: { type: 'array', items: objectSchema({ url: s(), name: s(), type: s({ enum: ['link', 'video'] }) }) },
 });
+
+/** Add roles the notes clearly name that a draft left out. */
+export function reconcileDraftRoles(draft, fallback) {
+  const roles = Array.isArray(draft.roles) ? [...draft.roles] : [];
+  for (const role of fallback?.roles || []) {
+    if (roles.length >= 20) break;
+    const key = roleKey(role.role_name);
+    if (!roles.some((r) => roleKey(r.role_name) === key)) roles.push({ ...role });
+  }
+  return { ...draft, roles };
+}

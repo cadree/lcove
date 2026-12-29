@@ -50,6 +50,16 @@ export function normalizeDropInput(value: unknown): NoviDropInput;
 export function budgetRangeFor(amount: number | null, projectType?: NoviProjectDraft["project_type"]): string;
 export function sanitizeProjectDraft(value: unknown, fallback?: NoviProjectDraft | null): NoviProjectDraft;
 export const AI_DRAFT_CAPS: { money: number; credits: number; slots: number };
-export function sanitizeAiProjectDraft(value: unknown, input: Partial<NoviDropInput> | string): NoviProjectDraft | null;
-export function parseProjectDrop(input: Partial<NoviDropInput> | string, now?: Date): NoviProjectDraft;
+export function sanitizeAiProjectDraft(value: unknown, input: Partial<NoviDropInput> | string, clock?: NoviDropClock | null): NoviProjectDraft | null;
+export function parseProjectDrop(input: Partial<NoviDropInput> | string, now?: Date, clock?: NoviDropClock | null): NoviProjectDraft;
 export const NOVI_DRAFT_SCHEMA: Record<string, unknown>;
+export interface NoviDropClock {
+  today: string;
+  timeZone: string;
+  weekday: string;
+}
+export function validTimeZone(value: unknown): string;
+export function dateInTimeZone(now: Date, timeZone: string): string;
+export function resolveDropClock(value: unknown, now?: Date): NoviDropClock;
+export function relativeDatesInNotes(text: string, today: string): { date: string; index: number; relative: boolean }[];
+export function reconcileDraftRoles(draft: NoviProjectDraft, fallback: NoviProjectDraft | null): NoviProjectDraft;

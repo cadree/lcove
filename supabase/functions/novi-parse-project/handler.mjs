@@ -1,5 +1,5 @@
 import {
-  dropInputError, normalizeDropInput, parseProjectDrop, sanitizeAiProjectDraft, NOVI_DRAFT_SCHEMA,
+  dropInputError, normalizeDropInput, parseProjectDrop, resolveDropClock, sanitizeAiProjectDraft, NOVI_DRAFT_SCHEMA,
 } from "../_shared/novi-project-drop.mjs";
 
 const cors = {
@@ -45,6 +45,13 @@ const SYSTEM = [
   "listing_type is gig only for a one-off job; otherwise project.",
   "Use null for an unknown total_budget. Use empty strings for unknown text and empty arrays for unknown lists.",
   "Dates must be YYYY-MM-DD. Return only the JSON object matching the schema.",
+  "The input includes today (the creative's local date), weekday (that day's name), and timeZone.",
+  "Resolve relative dates from today: 'this <weekday>', 'coming <weekday>', and a bare weekday mean the next occurrence of that weekday, or today if today is that weekday.",
+  "'next <weekday>' means that same upcoming occurrence, unless today is that weekday, in which case it is seven days later.",
+  "'in N days' is N days after today, 'in N weeks' is N times 7 days after today, 'tomorrow' is the day after today, and 'next week' is seven days after today.",
+  "When the notes give two dates, the earlier is start_date and the later is end_date.",
+  "Every distinct person or role the notes say is needed is its own entry in roles. 'need a sound person and a gaffer' is two roles. 'photographer + mua + 2 models' is three roles, and the models entry has slots_available 2.",
+  "Do not merge two roles into one entry and do not drop a role because it is unpaid.",
 ].join(" ");
 
 export function createProjectDropHandler({ authenticate, env, fetcher = fetch, timeoutMs = 15000 }) {
@@ -76,7 +83,8 @@ export function createProjectDropHandler({ authenticate, env, fetcher = fetch, t
     }
 
     const input = normalizeDropInput(body);
-    const fallback = () => respond({ draft: parseProjectDrop(input), source: "fallback" });
+    const clock = resolveDropClock(body);
+    const fallback = () => respond({ draft: parseProjectDrop(input, new Date(), clock), source: "fallback" });
 
     const now = Date.now();
     for (const [id, entry] of usage) if (now - entry.start >= 60000) usage.delete(id);
@@ -85,7 +93,7 @@ export function createProjectDropHandler({ authenticate, env, fetcher = fetch, t
     if (usage.size < 5000 || usage.has(userId)) usage.set(userId, entry);
     if (entry.count > 10) return fallback();
 
-    const userContent = JSON.stringify({ today: new Date().toISOString().slice(0, 10), ...input });
+    const userContent = JSON.stringify({ today: clock.today, weekday: clock.weekday, timeZone: clock.timeZone, ...input });
     const providers = [];
     const gemini = env("GEMINI_API_KEY");
     const groq = env("GROQ_API_KEY");
@@ -134,7 +142,7 @@ export function createProjectDropHandler({ authenticate, env, fetcher = fetch, t
           signal: controller.signal,
         });
         if (!response.ok) continue;
-        const draft = sanitizeAiProjectDraft(provider.read(await response.json()), input);
+        const draft = sanitizeAiProjectDraft(provider.read(await response.json()), input, clock);
         if (draft) return respond({ draft, source: "ai", provider: provider.name });
       } catch {
         // Try the next configured provider, then return the local draft.

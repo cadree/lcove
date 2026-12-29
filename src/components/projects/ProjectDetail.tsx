@@ -130,6 +130,22 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({ project, open, onC
     enabled: !!project?.id && !!user?.id,
   });
 
+  // Projects opened from My Projects, Joined, or a shared link arrive without the
+  // creator profile attached, which made the page say "Anonymous". Look it up here.
+  const { data: loadedCreator } = useQuery({
+    queryKey: ['project-creator', project?.creator_id],
+    enabled: !!project?.creator_id && !project?.creator,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('profiles_public')
+        .select('user_id, display_name, avatar_url')
+        .eq('user_id', project!.creator_id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+
   const isClient = clientStatus?.status === 'accepted';
   const isPendingClient = clientStatus?.status === 'invited';
 
@@ -190,6 +206,8 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({ project, open, onC
   }, []);
 
   if (!project) return null;
+
+  const creator = project?.creator ?? loadedCreator ?? null;
 
   const isCreator = user?.id === project.creator_id;
   const totalRolePayout = project.roles?.reduce((sum, role) => sum + role.payout_amount * role.slots_available, 0) || 0;
@@ -396,8 +414,8 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({ project, open, onC
       <Sheet open={open} onOpenChange={onClose}>
         <SheetContent hideClose side="right" className="w-full sm:max-w-xl p-0 overflow-y-auto pb-safe touch-manipulation">
           <SheetHeader className="p-6 pb-4 border-b border-border safe-header sticky top-0 bg-background z-10">
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-2">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-2">
                   <Badge className={cn(statusColors[project.status])}>{project.status.replace('_', ' ')}</Badge>
                   {outcomeLabels.map(o => (
@@ -406,7 +424,7 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({ project, open, onC
                 </div>
                 <SheetTitle className="text-xl">{project.title}</SheetTitle>
               </div>
-              <div className="flex items-center gap-1 relative">
+              <div className="relative ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -588,11 +606,11 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({ project, open, onC
             {/* Creator */}
             <div className="flex items-center gap-3">
               <Avatar>
-                <AvatarImage src={project.creator?.avatar_url || undefined} />
-                <AvatarFallback>{project.creator?.display_name?.[0] || '?'}</AvatarFallback>
+                <AvatarImage src={creator?.avatar_url || undefined} />
+                <AvatarFallback>{creator?.display_name?.[0] || '?'}</AvatarFallback>
               </Avatar>
               <div>
-                <p className="text-sm font-medium">{project.creator?.display_name || 'Anonymous'}</p>
+                <p className="text-sm font-medium">{creator?.display_name || 'Anonymous'}</p>
                 <p className="text-xs text-muted-foreground">Project Creator</p>
               </div>
             </div>
@@ -727,7 +745,7 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({ project, open, onC
                         <p className="text-sm font-medium">{ms.title}</p>
                         <div className="flex items-center gap-2">
                           {ms.phase && <Badge variant="outline" className="text-[10px]">{ms.phase.replace('_', '-')}</Badge>}
-                          {ms.due_date && <span className="text-xs text-muted-foreground">{format(new Date(ms.due_date), 'MMM d')}</span>}
+                          {ms.due_date && <span className="text-xs text-muted-foreground">{format(parseCalendarDate(ms.due_date), 'MMM d')}</span>}
                           <Badge className={cn('text-[10px]', ms.status === 'paid' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-muted text-muted-foreground')}>{ms.status}</Badge>
                           {!isCreator && ms.status !== "paid" && Number(ms.amount) > 0 && (
                             <Button
@@ -774,7 +792,7 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({ project, open, onC
                     <div key={i} className="flex items-center justify-between bg-muted/20 rounded-lg p-3 text-sm">
                       <span className="font-medium">{d.type}</span>
                       <div className="flex items-center gap-2 text-muted-foreground text-xs">
-                        {d.publish_date && <span>{format(new Date(d.publish_date), 'MMM d')}</span>}
+                        {d.publish_date && <span>{format(parseCalendarDate(d.publish_date), 'MMM d')}</span>}
                         {d.publish_location && <span>• {d.publish_location}</span>}
                       </div>
                     </div>

@@ -15,11 +15,12 @@ import { canCreateProject, createPayHint } from "@/lib/projectCreate";
 import { roleCreditAmount } from "@/lib/projectCollaborations";
 import { decideBySize, fileKind } from "@/lib/storageLimit";
 import { errorMessage } from "@/lib/errorMessage";
+import { reportClientError } from "@/lib/clientErrors";
 import { cn } from "@/lib/utils";
 import {
   BUDGET_RANGES, DELIVERABLE_TYPES, DROP_LIMITS, EXPECTED_OUTCOMES,
   budgetRangeFor, classifyProjectLink, dropInputError, extractProjectLinks,
-  mergeProjectLinks, parseProjectDrop, sanitizeProjectDraft,
+  mergeProjectLinks, parseProjectDrop, reconcileDraftRoles, resolveDropClock, sanitizeProjectDraft,
   type NoviProjectDraft,
 } from "@/lib/noviProjectDrop";
 
@@ -62,6 +63,43 @@ async function imagePreview(media: Media): Promise<string | null> {
     img.onerror = () => { window.clearTimeout(timer); resolve(null); };
     img.src = media.preview;
   });
+}
+
+// Large photos (tens of MB, many megapixels) showed as a flat grey box on the
+// review screen. Decode once and keep a small JPEG preview instead.
+async function thumbnailPreview(file: File): Promise<string> {
+  const original = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement | null>((resolve) => {
+      const el = new Image();
+      const timer = window.setTimeout(() => resolve(null), 15000);
+      el.onload = () => { window.clearTimeout(timer); resolve(el); };
+      el.onerror = () => { window.clearTimeout(timer); resolve(null); };
+      el.src = original;
+    });
+    if (!img || !img.naturalWidth || !img.naturalHeight) return original;
+    // Sample pixels instead of averaging them. Averaging (one big jump, stepped
+    // shrinking, or the browser fitting a 30 MB original into a small box) turns
+    // fine detail into a flat grey square. The preview is kept near its display
+    // size times the screen density. Small thumbnails use pixelated scaling so
+    // the browser does not average them back to grey; the larger cover does not.
+    const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    const maxSide = Math.round(480 * ratio);
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return original;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+    if (!blob) return original;
+    URL.revokeObjectURL(original);
+    return URL.createObjectURL(blob);
+  } catch {
+    return original;
+  }
 }
 
 export function NoviProjectDropDialog(props: Props) {
@@ -119,7 +157,7 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
 
   const allLinks = mergeProjectLinks(links, extractProjectLinks(rawText));
 
-  const addFiles = (list: FileList | File[] | null) => {
+  const addFiles = async (list: FileList | File[] | null) => {
     if (!list || lock.current) return;
     const next = [...media];
     const problems: string[] = [];
@@ -138,7 +176,7 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
         problems.push("Add up to 20 photos or videos.");
         break;
       }
-      const preview = URL.createObjectURL(file);
+      const preview = kind === "image" ? await thumbnailPreview(file) : URL.createObjectURL(file);
       urls.current.add(preview);
       next.push({ id: crypto.randomUUID(), file, name: file.name, type: kind, preview });
     }
@@ -193,10 +231,13 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
       requestLinks = mergeProjectLinks(links, [pending]).map((l) => l.url);
     }
     const combined = mergeProjectLinks(requestLinks, extractProjectLinks(rawText));
+    const localNow = new Date();
     const input = {
       rawText,
       links: combined.map((l) => l.url),
       attachmentNames: media.map((m) => m.name.slice(0, DROP_LIMITS.attachmentName)),
+      today: [localNow.getFullYear(), String(localNow.getMonth() + 1).padStart(2, "0"), String(localNow.getDate()).padStart(2, "0")].join("-"),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York",
     };
     const invalid = dropInputError(input);
     if (invalid) { setError(invalid); return; }
@@ -205,7 +246,8 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
     lock.current = true;
     setBusy("draft");
     setError("");
-    let result = parseProjectDrop(input);
+    const clock = resolveDropClock(input);
+    let result = parseProjectDrop(input, localNow, clock);
     let resultSource: "ai" | "fallback" = "fallback";
     let timer: number | undefined;
     try {
@@ -218,6 +260,7 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
         ]);
         if (!response.error && response.data?.draft && typeof response.data.draft === "object") {
           result = sanitizeProjectDraft(response.data.draft, result);
+          result = reconcileDraftRoles(result, parseProjectDrop(input, localNow, clock));
           result.links = combined;
           resultSource = response.data.source === "ai" ? "ai" : "fallback";
         }
@@ -355,7 +398,11 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
       onOpenChange(false);
       if (navigateOnPosted) navigate("/projects?open=" + encodeURIComponent(project.id));
     } catch (e) {
-      setError(errorMessage(e, "Couldn't post your project. Try again."));
+      // Database errors can carry raw constraint or policy text. Keep that for
+      // debugging and crash reports, and show the creative a plain message.
+      console.error("Novi project post failed", e);
+      reportClientError("error", e);
+      setError("Couldn't post your project. Nothing was published, so you can try again.");
     } finally {
       lock.current = false;
       setBusy(null);
@@ -384,7 +431,7 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
       {media.filter((m) => !review || m.id !== cover?.id).map((m) => (
         <div key={m.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-border p-2">
           {m.type === "image"
-            ? <img src={m.preview} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+            ? <img src={m.preview} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover [image-rendering:pixelated]" />
             : <video src={m.preview} muted playsInline controls={review} preload="metadata" aria-label={m.name} className="h-12 w-16 shrink-0 rounded-lg bg-muted object-cover" />}
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">{m.name}</span>
           {m.type === "video" && <Film aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}
