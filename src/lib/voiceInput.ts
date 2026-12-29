@@ -26,6 +26,9 @@ type SpeechCtor = new () => BrowserSpeechRecognition;
 
 function getWebSpeechConstructor(): SpeechCtor | null {
   if (typeof window === "undefined") return null;
+  // Never start Web Speech inside the native webview. Older iOS builds do not
+  // include NSSpeechRecognitionUsageDescription, and invoking speech there can crash.
+  if (Capacitor.isNativePlatform()) return null;
   const win = window as unknown as {
     SpeechRecognition?: SpeechCtor;
     webkitSpeechRecognition?: SpeechCtor;
@@ -41,6 +44,7 @@ export interface UseVoiceInputOptions {
 
 export function useVoiceInput({ onTranscript, onError, lang = "en-US" }: UseVoiceInputOptions) {
   const isNative = Capacitor.isNativePlatform();
+  const nativeSpeechAvailable = isNative && Capacitor.isPluginAvailable("SpeechRecognition");
   const [supported, setSupported] = useState<boolean>(() =>
     isNative ? false : Boolean(getWebSpeechConstructor()),
   );
@@ -53,7 +57,7 @@ export function useVoiceInput({ onTranscript, onError, lang = "en-US" }: UseVoic
   onErrorRef.current = onError;
 
   useEffect(() => {
-    if (!isNative) return;
+    if (!nativeSpeechAvailable) return;
     let cancelled = false;
     SpeechRecognition.available()
       .then(({ available }) => {
@@ -65,11 +69,11 @@ export function useVoiceInput({ onTranscript, onError, lang = "en-US" }: UseVoic
     return () => {
       cancelled = true;
     };
-  }, [isNative]);
+  }, [nativeSpeechAvailable]);
 
   const stop = useCallback(async () => {
     setListening(false);
-    if (isNative) {
+    if (nativeSpeechAvailable) {
       await SpeechRecognition.stop().catch(() => {});
       await SpeechRecognition.removeAllListeners().catch(() => {});
       return;
@@ -98,6 +102,7 @@ export function useVoiceInput({ onTranscript, onError, lang = "en-US" }: UseVoic
     }
 
     if (isNative) {
+      if (!nativeSpeechAvailable) return;
       try {
         const perm = await SpeechRecognition.checkPermissions();
         if (perm.speechRecognition !== "granted") {
@@ -152,7 +157,9 @@ export function useVoiceInput({ onTranscript, onError, lang = "en-US" }: UseVoic
       };
       rec.onerror = (event) => {
         setListening(false);
-        if (event.error !== "aborted" && event.error !== "no-speech") {
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          onErrorRef.current?.("Microphone permission was denied. You can keep typing.");
+        } else if (event.error !== "aborted" && event.error !== "no-speech") {
           onErrorRef.current?.("Voice input could not hear you. Try again or type.");
         }
       };
@@ -167,7 +174,7 @@ export function useVoiceInput({ onTranscript, onError, lang = "en-US" }: UseVoic
       setListening(false);
       onErrorRef.current?.("Voice input is unavailable right now.");
     }
-  }, [isNative, lang, listening, stop, supported]);
+  }, [isNative, nativeSpeechAvailable, lang, listening, stop, supported]);
 
   return { supported, listening, start, stop };
 }

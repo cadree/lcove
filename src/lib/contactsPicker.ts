@@ -20,7 +20,11 @@ interface NavigatorWithContacts extends Navigator {
 }
 
 export function getContactsSource(): ContactsSource {
-  if (Capacitor.isNativePlatform()) return "native";
+  if (Capacitor.isNativePlatform()) {
+    // Older installed iOS builds do not include the contacts plugin.
+    // Hide the address-book button and use the manual check instead.
+    return Capacitor.isPluginAvailable("Contacts") ? "native" : "unsupported";
+  }
   if (typeof navigator !== "undefined" && typeof window !== "undefined") {
     const nav = navigator as NavigatorWithContacts;
     if (nav.contacts && typeof nav.contacts.select === "function" && "ContactsManager" in window) {
