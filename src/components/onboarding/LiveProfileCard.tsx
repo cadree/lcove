@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { MapPin, Sparkles, User } from "lucide-react";
+import { MapPin, User } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
@@ -107,9 +107,6 @@ export function LiveProfileCard({
             <p className="truncate font-display text-base font-medium text-foreground">
               {cleanName || "Your creative name"}
             </p>
-            {cleanName ? (
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            ) : null}
           </div>
 
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
