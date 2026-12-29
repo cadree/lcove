@@ -3,10 +3,14 @@ import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { Play, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EtherWordmark } from "@/components/brand/EtherWordmark";
+import wordmark from "@/assets/ether-wordmark.webp";
 import { captureSignupAttribution } from "@/lib/signupAttribution";
 import {
   initialIntroPhase,
   introFinished,
+  INTRO_LOGO_MS,
+  INTRO_LOGO_REDUCED_MS,
   introJoinPath,
   nextIntroPhase,
   rememberIntroFilm,
@@ -32,14 +36,14 @@ export default function IntroFilm({ onClose }: { onClose: () => void }) {
     initialIntroPhase(window.matchMedia("(prefers-reduced-motion: reduce)").matches),
   );
   const phaseRef = useRef(phase);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [revealed, setRevealed] = useState(() => !splashVisible());
   const finished = introFinished(phase);
 
   const transition = (event: IntroEvent) => {
     const next = nextIntroPhase(phaseRef.current, event);
     phaseRef.current = next;
-    if (introFinished(next)) {
+    if (introFinished(next) || next === "logo") {
       rememberIntroFilm();
       const video = videoRef.current;
       if (video) {
@@ -62,6 +66,8 @@ export default function IntroFilm({ onClose }: { onClose: () => void }) {
       if (video.error || error.name === "NotSupportedError") {
         transitionRef.current("error");
       } else if (error.name === "NotAllowedError") {
+        video.pause();
+        video.currentTime = 0;
         transitionRef.current("blocked");
       }
     });
@@ -99,7 +105,9 @@ export default function IntroFilm({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    video.muted = true;
+    video.muted = false;
+    const logo = new Image();
+    logo.src = wordmark;
     for (const track of Array.from(video.textTracks)) {
       if (track.kind === "captions") track.mode = "showing";
     }
@@ -147,6 +155,17 @@ export default function IntroFilm({ onClose }: { onClose: () => void }) {
     if (finished) endRef.current?.focus({ preventScroll: true });
   }, [finished]);
 
+  useEffect(() => {
+    if (phase !== "logo") return;
+    dialogRef.current?.focus({ preventScroll: true });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(
+      () => transitionRef.current("logoFinished"),
+      reduced ? INTRO_LOGO_REDUCED_MS : INTRO_LOGO_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
   const close = () => {
     rememberIntroFilm();
     videoRef.current?.pause();
@@ -156,7 +175,9 @@ export default function IntroFilm({ onClose }: { onClose: () => void }) {
   const startManually = () => {
     const video = videoRef.current;
     if (!video) return;
-    video.muted = muted;
+    video.currentTime = 0;
+    video.muted = false;
+    setMuted(false);
     transition("play");
     // Call play during the tap itself for iOS.
     play();
@@ -223,7 +244,7 @@ export default function IntroFilm({ onClose }: { onClose: () => void }) {
             className="intro-film-media"
             src="/films/ether-feeling.mp4"
             poster={POSTER}
-            preload={phase === "ready" ? "metadata" : "auto"}
+            preload="auto"
             autoPlay={phase === "playing" && revealed}
             muted={muted}
             playsInline
@@ -236,7 +257,7 @@ export default function IntroFilm({ onClose }: { onClose: () => void }) {
               if (!video) return;
               for (const track of Array.from(video.textTracks)) {
                 if (track.kind === "captions") {
-                  track.mode = introFinished(phaseRef.current) ? "hidden" : "showing";
+                  track.mode = introFinished(phaseRef.current) || phaseRef.current === "logo" ? "hidden" : "showing";
                 }
               }
             }}
@@ -251,19 +272,26 @@ export default function IntroFilm({ onClose }: { onClose: () => void }) {
           </video>
         )}
 
+        {phase === "ready" && <img className="intro-film-media intro-film-poster" src={POSTER} alt="" />}
+        {phase === "logo" && (
+          <div className="intro-film-logo" data-testid="intro-film-logo">
+            <EtherWordmark className="intro-film-logo-mark" />
+          </div>
+        )}
         <div className="intro-film-overlay">
-          {!finished && (
+          {!finished && phase !== "logo" && (
             <div className="intro-film-top">
-              <button
-                type="button"
-                className="intro-film-control"
-                onClick={toggleSound}
-                aria-label={muted ? "Tap for sound" : "Mute"}
-                aria-pressed={!muted}
-              >
-                {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-                <span>{muted ? "Tap for sound" : "Mute"}</span>
-              </button>
+              {phase === "playing" && (
+                <button
+                  type="button"
+                  className="intro-film-control"
+                  onClick={toggleSound}
+                  aria-label={muted ? "Unmute" : "Mute"}
+                >
+                  {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+                  <span>{muted ? "Unmute" : "Mute"}</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="intro-film-control intro-film-skip"
@@ -281,21 +309,19 @@ export default function IntroFilm({ onClose }: { onClose: () => void }) {
           )}
 
           {phase === "ready" && (
-            <div className="intro-film-play-area">
-              <button type="button" className="intro-film-play" onClick={startManually}>
-                <Play className="h-5 w-5" fill="currentColor" aria-hidden="true" />
-                Play film
-              </button>
-            </div>
+            <button type="button" className="intro-film-tap" onClick={startManually}>
+              <span className="intro-film-tap-icon">
+                <Play fill="currentColor" aria-hidden="true" />
+              </span>
+              <span className="mono-label">Tap to watch</span>
+            </button>
           )}
 
-          {(finished || phase === "ready") && (
+          {finished && (
             <div className="intro-film-actions">
-              {finished ? (
-                <h2 ref={endRef} tabIndex={-1} className="ether-title text-[1.65rem] leading-tight">
-                  {TITLE}
-                </h2>
-              ) : null}
+              <h2 ref={endRef} tabIndex={-1} className="ether-title text-[1.65rem] leading-tight">
+                {TITLE}
+              </h2>
               {phase === "failed" && (
                 <p className="text-sm text-muted-foreground" role="status">
                   The film could not load. You can still join or sign in.

@@ -52,14 +52,15 @@ html.ether-webview-inset .intro-film-overlay {
   --intro-bottom: 0px;
 }
 .intro-film-top {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.intro-film-control,
-.intro-film-play {
+.intro-film-control {
   display: inline-flex;
   min-height: 48px;
   min-width: 72px;
@@ -79,8 +80,7 @@ html.ether-webview-inset .intro-film-overlay {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
-.intro-film-control svg,
-.intro-film-play svg {
+.intro-film-control svg {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
@@ -97,18 +97,78 @@ html.ether-webview-inset .intro-film-overlay {
   text-align: center;
   text-shadow: 0 1px 8px #08080a;
 }
-.intro-film-play-area {
+.intro-film-tap {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex: 1;
-  min-height: 72px;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 12px 0;
+  gap: 16px;
+  border: 0;
+  background: radial-gradient(circle at center, rgba(8, 8, 10, 0.28), rgba(8, 8, 10, 0.5));
+  color: #fff;
+  font-size: 12px;
+  text-shadow: 0 1px 8px #08080a;
+  touch-action: manipulation;
+  cursor: pointer;
 }
-.intro-film-play {
-  min-height: 52px;
-  padding: 0 24px;
-  border-color: rgba(255, 255, 255, 0.5);
+.intro-film .intro-film-tap:focus-visible {
+  outline-offset: -6px;
+}
+.intro-film-tap-icon {
+  display: flex;
+  width: 76px;
+  height: 76px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #ff9fc8;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffd6e8, #ff9fc8);
+  color: #0a0a0a;
+  box-shadow: 0 0 40px rgba(255, 159, 200, 0.38);
+}
+.intro-film-tap-icon svg {
+  width: 28px;
+  height: 28px;
+  margin-left: 3px;
+}
+.intro-film[data-phase="ready"] .intro-film-overlay,
+.intro-film[data-phase="logo"] .intro-film-overlay {
+  background: none;
+}
+.intro-film[data-phase="logo"] .intro-film-overlay {
+  display: none;
+}
+.intro-film-logo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at center, rgba(48, 20, 36, 0.94), rgba(8, 8, 10, 0.97) 68%);
+  animation: intro-film-logo-backdrop 280ms ease-out both;
+}
+.intro-film-logo .intro-film-logo-mark {
+  width: min(80%, 20rem);
+  animation: intro-film-logo-reveal 760ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+@keyframes intro-film-logo-backdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes intro-film-logo-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
 }
 .intro-film-actions {
   display: flex;
@@ -124,9 +184,6 @@ html.ether-webview-inset .intro-film-overlay {
   color: hsl(var(--foreground));
   text-align: center;
   box-shadow: 0 16px 60px rgba(0, 0, 0, 0.4);
-}
-.intro-film-play-area + .intro-film-actions {
-  margin-top: 0;
 }
 .intro-film-actions h2 {
   margin-bottom: 8px;

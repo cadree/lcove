@@ -58,8 +58,11 @@ export function introFilmDecision(input: {
   return "intro";
 }
 
-export type IntroPhase = "playing" | "ready" | "ended" | "failed";
-export type IntroEvent = "play" | "skip" | "ended" | "error" | "blocked";
+export type IntroPhase = "playing" | "ready" | "logo" | "ended" | "failed";
+export type IntroEvent = "play" | "skip" | "ended" | "error" | "blocked" | "logoFinished";
+
+export const INTRO_LOGO_MS = 1300;
+export const INTRO_LOGO_REDUCED_MS = 1000;
 
 export function initialIntroPhase(reducedMotion: boolean): IntroPhase {
   return reducedMotion ? "ready" : "playing";
@@ -67,16 +70,22 @@ export function initialIntroPhase(reducedMotion: boolean): IntroPhase {
 
 export function nextIntroPhase(phase: IntroPhase, event: IntroEvent): IntroPhase {
   if (phase === "ended" || phase === "failed") return phase;
+  if (phase === "logo") {
+    return event === "logoFinished" || event === "skip" ? "ended" : phase;
+  }
   switch (event) {
     case "play":
       return "playing";
-    case "skip":
     case "ended":
+      return "logo";
+    case "skip":
       return "ended";
     case "error":
       return "failed";
     case "blocked":
       return "ready";
+    case "logoFinished":
+      return phase;
   }
 }
 

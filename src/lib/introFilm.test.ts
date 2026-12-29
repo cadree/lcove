@@ -39,7 +39,10 @@ test("ending, skipping and errors finish the film", () => {
   assert.equal(initialIntroPhase(false), "playing");
   assert.equal(initialIntroPhase(true), "ready");
   assert.equal(nextIntroPhase("playing", "skip"), "ended");
-  assert.equal(nextIntroPhase("playing", "ended"), "ended");
+  assert.equal(nextIntroPhase("playing", "ended"), "logo");
+  assert.equal(nextIntroPhase("logo", "ended"), "logo");
+  assert.equal(nextIntroPhase("logo", "logoFinished"), "ended");
+  assert.equal(nextIntroPhase("logo", "skip"), "ended");
   assert.equal(nextIntroPhase("playing", "error"), "failed");
   assert.equal(nextIntroPhase("ready", "error"), "failed");
   assert.equal(nextIntroPhase("ready", "skip"), "ended");
