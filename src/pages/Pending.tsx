@@ -1,6 +1,7 @@
 import { RequestVouchCard } from "@/components/membership/RequestVouchCard";
 import { WaitingFilm } from "@/components/onboarding/WaitingFilm";
 import { MemberInviteCard } from "@/components/membership/MemberInviteCard";
+import { PersonalInviteCard } from "@/components/people/PersonalInviteCard";
 import { useEffect } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
@@ -69,7 +70,7 @@ export default function Pending() {
         ) : null}
 
         <RequestVouchCard />
-        <div className="my-7 w-full"><MemberInviteCard mode="referral" /></div>
+        <div className="my-6 w-full space-y-4"><PersonalInviteCard mode="referral" /><MemberInviteCard mode="referral" /></div>
         <WaitingFilm />
 
         <p className="my-4 text-xs text-muted-foreground">You can safely sign out. Sign back in with the same email and password to return to your application. No new email verification is needed.</p>

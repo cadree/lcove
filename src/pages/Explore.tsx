@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Search } from "lucide-react";
+import { Search, UserPlus } from "lucide-react";
 import PageLayout from "@/components/layout/PageLayout";
 import { CommunityMall } from "@/components/explore/CommunityMall";
 import { ExploreBrowse } from "@/components/explore/ExploreBrowse";
@@ -8,6 +8,9 @@ import { PeopleDiscovery } from "@/components/people/PeopleDiscovery";
 import { OpenCallsNearby } from "@/components/openCalls/OpenCallsNearby";
 import { QuestCard } from "@/components/novi/QuestCard";
 import { NoviProjectDropEntry } from "@/components/novi/NoviProjectDropEntry";
+import { ContactsCircleSheet } from "@/components/people/ContactsCircleSheet";
+import { VoiceMicButton } from "@/components/ui/VoiceMicButton";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useNoviQuests } from "@/hooks/useNoviQuests";
 import { homeQuestCard } from "@/lib/noviQuests";
@@ -69,8 +72,14 @@ const Explore = () => {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="SEARCH PEOPLE, CITIES, STORES"
             aria-label="Search people, cities, stores"
-            className="h-11 rounded-[14px] pl-10 font-mono text-[11px] uppercase tracking-[0.14em]"
+            className="h-11 rounded-[14px] pl-10 pr-11 font-mono text-[11px] uppercase tracking-[0.14em]"
           />
+          <div className="absolute right-1.5 top-1/2 -translate-y-1/2">
+            <VoiceMicButton
+              ariaLabel="Speak to search people, cities, or stores"
+              onTranscript={(text) => setQuery(text)}
+            />
+          </div>
         </div>
 
         <nav aria-label="Explore sections" className="mb-5 flex gap-2 overflow-x-auto scrollbar-hide">
@@ -88,7 +97,36 @@ const Explore = () => {
         </nav>
 
         {section === "people" && params.get("welcome") === "1" && !query && (
-          <NoviProjectDropEntry variant="onboarding" />
+          <div className="mb-4 space-y-3">
+            <NoviProjectDropEntry variant="onboarding" />
+            <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-card via-card to-primary/10 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="mono-label text-[10px] tracking-[0.14em] text-primary">YOUR CIRCLE</p>
+                <p className="font-display text-lg text-foreground">See who from your contacts is already on ETHER</p>
+                <p className="text-xs text-muted-foreground">Private hash matching — your address book stays on your device.</p>
+              </div>
+              <ContactsCircleSheet>
+                <Button type="button" size="sm" className="h-10 shrink-0 gap-1.5">
+                  <UserPlus className="h-4 w-4" />
+                  Find your circle
+                </Button>
+              </ContactsCircleSheet>
+            </div>
+          </div>
+        )}
+        {section === "people" && params.get("welcome") !== "1" && !query && (
+          <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card/60 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground truncate">Know creatives already here?</p>
+              <p className="text-xs text-muted-foreground truncate">Match contacts privately or send your personal invite pass.</p>
+            </div>
+            <ContactsCircleSheet>
+              <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 gap-1.5 text-xs">
+                <UserPlus className="h-3.5 w-3.5" />
+                Contacts
+              </Button>
+            </ContactsCircleSheet>
+          </div>
         )}
         {(section === "for-you" || section === "people") && (
           <PeopleDiscovery query={query} />

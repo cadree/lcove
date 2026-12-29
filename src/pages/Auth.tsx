@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { z } from 'zod';
 import { Capacitor } from '@capacitor/core';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { logAuthEvent, logAuthError } from '@/lib/authDebug';
 import { Eye, EyeOff, Mail, Lock, ArrowRight, ArrowLeft, User, Wifi, WifiOff } from 'lucide-react';
 import { EtherWordmark } from '@/components/brand/EtherWordmark';
+import { LiveProfileCard } from '@/components/onboarding/LiveProfileCard';
+import { VoiceMicButton } from '@/components/ui/VoiceMicButton';
+import { normalizeSpokenEmail } from '@/lib/voiceProfileParse';
 import { eventReturnPath, rememberEventReturn } from '../../functions/_shared/eventShare.js';
 
 const signupSchema = z.object({
@@ -163,6 +166,33 @@ const Auth = () => {
 
   const { signIn, signUp, user, loading: authLoading, resetPassword, updatePassword } = useAuth();
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [signupStep, setSignupStep] = useState<0 | 1 | 2>(0);
+  const reduceMotion = useReducedMotion();
+
+  const handleAdvanceSignupStep = () => {
+    setErrors({});
+    if (signupStep === 0) {
+      const nameErr = displayNameError(displayName);
+      if (nameErr) {
+        setErrors({ displayName: nameErr });
+        return;
+      }
+      setSignupStep(1);
+      return;
+    }
+    if (signupStep === 1) {
+      const parsed = emailSchema.safeParse({ email });
+      if (!parsed.success) {
+        setErrors({ email: parsed.error.errors[0]?.message || 'Please enter a valid email' });
+        return;
+      }
+      if (inviteEmail && email.trim().toLowerCase() !== inviteEmail.toLowerCase()) {
+        setErrors({ email: 'Use the invited email.' });
+        return;
+      }
+      setSignupStep(2);
+    }
+  };
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -668,7 +698,7 @@ const Auth = () => {
                 Sign in
               </button>
               <button
-                onClick={() => setMode('signup')}
+                onClick={() => { setMode('signup'); setSignupStep(0); }}
                 className={`mono-label flex-1 min-h-11 rounded-[14px] text-[12px] transition-all ${
                   mode === 'signup' 
                     ? 'bg-gradient-to-br from-[#FFD6E8] to-[#FF9FC8] text-[#0A0A0A]' 
@@ -844,52 +874,251 @@ const Auth = () => {
                 </p>
               )}
               {mode === 'signup' && (
-                <>
-                  <div className="space-y-2">
-                    <div className="relative">
-                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        type="email"
-                        autoComplete="email"
-                        placeholder="Email *"
-                        value={email}
-                        onChange={(e) => {
-                          if (!inviteEmail) setEmail(e.target.value);
-                        }}
-                        readOnly={Boolean(inviteEmail)}
-                        className="pl-11 h-12 bg-input border-border focus:border-primary"
-                        required
-                      />
-                    </div>
-                    {errors.email && (
-                      <p className="text-sm text-destructive">{errors.email}</p>
-                    )}
-                  </div>
+                <div className="space-y-4">
+                  <LiveProfileCard
+                    compact
+                    displayName={displayName}
+                    email={email}
+                    step={signupStep + 1}
+                    totalSteps={3}
+                    stepLabel={
+                      signupStep === 0
+                        ? 'Your name'
+                        : signupStep === 1
+                          ? 'Your email'
+                          : 'Lock it in'
+                    }
+                    encouragement={
+                      signupStep === 0
+                        ? displayName.trim().length >= 2
+                          ? `Nice to meet you, ${displayName.trim()}.`
+                          : 'Start with the name creatives know you by.'
+                        : signupStep === 1
+                          ? 'We send a quick 6-digit code so your pass stays yours.'
+                          : password.length >= 8
+                            ? 'Strong pass. Ready to join.'
+                            : 'Almost in — pick a password with at least 8 characters.'
+                    }
+                  />
 
-                  <div className="space-y-2">
-                    <div className="relative">
-                      <User className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        type="text"
-                        autoComplete="name"
-                        autoCapitalize="words"
-                        placeholder="Your name *"
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        className="pl-11 h-12 bg-input border-border focus:border-primary"
-                        required
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground pl-1">
-                      Use your real name or the name you go by — it helps others recognize you
-                    </p>
-                    {errors.displayName && (
-                      <p className="text-sm text-destructive">{errors.displayName}</p>
-                    )}
-                  </div>
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={signupStep}
+                      initial={reduceMotion ? false : { opacity: 0, x: 14 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={reduceMotion ? { opacity: 1 } : { opacity: 0, x: -14 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.2 }}
+                      className="space-y-3"
+                    >
+                      {signupStep === 0 && (
+                        <div className="space-y-2">
+                          <label htmlFor="signup-name" className="block text-sm font-medium text-foreground">
+                            What should other creatives call you?
+                          </label>
+                          <div className="relative">
+                            <User className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              id="signup-name"
+                              type="text"
+                              autoComplete="name"
+                              autoCapitalize="words"
+                              placeholder="Your name *"
+                              value={displayName}
+                              onChange={(e) => {
+                                setDisplayName(e.target.value);
+                                if (errors.displayName) setErrors({});
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleAdvanceSignupStep();
+                                }
+                              }}
+                              className="pl-11 pr-11 h-12 bg-input border-border focus:border-primary"
+                              required
+                            />
+                            <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                              <VoiceMicButton
+                                ariaLabel="Speak your name"
+                                onTranscript={(text) => setDisplayName(text)}
+                              />
+                            </div>
+                          </div>
+                          <p className="text-xs text-muted-foreground pl-1">
+                            Use your real name or artist name — it helps collaborators recognize you.
+                          </p>
+                          {errors.displayName && (
+                            <p className="text-sm text-destructive">{errors.displayName}</p>
+                          )}
+                          <Button
+                            type="button"
+                            onClick={handleAdvanceSignupStep}
+                            className="w-full h-12 font-medium mt-2"
+                          >
+                            Continue
+                            <ArrowRight className="ml-2 h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
 
+                      {signupStep === 1 && (
+                        <div className="space-y-2">
+                          <label htmlFor="signup-email" className="block text-sm font-medium text-foreground">
+                            Where should we send your verification code?
+                          </label>
+                          <div className="relative">
+                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              id="signup-email"
+                              type="email"
+                              autoComplete="email"
+                              placeholder="Email *"
+                              value={email}
+                              onChange={(e) => {
+                                if (!inviteEmail) setEmail(e.target.value);
+                                if (errors.email) setErrors({});
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleAdvanceSignupStep();
+                                }
+                              }}
+                              readOnly={Boolean(inviteEmail)}
+                              className="pl-11 pr-11 h-12 bg-input border-border focus:border-primary"
+                              required
+                            />
+                            {!inviteEmail && (
+                              <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                                <VoiceMicButton
+                                  ariaLabel="Speak your email"
+                                  onTranscript={(text) => setEmail(normalizeSpokenEmail(text))}
+                                />
+                              </div>
+                            )}
+                          </div>
+                          {errors.email && (
+                            <p className="text-sm text-destructive">{errors.email}</p>
+                          )}
+                          <div className="flex gap-2 pt-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => setSignupStep(0)}
+                              className="h-12 px-4"
+                            >
+                              <ArrowLeft className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              onClick={handleAdvanceSignupStep}
+                              className="flex-1 h-12 font-medium"
+                            >
+                              Continue
+                              <ArrowRight className="ml-2 h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
 
-                </>
+                      {signupStep === 2 && (
+                        <div className="space-y-3">
+                          <div className="space-y-2">
+                            <label htmlFor="signup-password" className="block text-sm font-medium text-foreground">
+                              Choose a password for your pass
+                            </label>
+                            <div className="relative">
+                              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input
+                                id="signup-password"
+                                type={showPassword ? 'text' : 'password'}
+                                placeholder="Password *"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                className="pl-11 pr-11 h-12 bg-input border-border focus:border-primary"
+                                required
+                                minLength={8}
+                                aria-describedby="password-rules"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                              >
+                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-1.5 pt-0.5" aria-hidden="true">
+                              {[0, 1, 2].map((bar) => {
+                                const filled =
+                                  (bar === 0 && password.length >= 1) ||
+                                  (bar === 1 && password.length >= 8) ||
+                                  (bar === 2 && password.length >= 12);
+                                return (
+                                  <span
+                                    key={bar}
+                                    className={`h-1 flex-1 rounded-full transition-colors ${filled ? 'bg-primary' : 'bg-secondary'}`}
+                                  />
+                                );
+                              })}
+                            </div>
+                            <p id="password-rules" className="text-xs text-muted-foreground pl-1">
+                              At least 8 characters.
+                            </p>
+                            {errors.password && (
+                              <p className="text-sm text-destructive">{errors.password}</p>
+                            )}
+                          </div>
+
+                          <div className="flex items-start gap-3 text-sm">
+                            <input id="terms-accepted" type="checkbox" required checked={termsAccepted}
+                              onChange={e => setTermsAccepted(e.target.checked)} className="mt-1 h-5 w-5" />
+                            <label htmlFor="terms-accepted">
+                              I agree to the <Link to="/terms" target="_blank" className="text-primary underline">Terms (EULA)</Link>
+                              {" "}and <Link to="/privacy" target="_blank" className="text-primary underline">Privacy Policy</Link>.
+                            </label>
+                          </div>
+
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => setSignupStep(1)}
+                              className="h-12 px-4"
+                              disabled={isLoading}
+                            >
+                              <ArrowLeft className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              type="submit"
+                              disabled={isLoading || !isOnline || !termsAccepted}
+                              className="flex-1 h-12 font-medium"
+                            >
+                              {isLoading ? (
+                                <motion.div
+                                  animate={{ rotate: 360 }}
+                                  transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                                  className="w-5 h-5 border-2 border-[#0A0A0A]/30 border-t-[#0A0A0A] rounded-full"
+                                />
+                              ) : !isOnline ? (
+                                <>
+                                  <WifiOff className="mr-2 h-4 w-4" />
+                                  Offline
+                                </>
+                              ) : (
+                                <>
+                                  Join
+                                  <ArrowRight className="ml-2 h-4 w-4" />
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
               )}
 
               {mode !== 'reset' && mode !== 'signup' && (
@@ -911,7 +1140,7 @@ const Auth = () => {
                 </div>
               )}
 
-              {mode !== 'forgot' && (
+              {mode !== 'forgot' && mode !== 'signup' && (
                 <div className="space-y-2">
                   <div className="relative">
                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -923,7 +1152,7 @@ const Auth = () => {
                       className="pl-11 pr-11 h-12 bg-input border-border focus:border-primary"
                       required
                       minLength={mode === 'login' ? 6 : 8}
-                      aria-describedby={mode === 'signup' || mode === 'reset' ? 'password-rules' : undefined}
+                      aria-describedby={mode === 'reset' ? 'password-rules' : undefined}
                     />
                     <button
                       type="button"
@@ -933,7 +1162,7 @@ const Auth = () => {
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
-                  {(mode === 'signup' || mode === 'reset') && (
+                  {mode === 'reset' && (
                     <p id="password-rules" className="text-xs text-muted-foreground pl-1">
                       At least 8 characters.
                     </p>
@@ -944,42 +1173,33 @@ const Auth = () => {
                 </div>
               )}
 
-              {mode === 'signup' && (
-                <div className="flex items-start gap-3 text-sm">
-                  <input id="terms-accepted" type="checkbox" required checked={termsAccepted}
-                    onChange={e => setTermsAccepted(e.target.checked)} className="mt-1 h-5 w-5" />
-                  <label htmlFor="terms-accepted">
-                    I agree to the <Link to="/terms" target="_blank" className="text-primary underline">Terms (EULA)</Link>
-                    {" "}and <Link to="/privacy" target="_blank" className="text-primary underline">Privacy Policy</Link>.
-                  </label>
-                </div>
+              {mode !== 'signup' && (
+                <Button
+                  type="submit"
+                  disabled={isLoading || !isOnline}
+                  className="w-full h-12 font-medium"
+                >
+                  {isLoading ? (
+                    <motion.div
+                      animate={{ rotate: 360 }}
+                      transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                      className="w-5 h-5 border-2 border-[#0A0A0A]/30 border-t-[#0A0A0A] rounded-full"
+                    />
+                  ) : !isOnline ? (
+                    <>
+                      <WifiOff className="mr-2 h-4 w-4" />
+                      Offline
+                    </>
+                  ) : (
+                    <>
+                      {(mode === 'login' || mode === 'confirmed-signin') && 'Sign in'}
+                      {mode === 'forgot' && 'Send Reset Link'}
+                      {mode === 'reset' && 'Update Password'}
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </>
+                  )}
+                </Button>
               )}
-              <Button
-                type="submit"
-                disabled={isLoading || !isOnline || (mode === 'signup' && !termsAccepted)}
-                className="w-full h-12 font-medium"
-              >
-                {isLoading ? (
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                    className="w-5 h-5 border-2 border-[#0A0A0A]/30 border-t-[#0A0A0A] rounded-full"
-                  />
-                ) : !isOnline ? (
-                  <>
-                    <WifiOff className="mr-2 h-4 w-4" />
-                    Offline
-                  </>
-                ) : (
-                  <>
-                    {(mode === 'login' || mode === 'confirmed-signin') && 'Sign in'}
-                    {mode === 'signup' && 'Join'}
-                    {mode === 'forgot' && 'Send Reset Link'}
-                    {mode === 'reset' && 'Update Password'}
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </>
-                )}
-              </Button>
             </form>
           )}
 

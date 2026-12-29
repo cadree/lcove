@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, KeyboardEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { VoiceMicButton } from '@/components/ui/VoiceMicButton';
 import { Slider } from '@/components/ui/slider';
 import { supabase } from '@/integrations/supabase/client';
 import { ArrowRight, ArrowLeft, X, Plus, Sparkles } from 'lucide-react';
@@ -129,15 +130,25 @@ const OnboardingPassions = ({ data, updateData, onNext, onBack }: Props) => {
               onKeyDown={handleKeyDown}
               className="h-12 pr-12 bg-secondary/50 border-border/50 focus:border-primary"
             />
-            {inputValue.trim() && (
-              <button
-                type="button"
-                onClick={() => addPassion(inputValue)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-primary hover:bg-primary/10 rounded-full transition-colors"
-              >
-                <Plus className="w-5 h-5" />
-              </button>
-            )}
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              <VoiceMicButton
+                ariaLabel="Speak a passion"
+                onTranscript={(text, isFinal) => {
+                  setInputValue(text);
+                  if (isFinal && text.trim()) addPassion(text);
+                }}
+              />
+              {inputValue.trim() && (
+                <button
+                  type="button"
+                  onClick={() => addPassion(inputValue)}
+                  aria-label="Add passion"
+                  className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors"
+                >
+                  <Plus className="w-5 h-5" />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex justify-between items-center mt-2">
