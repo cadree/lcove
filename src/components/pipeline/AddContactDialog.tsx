@@ -188,9 +188,9 @@ export function AddContactDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent hideClose className="sm:max-w-lg p-0 gap-0 overflow-hidden bg-card border-border max-h-[90vh] overflow-y-auto">
+      <DialogContent hideClose className="add-contact-dialog sm:max-w-lg p-0 gap-0 overflow-y-auto bg-card border-border max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="relative px-6 pt-6 pb-4 safe-header sticky top-0 bg-card z-10 border-b border-border/50">
+        <div className="add-contact-header relative shrink-0 px-6 pt-6 pb-4 safe-header bg-card z-10 border-b border-border/50">
           <button
             onClick={() => handleOpenChange(false)}
             className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none"
@@ -202,7 +202,8 @@ export function AddContactDialog({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-6">
+        <form onSubmit={handleSubmit} className="flex min-h-[12rem] flex-1 flex-col">
+          <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-6 [&_input]:scroll-my-2 [&_textarea]:scroll-my-2">
           {/* Find Ether User Section */}
           <Section icon={<Users className="w-4 h-4" />} title="Add from Ether">
             <div className="space-y-2">
@@ -470,8 +471,10 @@ export function AddContactDialog({
             />
           </Section>
 
+          </div>
+
           {/* Submit */}
-          <div className="pt-2 safe-footer sticky bottom-0 bg-card pb-1">
+          <div className="shrink-0 border-t border-border/50 bg-card px-6 pb-4 pt-3">
             <Button
               type="submit"
               className="w-full"
