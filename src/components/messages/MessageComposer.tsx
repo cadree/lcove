@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { MAX_MESSAGE_PHOTOS, planAttachment, removePhoto, type Attachment } from '@/lib/messagePhotos';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Image, Camera, Mic, X, Loader2, Smile, Paperclip, Reply } from 'lucide-react';
+import { Send, Image, Camera, Mic, X, Loader2, Smile, Paperclip, Reply, Play } from 'lucide-react';
 import { useNativeKeyboardInset } from '@/hooks/useNativeKeyboardInset';
 import { composerBottomPad, composerFieldHeight } from '@/lib/liveKeyboard';
 import { Button } from '@/components/ui/button';
@@ -33,13 +33,31 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
   const mediaType = attachment.kind === 'single' ? attachment.mediaType : null;
   const photos = useMemo(() => (attachment.kind === 'photos' ? attachment.files : []), [attachment]);
   // A blob URL points at the file; a data URL would copy a whole video into memory.
-  const preview = useMemo(
-    () => (selectedFile ? (mediaType === 'audio' ? selectedFile.name : URL.createObjectURL(selectedFile)) : null),
-    [selectedFile, mediaType],
-  );
-  const photoPreviews = useMemo(() => photos.map((file) => URL.createObjectURL(file)), [photos]);
-  useEffect(() => () => { if (preview && mediaType !== 'audio') URL.revokeObjectURL(preview); }, [preview, mediaType]);
-  useEffect(() => () => photoPreviews.forEach((url) => URL.revokeObjectURL(url)), [photoPreviews]);
+  // Made in an effect, not during render: StrictMode runs an effect's cleanup once
+  // right after mounting, which revoked a URL made during render, and the video
+  // preview was left pointing at a dead URL.
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreview(null);
+      return;
+    }
+    if (mediaType === 'audio') {
+      setPreview(selectedFile.name);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile, mediaType]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = photos.map((file) => URL.createObjectURL(file));
+    setPhotoPreviews(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [photos]);
+  const [videoPreviewFailed, setVideoPreviewFailed] = useState(false);
+  useEffect(() => setVideoPreviewFailed(false), [preview]);
   const hasAttachment = attachment.kind !== 'none';
   const [isRecording, setIsRecording] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -205,12 +223,26 @@ const MessageComposer = ({ onSend, onTyping, isSending, replyTo = null, onCancel
             exit={{ opacity: 0, y: 20 }}
             className="mb-3 relative inline-block"
           >
-            {mediaType === 'video' && (
+            {mediaType === 'video' && !videoPreviewFailed && (
               <video
-                src={preview}
-                className="max-h-32 rounded-lg"
+                // #t=0.1 makes iPhone draw the first frame instead of a black box.
+                src={`${preview}#t=0.1`}
+                className="max-h-32 rounded-lg bg-muted"
                 controls
+                playsInline
+                preload="metadata"
+                onError={() => setVideoPreviewFailed(true)}
               />
+            )}
+            {mediaType === 'video' && videoPreviewFailed && (
+              <div
+                data-testid="composer-video-placeholder"
+                className="flex h-32 w-24 flex-col items-center justify-center gap-2 rounded-lg bg-muted px-2 text-center"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-background/70 text-foreground"><Play className="h-4 w-4" /></span>
+                <span className="w-full truncate text-[11px] text-muted-foreground">{selectedFile?.name}</span>
+                <span className="text-[11px] text-foreground">Video attached</span>
+              </div>
             )}
             {mediaType === 'audio' && (
               <div className="px-4 py-2 rounded-lg bg-muted flex items-center gap-2">

@@ -16,9 +16,18 @@ export type Attachment<F extends PickedFile> =
   | { kind: "photos"; files: F[] }
   | { kind: "single"; file: F; mediaType: "video" | "audio" };
 
-export function mediaKind(file: PickedFile): "image" | "video" | "audio" {
+const VIDEO_EXTENSIONS = /\.(mov|mp4|m4v|webm|3gp|qt)$/i;
+const AUDIO_EXTENSIONS = /\.(m4a|mp3|wav|aac|flac|ogg)$/i;
+
+export function mediaKind(file: PickedFile & { name?: string }): "image" | "video" | "audio" {
   if (file.type.startsWith("video/")) return "video";
   if (file.type.startsWith("audio/")) return "audio";
+  // Some pickers hand over a file with no type. Go by the extension then,
+  // so a video is not treated as a photo.
+  if (!file.type && file.name) {
+    if (VIDEO_EXTENSIONS.test(file.name)) return "video";
+    if (AUDIO_EXTENSIONS.test(file.name)) return "audio";
+  }
   return "image";
 }
 
