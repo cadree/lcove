@@ -1992,6 +1992,14 @@ html.ether-webview-inset {
   padding-top: 0;
   padding-bottom: 0;
 }
+/* The inset WebView already starts below the status bar. Don't add that inset again. */
+html.ether-webview-inset header.safe-header,
+html.ether-webview-inset .add-contact-header.safe-header {
+  padding-top: 1rem !important;
+}
+html.ether-webview-inset .add-contact-dialog {
+  max-height: calc(var(--overlay-height, 100dvh) - 2rem) !important;
+}
 
 /* Explore match deck: transform and opacity only, so iPhone composites every frame. */
 .match-card {
