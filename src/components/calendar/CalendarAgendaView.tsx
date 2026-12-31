@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 import { isHighlighted } from "@/lib/calendarView";
 import { safeWebLink } from "@/lib/tripMoney";
 import { format, isSameDay, isToday as checkIsToday } from "date-fns";
-import { MapPin, Calendar, Clock, Ticket, Coins, User, Sparkles } from "lucide-react";
+import { MapPin, Calendar, Clock, Ticket, Coins, User } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 
 interface CalendarAgendaViewProps {
   currentDate: Date;
@@ -74,7 +75,7 @@ export function CalendarAgendaView({
           transition={{ delay: 0.1 }}
           className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center mb-6"
         >
-          <Sparkles className="w-10 h-10 text-primary/60" />
+          <LCIcon className="w-10 h-10 text-primary/60" />
         </motion.div>
         <h3 className="font-display text-xl font-medium text-foreground mb-2">
           Your month is wide open

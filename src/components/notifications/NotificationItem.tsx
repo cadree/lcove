@@ -2,7 +2,8 @@ import { FeedVideo } from "@/components/media/FeedVideo";
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
-import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Handshake, Sparkles, Send, X, Award, HandHeart, ListChecks, type LucideIcon } from 'lucide-react';
+import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Handshake, Send, X, Award, HandHeart, ListChecks, type LucideIcon } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Notification, NotificationType } from '@/hooks/useNotifications';
@@ -33,12 +34,12 @@ const notificationMark: Record<NotificationType, { icon: LucideIcon; fill: IconF
   event_reminder: { icon: Calendar, fill: 'gold' },
   live_stream: { icon: Radio, fill: 'red' },
   collab_invite: { icon: Handshake, fill: 'denim' },
-  match: { icon: Sparkles, fill: 'pink' },
+  match: { icon: LCIcon, fill: 'pink' },
   item_invite: { icon: Send, fill: 'cyan' },
   credit: { icon: Award, fill: 'gold' },
   vouch: { icon: HandHeart, fill: 'gold' },
   member_application: { icon: Users, fill: 'pink' },
-  membership_accepted: { icon: Sparkles, fill: 'pink' },
+  membership_accepted: { icon: LCIcon, fill: 'pink' },
   referral_accepted: { icon: HandHeart, fill: 'gold' },
   trip_task: { icon: ListChecks, fill: 'cyan' },
 };

@@ -11,7 +11,6 @@ import {
   Heart,
   Crown,
   Check,
-  Sparkles,
   Gift,
   Calendar,
   Award,
@@ -20,6 +19,7 @@ import {
   RefreshCw,
   ExternalLink
 } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { useMembership } from "@/hooks/useMembership";
 import { useAuth } from "@/contexts/AuthContext";
 import { IosDigitalGoodsNotice } from "@/components/ios/IosDigitalGoodsNotice";
@@ -335,7 +335,7 @@ const Membership = () => {
                   <ul className="space-y-3">
                     {ELITE_PERKS.map((perk, index) => (
                       <li key={index} className="flex items-start gap-2 text-sm">
-                        <Sparkles className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                        <LCIcon className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
                         <span className="text-muted-foreground">{perk}</span>
                       </li>
                     ))}
@@ -408,7 +408,7 @@ const Membership = () => {
                     { label: "Community Grants", percentage: 40, icon: Gift },
                     { label: "Events", percentage: 20, icon: Calendar },
                     { label: "Education", percentage: 15, icon: Award },
-                    { label: "Infrastructure", percentage: 15, icon: Sparkles },
+                    { label: "Infrastructure", percentage: 15, icon: LCIcon },
                     { label: "Operations", percentage: 10, icon: Users },
                   ].map((item) => (
                     <div key={item.label} className="text-center p-4 rounded-xl bg-accent/30">

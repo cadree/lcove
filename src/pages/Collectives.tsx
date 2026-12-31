@@ -15,7 +15,8 @@ import {
 } from "@/hooks/useCollectives";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, Users, Sparkles } from "lucide-react";
+import { Plus, Users } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { BackButton } from "@/components/navigation/BackButton";
 import { motion } from "framer-motion";
 
@@ -96,7 +97,7 @@ export default function Collectives() {
         <Tabs defaultValue="discover" className="space-y-4">
           <TabsList className="w-full justify-start">
             <TabsTrigger value="discover" className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4" />
+              <LCIcon className="h-4 w-4" />
               Discover
             </TabsTrigger>
             <TabsTrigger value="my" className="flex items-center gap-2">

@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react';
+import { LCIcon } from '@/components/brand/LCIcon';
+import { useState, useRef, type ReactNode } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -84,14 +85,14 @@ export function PartnerApplicationsTab() {
   };
 
   const getCategoryLabel = (category: string) => {
-    const categories: Record<string, string> = {
+    const categories: Record<string, ReactNode> = {
       studio: '🎬 Studio',
       venue: '🏛️ Venue',
       cafe: '☕ Café',
       housing: '🏠 Housing',
       equipment: '📷 Equipment',
       transport: '🚗 Transport',
-      service: '✨ Service',
+      service: <><LCIcon size="1em" aria-hidden style={{ display: "inline-block", verticalAlign: "-0.125em" }} /> Service</>,
       other: '📦 Other',
     };
     return categories[category] || category;

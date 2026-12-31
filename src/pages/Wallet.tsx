@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import { 
   Wallet, 
   ArrowUpRight, ArrowDownLeft, Coins, Send,
-  Flame, Sparkles, Info
+  Flame, Info
 } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
 import { PageHeader } from '@/components/layout/PageHeader';

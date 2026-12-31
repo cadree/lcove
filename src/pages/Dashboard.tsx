@@ -15,8 +15,8 @@ import {
   Coins,
   BarChart3,
   CalendarPlus,
-  Sparkles,
 } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -260,7 +260,7 @@ export default function Dashboard() {
         <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-medium flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-500" />
+              <LCIcon className="h-4 w-4 text-amber-500" />
               Upcoming Events
             </CardTitle>
           </CardHeader>

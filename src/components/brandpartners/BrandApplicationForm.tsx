@@ -1,3 +1,4 @@
+import { LCIcon } from "@/components/brand/LCIcon";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ const categories = [
   { value: 'housing', label: 'Housing', icon: '🏠' },
   { value: 'equipment', label: 'Equipment', icon: '📷' },
   { value: 'transport', label: 'Transport', icon: '🚗' },
-  { value: 'service', label: 'Service', icon: '✨' },
+  { value: 'service', label: 'Service', icon: <LCIcon size="1em" aria-hidden style={{ display: "inline-block", verticalAlign: "-0.125em" }} /> },
   { value: 'other', label: 'Other', icon: '📦' },
 ];
 

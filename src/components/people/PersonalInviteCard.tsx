@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Clipboard } from "@capacitor/clipboard";
 import { Share } from "@capacitor/share";
-import { Check, Copy, MessageSquare, Share2, Sparkles, User } from "lucide-react";
+import { Check, Copy, MessageSquare, Share2, User } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -137,7 +138,7 @@ export function PersonalInviteCard({ mode, className }: PersonalInviteCardProps)
 
       <div className="flex items-center justify-between gap-2 mb-3">
         <span className="mono-label inline-flex items-center gap-1.5 text-[10px] tracking-[0.16em] text-primary">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          <LCIcon className="h-3.5 w-3.5" aria-hidden="true" />
           {mode === "vouch" ? "CREATIVE INVITE PASS" : "BRING YOUR CIRCLE"}
         </span>
         <span className="mono-label text-[10px] text-muted-foreground">ETHER</span>

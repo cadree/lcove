@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Sparkles } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { EtherWordmark } from "@/components/brand/EtherWordmark";
 import { usePlatformStats } from "@/hooks/usePlatformStats";
 
@@ -39,7 +39,7 @@ const HeroSection = () => {
           transition={{ duration: 0.6, delay: 0.1 }}
           className="inline-flex items-center gap-1.5 sm:gap-2 glass-strong px-3 sm:px-4 py-1.5 sm:py-2 rounded-full mb-6 sm:mb-8"
         >
-          <Sparkles className="w-3 h-3 sm:w-4 sm:h-4 text-primary" />
+          <LCIcon className="w-3 h-3 sm:w-4 sm:h-4 text-primary" />
           <span className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap">
             A Creative Operating System
           </span>

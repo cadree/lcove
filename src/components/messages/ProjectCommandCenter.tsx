@@ -5,9 +5,10 @@ import { parseCalendarDate } from '@/lib/calendarDate';
 import {
   ChevronDown, ChevronUp, MapPin, Wrench, Package, DollarSign,
   Target, Calendar, Users, Image as ImageIcon, FileText, Play,
-  ExternalLink, Clock, CheckCircle2, Circle, AlertCircle, Sparkles,
+  ExternalLink, Clock, CheckCircle2, Circle, AlertCircle,
   Edit2, Plus, ClipboardList
 } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
@@ -159,7 +160,7 @@ const ProjectCommandCenter = ({ project, isOwner }: ProjectCommandCenterProps) =
         className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/20 transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <Sparkles className="w-4 h-4 text-primary shrink-0" />
+          <LCIcon className="w-4 h-4 text-primary shrink-0" />
           <span className="font-semibold text-sm text-foreground truncate">Project Command Center</span>
           {countdownText && (
             <Badge variant="outline" className="text-[10px] shrink-0">

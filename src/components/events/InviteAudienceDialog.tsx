@@ -8,7 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Send, Sparkles, MapPin, Users, Image as ImageIcon, X, Plus, FileText, FileVideo, File as FileIcon, Presentation, Paperclip, Search, UserPlus } from "lucide-react";
+import { Loader2, Send, MapPin, Users, Image as ImageIcon, X, Plus, FileText, FileVideo, File as FileIcon, Presentation, Paperclip, Search, UserPlus } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/errorMessage";
 import { sendAudienceInvite, useAudienceEstimate, useAudiencePreview } from "@/hooks/useNotificationCampaigns";
@@ -391,8 +392,8 @@ export function InviteAudienceDialog({ open, onOpenChange, eventId, eventName, e
             <div className="grid grid-cols-3 gap-2">
               {([
                 { v: "everyone", label: "Everyone", icon: Users },
-                { v: "similar", label: "Similar to attendees", icon: Sparkles },
-                { v: "active", label: "Active (30d)", icon: Sparkles },
+                { v: "similar", label: "Similar to attendees", icon: LCIcon },
+                { v: "active", label: "Active (30d)", icon: LCIcon },
               ] as const).map(opt => (
                 <button
                   key={opt.v}
@@ -495,7 +496,7 @@ export function InviteAudienceDialog({ open, onOpenChange, eventId, eventName, e
           {/* SMART MATCH */}
           <section className="rounded-xl border border-border/40 p-3 flex items-center justify-between">
             <div className="flex items-start gap-2.5">
-              <Sparkles className="h-4 w-4 text-primary mt-0.5" />
+              <LCIcon className="h-4 w-4 text-primary mt-0.5" />
               <div>
                 <p className="text-sm font-medium">Smart Match</p>
                 <p className="text-xs text-muted-foreground">Use behavior, RSVPs, and engagement instead of strict tags.</p>

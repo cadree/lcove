@@ -1,12 +1,15 @@
 // Profile Theme Presets and Configuration
 
+import { LCIcon } from "@/components/brand/LCIcon";
+import { createElement, type ReactNode } from 'react';
+
 export type ThemePreset = 'clean_modern' | 'retro_spacehey' | 'cyberpunk';
 
 export interface ThemeConfig {
   id: ThemePreset;
   name: string;
   description: string;
-  icon: string;
+  icon: ReactNode;
   // Typography
   fontFamily: string;
   headingFont: string;
@@ -42,7 +45,7 @@ export const THEME_PRESETS: Record<ThemePreset, ThemeConfig> = {
     id: 'clean_modern',
     name: 'Clean Modern',
     description: 'Minimal, elegant, and professional',
-    icon: '✨',
+    icon: createElement(LCIcon, { size: '1em', 'aria-hidden': true, style: { display: 'inline-block', verticalAlign: '-0.125em' } }),
     fontFamily: 'var(--font-sans)',
     headingFont: 'var(--font-display)',
     primaryAccent: 'hsl(var(--primary))',

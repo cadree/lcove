@@ -19,7 +19,6 @@ import {
   Package,
   Wrench,
   Building2,
-  Sparkles,
   TrendingUp,
   ArrowRight,
   Grid3X3,

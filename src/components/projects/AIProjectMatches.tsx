@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { Sparkles, RefreshCw, X, ArrowRight } from 'lucide-react';
+import { RefreshCw, X, ArrowRight } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +30,7 @@ export function AIProjectMatches({ onViewProject, className }: AIProjectMatchesP
       <Card className={className}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-primary" />
+            <LCIcon className="w-5 h-5 text-primary" />
             Recommended for you
           </CardTitle>
         </CardHeader>
@@ -53,7 +54,7 @@ export function AIProjectMatches({ onViewProject, className }: AIProjectMatchesP
       <Card className={className}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-primary" />
+            <LCIcon className="w-5 h-5 text-primary" />
             Recommended for you
           </CardTitle>
         </CardHeader>
@@ -80,7 +81,7 @@ export function AIProjectMatches({ onViewProject, className }: AIProjectMatchesP
       <Card className={className}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-primary" />
+            <LCIcon className="w-5 h-5 text-primary" />
             Recommended for you
           </CardTitle>
         </CardHeader>
@@ -105,7 +106,7 @@ export function AIProjectMatches({ onViewProject, className }: AIProjectMatchesP
     <Card className={className}>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-primary" />
+          <LCIcon className="w-5 h-5 text-primary" />
           Recommended for you
         </CardTitle>
         <Button
