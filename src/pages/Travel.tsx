@@ -32,6 +32,9 @@ import { useTripSubchats } from "@/hooks/useTripSubchats";
 import { VISIBILITY_COPY, rpcMissing } from "@/lib/tripJoin";
 import { supabase } from "@/integrations/supabase/client";
 import { canComplete, todayIso, tripDatesError, tripRange, tripStatus } from "@/lib/tripDates";
+import { OrganizerBadge, TripEscrowPanel } from "@/components/travel/TripEscrowPanel";
+import { TripPledgeGate } from "@/components/travel/TripPledgeGate";
+import { callTravelEscrow, escrowStatusLabel } from "@/lib/travelEscrow";
 
 export default function Travel() {
   const { user } = useAuth();
@@ -67,11 +70,44 @@ export default function Travel() {
     retry: false,
   });
   const pendingInvite = (myInvites.data || []).find((i) => i.trip_id === selected);
+  const escrowSession = params.get("escrow_session");
+  useEffect(() => {
+    if (!selected || !escrowSession || !user) return;
+    let active = true;
+    callTravelEscrow("confirm_setup", { trip_id: selected, session_id: escrowSession })
+      .then(async () => {
+        if (!active) return;
+        toast.success("Card saved — your spot is pledged and the group chat is unlocked.");
+        const next = new URLSearchParams(params);
+        next.delete("escrow_session");
+        setParams(next, { replace: true });
+        await Promise.all([
+          cache.invalidateQueries({ queryKey: ["trip", selected] }),
+          cache.invalidateQueries({ queryKey: ["trip-pledge-preview", selected] }),
+          cache.invalidateQueries({ queryKey: ["trips"] }),
+          cache.invalidateQueries({ queryKey: ["conversations"] }),
+        ]);
+      })
+      .catch((e: Error) => {
+        if (active) toast.error(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selected, escrowSession, user, params, setParams, cache]);
+
   const trip = useQuery({
     queryKey: ["trip", selected, user?.id],
     queryFn: () => discovery.trip(selected!),
     enabled: !!selected && !!user,
     refetchInterval: 15000,
+    retry: false,
+  });
+  const pledgePreview = useQuery({
+    queryKey: ["trip-pledge-preview", selected, user?.id],
+    queryFn: () => discovery.tripPledgePreview(selected!),
+    enabled: !!selected && !!user && trip.isError,
+    retry: false,
   });
   return (
     <PageLayout>
@@ -91,9 +127,10 @@ export default function Travel() {
           </Button>
         </header>
         <p className="rounded-2xl border border-border bg-muted/40 p-4 text-sm">
-          Meet creatives heading to the same city. Plan a shared budget and
-          pledge your share. Ether does not collect money or book travel.
-          Payments recorded here are self-reported.
+          Meet creatives heading to the same city. Escrow-protected trips save
+          your card at pledge (charged on the due date), give the organizer 48h
+          to upload locked receipts, and require 2/3 group sign-off before funds
+          release — or auto-refund.
         </p>
         {selected ? (
           <>
@@ -102,6 +139,14 @@ export default function Travel() {
             </Button>
             {trip.isPending ? (
               <p role="status">Loading trip…</p>
+            ) : trip.isError && pledgePreview.data?.escrow_enabled ? (
+              <TripPledgeGate
+                preview={pledgePreview.data}
+                onUnlocked={() => {
+                  trip.refetch();
+                  pledgePreview.refetch();
+                }}
+              />
             ) : trip.isError && pendingInvite ? (
               <section className="file-panel space-y-3 p-5" aria-label="Trip invite">
                 <p className="text-xs uppercase tracking-widest text-muted-foreground">Private trip · You're invited</p>
@@ -182,6 +227,26 @@ export default function Travel() {
                         {t.visibility === "private" ? " · Private" : ""}
                       </p>
                       <h2 className="ether-title text-xl">{t.title}</h2>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {t.escrow_enabled && t.seat_price_cents && (
+                          <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium">
+                            {money(t.seat_price_cents)}/seat · {escrowStatusLabel(t.escrow_status)}
+                          </span>
+                        )}
+                        {t.organizer_qualified && (
+                          <OrganizerBadge
+                            qualification={{
+                              user_id: t.organizer_id,
+                              completed_trips_count: t.organizer_completed_trips || 3,
+                              avg_rating: t.organizer_avg_rating || 4.5,
+                              ratings_count: 3,
+                              dispute_count: 0,
+                              connect_verified: true,
+                              qualified_for_margin: true,
+                            }}
+                          />
+                        )}
+                      </div>
                       {t.invited && !t.joined && (
                         <p className="text-sm">The organizer invited you.</p>
                       )}
@@ -248,6 +313,14 @@ function CreateTrip({
   const [city, setCity] = useState(initialCity);
   const [start, setStart] = useState("");
   const [visibility, setVisibility] = useState<TripVisibility>("public");
+  const [escrowEnabled, setEscrowEnabled] = useState(true);
+  const [marginBps, setMarginBps] = useState(0);
+  const myBadge = useQuery({
+    queryKey: ["my-organizer-badge"],
+    queryFn: () => discovery.organizerBadge(null),
+    enabled: open,
+    retry: false,
+  });
   const requestId = useRef(crypto.randomUUID());
   useEffect(() => {
     if (open) setCity(initialCity);
@@ -303,6 +376,33 @@ function CreateTrip({
               toast.error(capacity.error);
               return;
             }
+            let seatCents: number | null = null;
+            let minTravelers = 2;
+            let dueIso: string | null = null;
+            if (escrowEnabled) {
+              seatCents = parseCents(String(data.get("seat_price") ?? ""));
+              if (seatCents === null || seatCents < 100) {
+                toast.error("Enter a per-traveler share of at least $1.00.");
+                return;
+              }
+              const minT = readNumber(String(data.get("min_travelers") ?? "2"), {
+                label: "Minimum travelers",
+                min: 2,
+                max: capacity.value,
+                integer: true,
+              });
+              if (minT.error) {
+                toast.error(minT.error);
+                return;
+              }
+              minTravelers = minT.value;
+              const dueRaw = String(data.get("payment_due") ?? "");
+              if (!dueRaw) {
+                toast.error("Choose a payment due date.");
+                return;
+              }
+              dueIso = new Date(`${dueRaw}T23:59:00Z`).toISOString();
+            }
             mutation.mutate({
               title: data.get("title"),
               city_key: resolved.city_key,
@@ -311,6 +411,15 @@ function CreateTrip({
               ends_on: data.get("end"),
               capacity: capacity.value,
               notes: data.get("notes"),
+              escrow_enabled: escrowEnabled,
+              ...(escrowEnabled
+                ? {
+                    seat_price_cents: seatCents,
+                    min_travelers: minTravelers,
+                    payment_due_at: dueIso,
+                    organizer_margin_bps: myBadge.data?.qualified_for_margin ? marginBps : 0,
+                  }
+                : {}),
             });
           }}
         >
@@ -375,6 +484,79 @@ function CreateTrip({
               ))}
             </div>
           </fieldset>
+          <div className="space-y-3 rounded-2xl border border-border bg-muted/30 p-3.5">
+            <label className="flex items-center justify-between gap-2 text-sm font-medium cursor-pointer">
+              <span>Escrow protection (save card at pledge, charge at due date)</span>
+              <input
+                type="checkbox"
+                checked={escrowEnabled}
+                onChange={(e) => setEscrowEnabled(e.target.checked)}
+                className="h-4 w-4"
+              />
+            </label>
+            {escrowEnabled && (
+              <div className="space-y-3 pt-1">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="trip-seat-price">Share per traveler (USD)</Label>
+                    <Input
+                      id="trip-seat-price"
+                      name="seat_price"
+                      inputMode="decimal"
+                      placeholder="250.00"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="trip-min-travelers">Min travelers</Label>
+                    <Input
+                      id="trip-min-travelers"
+                      name="min_travelers"
+                      type="number"
+                      min={2}
+                      max={20}
+                      defaultValue={2}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="trip-due-date">Payment due date</Label>
+                  <Input
+                    id="trip-due-date"
+                    name="payment_due"
+                    type="date"
+                    min={todayIso()}
+                    required
+                  />
+                </div>
+                {myBadge.data?.qualified_for_margin ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="trip-margin">Verified Organizer fee (10–15%)</Label>
+                      <OrganizerBadge qualification={myBadge.data} compact />
+                    </div>
+                    <select
+                      id="trip-margin"
+                      value={marginBps}
+                      onChange={(e) => setMarginBps(Number(e.target.value))}
+                      className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      <option value={0}>0% (cost split only)</option>
+                      <option value={1000}>10% organizer fee</option>
+                      <option value={1200}>12% organizer fee</option>
+                      <option value={1500}>15% organizer fee</option>
+                    </select>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Organizer profit margin (10–15%) unlocks after 3 completed trips with 3+ paid travelers each,
+                    4.5+ rating, 0 disputes, and verified Stripe Connect ({myBadge.data?.completed_trips_count ?? 0}/3 trips).
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
           <div>
             <Label htmlFor="trip-notes">Plan & cancellation expectations</Label>
             <Textarea
@@ -467,7 +649,10 @@ function TripDetail({ trip, onLeave }: { trip: Trip; onLeave: () => void }) {
         <p className="text-xs uppercase tracking-widest text-muted-foreground">
           {trip.city_label} · {tripStatus(trip.status)}
         </p>
-        <h2 className="ether-title text-2xl">{trip.title}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="ether-title text-2xl">{trip.title}</h2>
+          <OrganizerBadge qualification={trip.organizer_qualification} />
+        </div>
         <p>
           {tripRange(trip.starts_on, trip.ends_on)}
         </p>
@@ -497,12 +682,14 @@ function TripDetail({ trip, onLeave }: { trip: Trip; onLeave: () => void }) {
           <MessageCircle size={18} /> Open group chat
         </Link>
       </section>
+      {trip.escrow_enabled && <TripEscrowPanel trip={trip} />}
       {!closed && me && <TripRequestsPanel tripId={trip.id} organizer={organizer} />}
       {!closed && organizer && trip.visibility && (
         <TripInvitesPanel tripId={trip.id} memberIds={trip.members.map((m) => m.user_id)} isPrivate={isPrivate} />
       )}
       {me && <TripSubchatsPanel tripId={trip.id} organizer={organizer} closed={closed} travelers={travelers} />}
       {me && <TripBoard trip={trip} organizer={organizer} closed={closed} people={people} subchats={subchats.data || []} />}
+      {!trip.escrow_enabled && (
       <section className="file-panel space-y-4 p-5">
         <div className="flex flex-wrap justify-between gap-3">
           <div>
@@ -618,14 +805,19 @@ function TripDetail({ trip, onLeave }: { trip: Trip; onLeave: () => void }) {
           </div>
         )}
       </section>
+      )}
       <section className="space-y-3">
-        <h3 className="ether-title text-xl">Quotes & receipts</h3>
-        <p className="text-sm text-muted-foreground">
-          Include taxes and fees in each estimate. Approve quotes before
-          purchasing; confirm receipts after purchasing. Use private, redacted
-          receipt links that your group can access.
-        </p>
-        {trip.items.map((item) => (
+        {!trip.escrow_enabled && (
+          <>
+            <h3 className="ether-title text-xl">Quotes & receipts</h3>
+            <p className="text-sm text-muted-foreground">
+              Include taxes and fees in each estimate. Approve quotes before
+              purchasing; confirm receipts after purchasing. Use private, redacted
+              receipt links that your group can access.
+            </p>
+          </>
+        )}
+        {!trip.escrow_enabled && trip.items.map((item) => (
           <Expense
             key={item.id}
             item={item}

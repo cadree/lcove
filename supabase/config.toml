@@ -267,3 +267,9 @@ verify_jwt = false
 
 [functions.novi-parse-project]
 verify_jwt = true
+
+[functions.travel-escrow]
+verify_jwt = true
+
+[functions.travel-escrow-cron]
+verify_jwt = false

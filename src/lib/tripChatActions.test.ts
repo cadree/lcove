@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { subchatAddCandidates, tripChatActions } from "./tripChatActions";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { subchatAddCandidates, tripChatActions } from "./tripChatActions.ts";
 
 describe("tripChatActions", () => {
   it("lets the organizer invite from a 1-member trip main chat, hides broken New sub chat and direct Leave", () => {
-    expect(
+    assert.deepEqual(
       tripChatActions({
         travelTripId: "trip-1",
         isSubgroup: false,
@@ -13,7 +14,7 @@ describe("tripChatActions", () => {
         participantCount: 1,
         conversationType: "group",
       }),
-    ).toEqual({
+     {
       canInviteToTrip: true,
       canAddToSubchat: false,
       canCreateSubchat: false,
@@ -24,7 +25,7 @@ describe("tripChatActions", () => {
   });
 
   it("enables New sub chat once a trip main chat has 2+ travelers", () => {
-    expect(
+    assert.deepEqual(
       tripChatActions({
         travelTripId: "trip-1",
         isSubgroup: false,
@@ -34,7 +35,7 @@ describe("tripChatActions", () => {
         participantCount: 2,
         conversationType: "group",
       }),
-    ).toEqual({
+     {
       canInviteToTrip: false,
       canAddToSubchat: false,
       canCreateSubchat: true,
@@ -45,7 +46,7 @@ describe("tripChatActions", () => {
   });
 
   it("lets the organizer or sub chat opener add travelers inside a trip sub chat", () => {
-    expect(
+    assert.deepEqual(
       tripChatActions({
         travelTripId: "trip-1",
         isSubgroup: true,
@@ -55,7 +56,7 @@ describe("tripChatActions", () => {
         participantCount: 2,
         conversationType: "group",
       }),
-    ).toEqual({
+     {
       canInviteToTrip: false,
       canAddToSubchat: true,
       canCreateSubchat: false,
@@ -65,7 +66,7 @@ describe("tripChatActions", () => {
     });
 
     // Organizer viewing a sub chat in oversight mode (not a participant) can still add travelers
-    expect(
+    assert.deepEqual(
       tripChatActions({
         travelTripId: "trip-1",
         isSubgroup: true,
@@ -75,7 +76,7 @@ describe("tripChatActions", () => {
         participantCount: 2,
         conversationType: "group",
       }),
-    ).toEqual({
+     {
       canInviteToTrip: false,
       canAddToSubchat: true,
       canCreateSubchat: false,
@@ -86,7 +87,7 @@ describe("tripChatActions", () => {
   });
 
   it("preserves direct Leave group for normal non-trip group chats", () => {
-    expect(
+    assert.deepEqual(
       tripChatActions({
         travelTripId: null,
         isSubgroup: false,
@@ -96,7 +97,7 @@ describe("tripChatActions", () => {
         participantCount: 3,
         conversationType: "group",
       }),
-    ).toEqual({
+     {
       canInviteToTrip: false,
       canAddToSubchat: false,
       canCreateSubchat: false,
@@ -114,9 +115,9 @@ describe("subchatAddCandidates", () => {
       { user_id: "u2", display_name: "Nico", role: "Driver" },
       { user_id: "u3", display_name: "Maya", role: null },
     ];
-    expect(subchatAddCandidates(travelers, ["u1", "u2"])).toEqual([
+    assert.deepEqual(subchatAddCandidates(travelers, ["u1", "u2"]), [
       { user_id: "u3", display_name: "Maya", role: null },
     ]);
-    expect(subchatAddCandidates(travelers, ["u1", "u2", "u3"])).toEqual([]);
+    assert.deepEqual(subchatAddCandidates(travelers, ["u1", "u2", "u3"]), []);
   });
 });
