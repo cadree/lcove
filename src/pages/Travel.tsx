@@ -69,10 +69,18 @@ export default function Travel() {
     enabled: !!user,
     retry: false,
   });
+  const escrowFeature = useQuery({
+    queryKey: ["travel-escrow-enabled", user?.id],
+    queryFn: () => discovery.travelEscrowEnabled(),
+    enabled: !!user,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const escrowFeatureEnabled = Boolean(escrowFeature.data);
   const pendingInvite = (myInvites.data || []).find((i) => i.trip_id === selected);
   const escrowSession = params.get("escrow_session");
   useEffect(() => {
-    if (!selected || !escrowSession || !user) return;
+    if (!escrowFeatureEnabled || !selected || !escrowSession || !user) return;
     let active = true;
     callTravelEscrow("confirm_setup", { trip_id: selected, session_id: escrowSession })
       .then(async () => {
@@ -94,7 +102,7 @@ export default function Travel() {
     return () => {
       active = false;
     };
-  }, [selected, escrowSession, user, params, setParams, cache]);
+  }, [escrowFeatureEnabled, selected, escrowSession, user, params, setParams, cache]);
 
   const trip = useQuery({
     queryKey: ["trip", selected, user?.id],
@@ -106,7 +114,7 @@ export default function Travel() {
   const pledgePreview = useQuery({
     queryKey: ["trip-pledge-preview", selected, user?.id],
     queryFn: () => discovery.tripPledgePreview(selected!),
-    enabled: !!selected && !!user && trip.isError,
+    enabled: escrowFeatureEnabled && !!selected && !!user && trip.isError,
     retry: false,
   });
   return (
@@ -127,10 +135,9 @@ export default function Travel() {
           </Button>
         </header>
         <p className="rounded-2xl border border-border bg-muted/40 p-4 text-sm">
-          Meet creatives heading to the same city. Escrow-protected trips save
-          your card at pledge (charged on the due date), give the organizer 48h
-          to upload locked receipts, and require 2/3 group sign-off before funds
-          release — or auto-refund.
+          {escrowFeatureEnabled
+            ? "Meet creatives heading to the same city. Escrow-protected trips save your card at pledge (charged on the due date), give the organizer 48h to upload locked receipts, and require 2/3 group sign-off before funds release — or auto-refund."
+            : "Meet creatives heading to the same city. Plan the budget together, coordinate in the trip chat, and track shared expenses."}
         </p>
         {selected ? (
           <>
@@ -139,7 +146,7 @@ export default function Travel() {
             </Button>
             {trip.isPending ? (
               <p role="status">Loading trip…</p>
-            ) : trip.isError && pledgePreview.data?.escrow_enabled ? (
+            ) : escrowFeatureEnabled && trip.isError && pledgePreview.data?.escrow_enabled ? (
               <TripPledgeGate
                 preview={pledgePreview.data}
                 onUnlocked={() => {
@@ -288,6 +295,7 @@ export default function Travel() {
           />
         )}
         <CreateTrip
+          escrowFeatureEnabled={escrowFeatureEnabled}
           initialCity={city}
           open={create}
           onOpenChange={setCreate}
@@ -303,17 +311,23 @@ function CreateTrip({
   open,
   onOpenChange,
   onCreated,
+  escrowFeatureEnabled,
 }: {
   initialCity: string;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onCreated: (id: string) => void;
+  escrowFeatureEnabled: boolean;
 }) {
   const cache = useQueryClient();
   const [city, setCity] = useState(initialCity);
   const [start, setStart] = useState("");
   const [visibility, setVisibility] = useState<TripVisibility>("public");
-  const [escrowEnabled, setEscrowEnabled] = useState(true);
+  const [escrowEnabled, setEscrowEnabled] = useState(escrowFeatureEnabled);
+  useEffect(() => {
+    if (!escrowFeatureEnabled) setEscrowEnabled(false);
+    else if (open) setEscrowEnabled(true);
+  }, [escrowFeatureEnabled, open]);
   const [marginBps, setMarginBps] = useState(0);
   const myBadge = useQuery({
     queryKey: ["my-organizer-badge"],
@@ -484,6 +498,7 @@ function CreateTrip({
               ))}
             </div>
           </fieldset>
+          {escrowFeatureEnabled && (
           <div className="space-y-3 rounded-2xl border border-border bg-muted/30 p-3.5">
             <label className="flex items-center justify-between gap-2 text-sm font-medium cursor-pointer">
               <span>Escrow protection (save card at pledge, charge at due date)</span>
@@ -557,6 +572,7 @@ function CreateTrip({
               </div>
             )}
           </div>
+          )}
           <div>
             <Label htmlFor="trip-notes">Plan & cancellation expectations</Label>
             <Textarea

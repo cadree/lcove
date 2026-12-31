@@ -320,6 +320,13 @@ export const discovery = {
   tripInviteRevoke: (trip: string, user: string) => callRpc<{ status: string }>("creative_trip_invite_revoke", { p_trip: trip, p_user: user }),
   tripInviteAnswer: (trip: string, accept: boolean) =>
     callRpc<Trip | { status: "declined" } | { status: "pledge_required"; trip_id: string }>("creative_trip_invite_answer", { p_trip: trip, p_accept: accept }),
+  travelEscrowEnabled: async () => {
+    try {
+      return Boolean(await callRpc<boolean>("is_travel_escrow_enabled"));
+    } catch {
+      return false;
+    }
+  },
   tripPledgePreview: (trip: string) =>
     callRpc<TripPledgePreview>("creative_trip_pledge_preview", { p_trip: trip }),
   tripRate: (trip: string, rating: number, comment = "") =>

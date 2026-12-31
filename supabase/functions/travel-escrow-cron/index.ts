@@ -56,9 +56,19 @@ serve(async (req) => {
     (internalSecret && reqSecret === internalSecret) ||
     (serviceKey && authHeader === `Bearer ${serviceKey}`);
   if (!isAuthorized) return json({ error: "Unauthorized" }, 401);
-  if (!stripeKey) return json({ error: "Stripe not configured" }, 500);
 
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+
+  // Server-enforced kill switch: no-op when travel escrow is disabled.
+  if (Deno.env.get("TRAVEL_ESCROW_ENABLED")?.toLowerCase() === "false") {
+    return json({ skipped: true, reason: "travel_escrow_disabled" }, 200);
+  }
+  const { data: escrowFeatureOn, error: flagErr } = await admin.rpc("is_travel_escrow_enabled");
+  if (flagErr || escrowFeatureOn !== true) {
+    return json({ skipped: true, reason: "travel_escrow_disabled" }, 200);
+  }
+
+  if (!stripeKey) return json({ error: "Stripe not configured" }, 500);
   const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
 
   let scopedTripId: string | null = null;

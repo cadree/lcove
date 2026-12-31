@@ -49,9 +49,18 @@ serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
 
-  if (!stripeKey) return json({ error: "Stripe is not configured on this server" }, 500);
-
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+
+  // Server-enforced kill switch: env override (if explicitly "false") OR DB app_feature_flags('travel_escrow_enabled').
+  if (Deno.env.get("TRAVEL_ESCROW_ENABLED")?.toLowerCase() === "false") {
+    return json({ error: "Travel escrow is currently disabled" }, 503);
+  }
+  const { data: escrowFeatureOn, error: flagErr } = await admin.rpc("is_travel_escrow_enabled");
+  if (flagErr || escrowFeatureOn !== true) {
+    return json({ error: "Travel escrow is currently disabled" }, 503);
+  }
+
+  if (!stripeKey) return json({ error: "Stripe is not configured on this server" }, 500);
   const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
 
   try {
