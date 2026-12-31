@@ -31,6 +31,8 @@ export function ChatMembersSheet({
   editSelf,
   subchat,
   onLeft,
+  onAddPeople,
+  addPeopleLabel,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -47,6 +49,9 @@ export function ChatMembersSheet({
   subchat?: { openerId: string | null | undefined; organizerId: string | null | undefined };
   /** Called after I leave the sub chat from this sheet. */
   onLeft?: () => void;
+  /** Optional action to invite/add people right from the members sheet. */
+  onAddPeople?: () => void;
+  addPeopleLabel?: string;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -103,6 +108,19 @@ export function ChatMembersSheet({
           <DialogTitle className="font-display">Members</DialogTitle>
           <DialogDescription>Add your role so everyone knows what you're handling, like Chef or Driver.</DialogDescription>
         </DialogHeader>
+        {onAddPeople && (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 w-full rounded-full"
+            onClick={() => {
+              onOpenChange(false);
+              onAddPeople();
+            }}
+          >
+            {addPeopleLabel || 'Add people'}
+          </Button>
+        )}
         <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
           {sortChatMembers(members, me).map((m) => {
             const name = m.profile?.display_name || 'Member';

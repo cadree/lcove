@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { discovery } from "@/lib/creativeDiscovery";
@@ -9,7 +10,17 @@ import { safeWebLink } from "@/lib/tripMoney";
 import { useUserBlocks } from "@/hooks/useUserBlocks";
 
 /** Organizer only: find people and invite them. The only way onto a private trip. */
-export function TripInvitesPanel({ tripId, memberIds, isPrivate }: { tripId: string; memberIds: string[]; isPrivate: boolean }) {
+export function TripInvitesPanel({
+  tripId,
+  memberIds,
+  isPrivate,
+  embedded = false,
+}: {
+  tripId: string;
+  memberIds: string[];
+  isPrivate: boolean;
+  embedded?: boolean;
+}) {
   const cache = useQueryClient();
   const { blockedIds } = useUserBlocks();
   const [search, setSearch] = useState("");
@@ -33,7 +44,7 @@ export function TripInvitesPanel({ tripId, memberIds, isPrivate }: { tripId: str
     },
     enabled: term.length >= 2,
   });
-  const refresh = () => Promise.all(["trip-invites", "trip", "trips"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
+  const refresh = () => Promise.all(["trip-invites", "trip", "trips", "conversations"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
   const invite = useMutation({
     mutationFn: (user: string) => discovery.tripInvite(tripId, user),
     onSuccess: async () => {
@@ -53,14 +64,16 @@ export function TripInvitesPanel({ tripId, memberIds, isPrivate }: { tripId: str
   const results = (people.data || []).filter(
     (p) => p.user_id && !memberIds.includes(p.user_id) && !blockedIds.includes(p.user_id),
   );
-  return (
-    <section className="file-panel space-y-3 p-5" aria-label="Invite travelers">
-      <div>
-        <h3 className="font-medium">Invite travelers</h3>
-        <p className="text-xs text-muted-foreground">
-          {isPrivate ? "This trip is private. Only people you invite can join." : "Invited people join without asking."}
-        </p>
-      </div>
+  const body = (
+    <div className="space-y-3">
+      {!embedded && (
+        <div>
+          <h3 className="font-medium">Invite travelers</h3>
+          <p className="text-xs text-muted-foreground">
+            {isPrivate ? "This trip is private. Only people you invite can join." : "Invited people join without asking."}
+          </p>
+        </div>
+      )}
       <Input
         type="search"
         aria-label="Search people to invite"
@@ -69,7 +82,7 @@ export function TripInvitesPanel({ tripId, memberIds, isPrivate }: { tripId: str
         onChange={(e) => setSearch(e.target.value)}
       />
       {term.length >= 2 && (
-        <ul className="space-y-1">
+        <ul className="max-h-56 space-y-1 overflow-y-auto">
           {results.map((p) => {
             const photo = safeWebLink(p.avatar_url);
             const already = invitedIds.has(p.user_id!) && sent.find((i) => i.user_id === p.user_id)?.status === "pending";
@@ -89,7 +102,7 @@ export function TripInvitesPanel({ tripId, memberIds, isPrivate }: { tripId: str
       {sent.length > 0 && (
         <div className="space-y-1">
           <p className="text-xs uppercase tracking-widest text-muted-foreground">Invited</p>
-          <ul className="divide-y divide-border/30">
+          <ul className="max-h-48 divide-y divide-border/30 overflow-y-auto">
             {sent.map((i) => (
               <li key={i.user_id} className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 truncate py-2 text-sm">{i.display_name}</span>
@@ -105,6 +118,37 @@ export function TripInvitesPanel({ tripId, memberIds, isPrivate }: { tripId: str
           </ul>
         </div>
       )}
+    </div>
+  );
+  if (embedded) return body;
+  return (
+    <section className="file-panel p-5" aria-label="Invite travelers">
+      {body}
     </section>
+  );
+}
+
+/** Opened from inside a trip's group chat so the organizer can invite people without leaving the thread. */
+export function TripInviteDialog({
+  open,
+  onOpenChange,
+  tripId,
+  memberIds,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tripId: string;
+  memberIds: string[];
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-display">Invite travelers</DialogTitle>
+          <DialogDescription>Search creatives on Ether and invite them to this trip and group chat.</DialogDescription>
+        </DialogHeader>
+        <TripInvitesPanel tripId={tripId} memberIds={memberIds} isPrivate={false} embedded />
+      </DialogContent>
+    </Dialog>
   );
 }

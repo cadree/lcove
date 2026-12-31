@@ -11,7 +11,7 @@ import { calendarDayKey, dayDividerLabel, localCalendarDayDelta } from '@/lib/ca
 import { 
   ArrowLeft, MoreVertical, Trash2, 
   Check, CheckCheck, Play, Pause, Image as ImageIcon,
-  Users, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply, Copy
+  Users, UserPlus, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply, Copy
 } from 'lucide-react';
 import { REPLY_MISSING_TEXT, replyAuthor, replySnippet, resolveReply } from '@/lib/messageReply';
 import { REACTION_EMOJI, REACTION_LABEL, reactionChipLabel } from '@/lib/messageReactions';
@@ -37,7 +37,10 @@ import { OnlineIndicator } from '@/components/ui/online-indicator';
 import MessageComposer from './MessageComposer';
 import { CreateSubgroupDialog } from './CreateSubgroupDialog';
 import { ChatMembersSheet } from './ChatMembersSheet';
-import { NewTripSubchatDialog } from '@/components/travel/TripSubchatsPanel';
+import { AddSubchatMembersDialog, NewTripSubchatDialog } from '@/components/travel/TripSubchatsPanel';
+import { TripInviteDialog } from '@/components/travel/TripInvitesPanel';
+import { tripChatActions } from '@/lib/tripChatActions';
+import { discovery } from '@/lib/creativeDiscovery';
 import { useTripSubchats } from '@/hooks/useTripSubchats';
 import { TripSubchatTasks } from '@/components/travel/TripSubchatTasks';
 import ProjectCommandCenter from './ProjectCommandCenter';
@@ -135,12 +138,23 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const [membersOpen, setMembersOpen] = useState(false);
   const [editMyRole, setEditMyRole] = useState(false);
   const [tripSubchatOpen, setTripSubchatOpen] = useState(false);
+  const [tripInviteOpen, setTripInviteOpen] = useState(false);
+  const [subchatAddOpen, setSubchatAddOpen] = useState(false);
   // Trip chats: the organizer created the main chat; a sub chat's parent is that main chat.
   const parentConversation = conversations.find((c) => c.id === conversation?.parent_conversation_id);
   const tripMainChat = travelTripId ? (isSubgroup ? parentConversation : conversation) : undefined;
   const tripOrganizerId = tripMainChat?.created_by;
   const isTripOrganizer = !!user && !!tripOrganizerId && tripOrganizerId === user.id;
   const { data: tripSubchats = [] } = useTripSubchats(travelTripId);
+  const tripActions = tripChatActions({
+    travelTripId,
+    isSubgroup,
+    isParticipant,
+    isTripOrganizer,
+    isSubchatOpener: !!user && conversation?.created_by === user.id,
+    participantCount: conversation?.participants?.length ?? 0,
+    conversationType: conversation?.type,
+  });
   const canSetAnyRole = !!user && (conversation?.created_by === user.id || isTripOrganizer || isOwner);
   const myRole = conversation?.participants?.find((p) => p.user_id === user?.id)?.project_role_name || null;
   const openMembers = (self: boolean) => {
@@ -363,6 +377,16 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
         </div>
 
         <div className="flex shrink-0 gap-1">
+          {tripActions.canInviteToTrip && (
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Invite travelers" onClick={() => setTripInviteOpen(true)}>
+              <UserPlus className="w-5 h-5" />
+            </Button>
+          )}
+          {tripActions.canAddToSubchat && (
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add to sub chat" onClick={() => setSubchatAddOpen(true)}>
+              <UserPlus className="w-5 h-5" />
+            </Button>
+          )}
           {travelTripId && (
             <Button variant="outline" className="min-h-11 shrink-0 px-3" aria-label="Trip plan & budget" onClick={() => navigate(`/travel?trip=${travelTripId}`)}>
               <span className="sm:hidden">Trip</span>
@@ -413,7 +437,17 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   New subgroup
                 </DropdownMenuItem>
               )}
-              {!!travelTripId && isParticipant && !isSubgroup && (
+              {tripActions.canInviteToTrip && (
+                <DropdownMenuItem onClick={() => setTripInviteOpen(true)}>
+                  Invite travelers
+                </DropdownMenuItem>
+              )}
+              {tripActions.canAddToSubchat && (
+                <DropdownMenuItem onClick={() => setSubchatAddOpen(true)}>
+                  Add to sub chat
+                </DropdownMenuItem>
+              )}
+              {tripActions.canCreateSubchat && (
                 <DropdownMenuItem onClick={() => setTripSubchatOpen(true)}>
                   New sub chat
                 </DropdownMenuItem>
@@ -426,7 +460,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   {selectingShare ? 'Cancel share' : 'Share to main chat'}
                 </DropdownMenuItem>
               )}
-              {conversation?.type === 'group' && isParticipant && (
+              {tripActions.canDirectLeave && (
                 <DropdownMenuItem 
                   className="text-destructive"
                   onClick={() => {
@@ -439,6 +473,34 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                 >
                   <LogOut className="w-4 h-4 mr-2" />
                   Leave group
+                </DropdownMenuItem>
+              )}
+              {tripActions.mustLeaveViaTripPlanner && travelTripId && (
+                <DropdownMenuItem onClick={() => navigate(`/travel?trip=${travelTripId}`)}>
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Leave trip in planner
+                </DropdownMenuItem>
+              )}
+              {tripActions.canLeaveSubchat && user && (
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={async () => {
+                    try {
+                      await discovery.tripSubchatRemove(conversationId, user.id);
+                      await Promise.all(
+                        [['conversations'], ['trip-subchats'], ['trip-board']].map((queryKey) =>
+                          queryClient.invalidateQueries({ queryKey }),
+                        ),
+                      );
+                      toast.success('You left the sub chat');
+                      onBack();
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : 'Could not leave sub chat');
+                    }
+                  }}
+                >
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Leave sub chat
                 </DropdownMenuItem>
               )}
               {otherUserId && conversation?.type === 'direct' && (
@@ -942,6 +1004,29 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
             role: p.project_role_name ?? null,
           }))}
           onCreated={(id) => navigate(`/messages?chat=${id}`)}
+          onInviteClick={tripActions.canInviteToTrip ? () => setTripInviteOpen(true) : undefined}
+        />
+      )}
+      {travelTripId && tripActions.canInviteToTrip && (
+        <TripInviteDialog
+          open={tripInviteOpen}
+          onOpenChange={setTripInviteOpen}
+          tripId={travelTripId}
+          memberIds={(conversation?.participants || []).map((p) => p.user_id)}
+        />
+      )}
+      {travelTripId && tripActions.canAddToSubchat && (
+        <AddSubchatMembersDialog
+          open={subchatAddOpen}
+          onOpenChange={setSubchatAddOpen}
+          subchatId={conversationId}
+          subchatName={conversation?.name}
+          tripTravelers={(parentConversation?.participants || []).map((p) => ({
+            user_id: p.user_id,
+            display_name: p.profile?.display_name || 'Member',
+            role: p.project_role_name ?? null,
+          }))}
+          currentMemberIds={(conversation?.participants || []).map((p) => p.user_id)}
         />
       )}
       {conversation?.type === 'group' && (
@@ -956,6 +1041,14 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           editSelf={editMyRole && isParticipant}
           subchat={travelTripId && isSubgroup ? { openerId: conversation.created_by, organizerId: tripOrganizerId } : undefined}
           onLeft={onBack}
+          onAddPeople={
+            tripActions.canInviteToTrip
+              ? () => setTripInviteOpen(true)
+              : tripActions.canAddToSubchat
+                ? () => setSubchatAddOpen(true)
+                : undefined
+          }
+          addPeopleLabel={tripActions.canInviteToTrip ? 'Invite travelers' : 'Add to sub chat'}
         />
       )}
       <PhotoViewer photos={viewer?.photos ?? null} startIndex={viewer?.index ?? 0} onClose={() => setViewer(null)} />
