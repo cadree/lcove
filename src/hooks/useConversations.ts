@@ -13,6 +13,7 @@ interface Participant {
   joined_at: string;
   last_read_at: string | null;
   is_muted: boolean;
+  role?: 'owner' | 'moderator' | 'member' | null;
   project_role_name?: string | null;
   profile?: {
     display_name: string | null;
@@ -98,7 +99,7 @@ export function useConversations() {
       // Get all participants for these conversations
       const { data: allParticipants } = await supabase
         .from('conversation_participants')
-        .select('conversation_id, user_id, joined_at, last_read_at, is_muted, project_role_name')
+        .select('conversation_id, user_id, joined_at, last_read_at, is_muted, role, project_role_name')
         .in('conversation_id', conversationIds);
 
       // Fetch project details for project-linked conversations

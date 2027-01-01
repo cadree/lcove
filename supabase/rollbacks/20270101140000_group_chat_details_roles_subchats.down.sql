@@ -1,0 +1,23 @@
+-- Rollback for 20270101140000_group_chat_details_roles_subchats.sql
+BEGIN;
+DROP TRIGGER IF EXISTS group_member_left_cleanup ON public.conversation_participants;
+DROP TRIGGER IF EXISTS enforce_group_subchat_member ON public.conversation_participants;
+DROP TABLE IF EXISTS public.group_chat_board_items;
+DROP TABLE IF EXISTS public.group_chat_details;
+DROP TABLE IF EXISTS public.group_chat_role_requests;
+DROP FUNCTION IF EXISTS public.group_member_left_cleanup();
+DROP FUNCTION IF EXISTS public.guard_group_chat_board_item();
+DROP FUNCTION IF EXISTS public.guard_group_role_request();
+DROP FUNCTION IF EXISTS public.enforce_group_subchat_member();
+DROP FUNCTION IF EXISTS public.group_chat_review_role_request(uuid, boolean);
+DROP FUNCTION IF EXISTS public.group_chat_request_role(uuid, text);
+DROP FUNCTION IF EXISTS public.group_chat_subchats(uuid);
+DROP FUNCTION IF EXISTS public.group_chat_subchat_remove(uuid, uuid);
+DROP FUNCTION IF EXISTS public.group_chat_subchat_add(uuid, uuid[]);
+DROP FUNCTION IF EXISTS public.group_chat_subchat_create(uuid, text, uuid[]);
+DROP FUNCTION IF EXISTS public.group_chat_add_members(uuid, uuid[]);
+DROP FUNCTION IF EXISTS public.group_chat_set_organizer(uuid, uuid, boolean);
+DROP FUNCTION IF EXISTS public.is_group_chat_organizer(uuid, uuid);
+DROP FUNCTION IF EXISTS public.is_regular_group_chat(uuid);
+DROP FUNCTION IF EXISTS public.group_chat_root_id(uuid);
+COMMIT;

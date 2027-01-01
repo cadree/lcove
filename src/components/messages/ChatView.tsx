@@ -11,7 +11,7 @@ import { calendarDayKey, dayDividerLabel, localCalendarDayDelta } from '@/lib/ca
 import { 
   ArrowLeft, MoreVertical, Trash2, 
   Check, CheckCheck, Play, Pause, Image as ImageIcon,
-  Users, UserPlus, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply, Copy
+  Users, UserPlus, Calendar, Info, ClipboardList, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply, Copy
 } from 'lucide-react';
 import { REPLY_MISSING_TEXT, replyAuthor, replySnippet, resolveReply } from '@/lib/messageReply';
 import { REACTION_EMOJI, REACTION_LABEL, reactionChipLabel } from '@/lib/messageReactions';
@@ -37,6 +37,15 @@ import { OnlineIndicator } from '@/components/ui/online-indicator';
 import MessageComposer from './MessageComposer';
 import { CreateSubgroupDialog } from './CreateSubgroupDialog';
 import { ChatMembersSheet } from './ChatMembersSheet';
+import { GroupChatPlanPanel } from './GroupChatPlanPanel';
+import { AddGroupMembersDialog, AddGroupSubchatMembersDialog, NewGroupSubchatDialog } from './GroupChatDialogs';
+import { useGroupChatPlan } from '@/hooks/useGroupChatPlan';
+import {
+  groupChatOrganizerIds,
+  groupChatRoleSubtitle,
+  isGroupChatOrganizer as checkGroupChatOrganizer,
+  summarizeGroupPlan,
+} from '@/lib/groupChatPlan';
 import { AddSubchatMembersDialog, NewTripSubchatDialog } from '@/components/travel/TripSubchatsPanel';
 import { TripInviteDialog } from '@/components/travel/TripInvitesPanel';
 import { tripChatActions } from '@/lib/tripChatActions';
@@ -140,11 +149,27 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const [tripSubchatOpen, setTripSubchatOpen] = useState(false);
   const [tripInviteOpen, setTripInviteOpen] = useState(false);
   const [subchatAddOpen, setSubchatAddOpen] = useState(false);
+  const [showGroupPlan, setShowGroupPlan] = useState(false);
+  const [groupAddOpen, setGroupAddOpen] = useState(false);
+  const [groupSubchatOpen, setGroupSubchatOpen] = useState(false);
+  const [groupSubchatAddOpen, setGroupSubchatAddOpen] = useState(false);
   // Trip chats: the organizer created the main chat; a sub chat's parent is that main chat.
   const parentConversation = conversations.find((c) => c.id === conversation?.parent_conversation_id);
   const tripMainChat = travelTripId ? (isSubgroup ? parentConversation : conversation) : undefined;
   const tripOrganizerId = tripMainChat?.created_by;
   const isTripOrganizer = !!user && !!tripOrganizerId && tripOrganizerId === user.id;
+  const isRegularGroupChat = conversation?.type === 'group' && !isProjectChat && !travelTripId;
+  const groupRootChat = isRegularGroupChat ? (isSubgroup ? parentConversation : conversation) : undefined;
+  const groupRootId = isRegularGroupChat
+    ? (groupRootChat?.id ?? conversation?.parent_conversation_id ?? conversation?.id)
+    : null;
+  const isGroupOrganizer = isRegularGroupChat && checkGroupChatOrganizer(groupRootChat, user?.id);
+  const groupOrganizerIds = isRegularGroupChat ? groupChatOrganizerIds(groupRootChat) : [];
+  const groupPlan = useGroupChatPlan(groupRootId, isRegularGroupChat);
+  const groupPlanSummary = summarizeGroupPlan(groupPlan.items, groupPlan.roleRequests, groupPlan.details);
+  const myPendingRole = isRegularGroupChat
+    ? (groupPlan.roleRequests.find((r) => r.user_id === user?.id && r.status === 'pending')?.role_title ?? null)
+    : null;
   const { data: tripSubchats = [] } = useTripSubchats(travelTripId);
   const tripActions = tripChatActions({
     travelTripId,
@@ -155,7 +180,12 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     participantCount: conversation?.participants?.length ?? 0,
     conversationType: conversation?.type,
   });
-  const canSetAnyRole = !!user && (conversation?.created_by === user.id || isTripOrganizer || isOwner);
+  const canAddGroupMembers = isRegularGroupChat && !isSubgroup && isGroupOrganizer;
+  const canCreateGroupSubchat =
+    isRegularGroupChat && !isSubgroup && isParticipant && (conversation?.participants?.length ?? 0) >= 2;
+  const canAddToGroupSubchat =
+    isRegularGroupChat && isSubgroup && (isGroupOrganizer || (!!user && conversation?.created_by === user.id));
+  const canSetAnyRole = !!user && (conversation?.created_by === user.id || isTripOrganizer || isGroupOrganizer || isOwner);
   const myRole = conversation?.participants?.find((p) => p.user_id === user?.id)?.project_role_name || null;
   const openMembers = (self: boolean) => {
     setEditMyRole(self);
@@ -177,8 +207,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     },
     enabled: !!projectId && !!isProjectChat,
   });
-  const chips = isProjectChat ? subgroups : travelTripId ? tripSubchats : [];
-  const showChips = (isProjectChat || !!travelTripId) && (chips.length > 0 || isSubgroup);
+  const chips = isProjectChat ? subgroups : travelTripId ? tripSubchats : isRegularGroupChat ? groupPlan.subchats : [];
+  const showChips = (isProjectChat || !!travelTripId || isRegularGroupChat) && (chips.length > 0 || isSubgroup);
 
   const getConversationName = () => {
     if (!conversation) return 'Chat';
@@ -371,7 +401,16 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               className="block max-w-full truncate text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
               onClick={() => openMembers(true)}
             >
-              {myRole ? `Your role: ${myRole}` : 'Add your role'}
+              {isRegularGroupChat
+                ? groupChatRoleSubtitle({
+                    myRole,
+                    myPendingRole,
+                    isOrganizer: isGroupOrganizer,
+                    pendingCount: groupPlanSummary.pendingRoleRequests,
+                  })
+                : myRole
+                  ? `Your role: ${myRole}`
+                  : 'Add your role'}
             </button>
           ) : null}
         </div>
@@ -385,6 +424,31 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           {tripActions.canAddToSubchat && (
             <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add to sub chat" onClick={() => setSubchatAddOpen(true)}>
               <UserPlus className="w-5 h-5" />
+            </Button>
+          )}
+          {canAddGroupMembers && (
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add people" data-testid="group-add-people-btn" onClick={() => setGroupAddOpen(true)}>
+              <UserPlus className="w-5 h-5" />
+            </Button>
+          )}
+          {canAddToGroupSubchat && (
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add to sub chat" onClick={() => setGroupSubchatAddOpen(true)}>
+              <UserPlus className="w-5 h-5" />
+            </Button>
+          )}
+          {isRegularGroupChat && (
+            <Button
+              variant={showGroupPlan ? 'secondary' : 'ghost'}
+              size="icon"
+              className="relative h-9 w-9 shrink-0 text-muted-foreground hover:text-primary"
+              aria-label="Group plan"
+              data-testid="group-plan-toggle"
+              onClick={() => setShowGroupPlan((v) => !v)}
+            >
+              <ClipboardList className="w-5 h-5" />
+              {(groupPlanSummary.totalItems > 0 || (isGroupOrganizer && groupPlanSummary.totalPendingApprovals > 0)) && (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+              )}
             </Button>
           )}
           {travelTripId && (
@@ -427,9 +491,29 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   {isMuted ? 'Unmute notifications' : 'Mute notifications'}
                 </DropdownMenuItem>
               )}
+              {isRegularGroupChat && (
+                <DropdownMenuItem onClick={() => setShowGroupPlan((v) => !v)}>
+                  {showGroupPlan ? 'Hide group plan' : 'Group plan'}
+                </DropdownMenuItem>
+              )}
               {conversation?.type === 'group' && (
                 <DropdownMenuItem onClick={() => openMembers(false)}>
                   Members and roles
+                </DropdownMenuItem>
+              )}
+              {canAddGroupMembers && (
+                <DropdownMenuItem onClick={() => setGroupAddOpen(true)}>
+                  Add people
+                </DropdownMenuItem>
+              )}
+              {canAddToGroupSubchat && (
+                <DropdownMenuItem onClick={() => setGroupSubchatAddOpen(true)}>
+                  Add to sub chat
+                </DropdownMenuItem>
+              )}
+              {canCreateGroupSubchat && (
+                <DropdownMenuItem onClick={() => setGroupSubchatOpen(true)}>
+                  New sub chat
                 </DropdownMenuItem>
               )}
               {isProjectChat && isParticipant && !isSubgroup && (
@@ -460,7 +544,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   {selectingShare ? 'Cancel share' : 'Share to main chat'}
                 </DropdownMenuItem>
               )}
-              {tripActions.canDirectLeave && (
+              {tripActions.canDirectLeave && !(isRegularGroupChat && isSubgroup) && (
                 <DropdownMenuItem 
                   className="text-destructive"
                   onClick={() => {
@@ -479,6 +563,28 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                 <DropdownMenuItem onClick={() => navigate(`/travel?trip=${travelTripId}`)}>
                   <LogOut className="w-4 h-4 mr-2" />
                   Leave trip in planner
+                </DropdownMenuItem>
+              )}
+              {isRegularGroupChat && isSubgroup && isParticipant && user && (
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={async () => {
+                    try {
+                      await callRpc('group_chat_subchat_remove', { p_chat: conversationId, p_user: user.id });
+                      await Promise.all(
+                        [['conversations'], ['group-chat-subchats']].map((queryKey) =>
+                          queryClient.invalidateQueries({ queryKey }),
+                        ),
+                      );
+                      toast.success('You left the sub chat');
+                      onBack();
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : 'Could not leave sub chat');
+                    }
+                  }}
+                >
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Leave sub chat
                 </DropdownMenuItem>
               )}
               {tripActions.canLeaveSubchat && user && (
@@ -597,6 +703,40 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           You can read this sub chat as the trip organizer.
         </p>
       )}
+      {!isParticipant && isRegularGroupChat && isGroupOrganizer && (
+        <p
+          data-testid="group-oversight-banner"
+          className="mono-label border-b border-border px-4 py-2 text-[9px] text-muted-foreground"
+        >
+          You can read this sub chat as a group organizer.
+        </p>
+      )}
+      {showGroupPlan && isRegularGroupChat && (
+        <GroupChatPlanPanel
+          me={user?.id}
+          isOrganizer={isGroupOrganizer}
+          canEdit={isParticipant || isGroupOrganizer}
+          people={Object.fromEntries(
+            (groupRootChat?.participants || conversation?.participants || []).map((p) => [
+              p.user_id,
+              p.profile?.display_name || 'Member',
+            ]),
+          )}
+          details={groupPlan.details}
+          items={groupPlan.items}
+          pendingRoleCount={groupPlanSummary.pendingRoleRequests}
+          onOpenRoles={() => openMembers(false)}
+          onSaveDetails={(patch) => groupPlan.saveDetails.mutate(patch)}
+          savingDetails={groupPlan.saveDetails.isPending}
+          onAddBoardItem={(row) => groupPlan.addBoardItem.mutate(row)}
+          onUploadMoodboard={(file, caption) => groupPlan.uploadMoodboardPhoto.mutate({ file, caption })}
+          uploadingPhoto={groupPlan.uploadMoodboardPhoto.isPending}
+          onUpdateItem={(id, patch) => groupPlan.updateBoardItem.mutate({ id, patch })}
+          onDeleteItem={(id) => groupPlan.deleteBoardItem.mutate(id)}
+          busy={groupPlan.addBoardItem.isPending || groupPlan.updateBoardItem.isPending || groupPlan.deleteBoardItem.isPending}
+          onClose={() => setShowGroupPlan(false)}
+        />
+      )}
 
       {isSubgroup && travelTripId && (
         <TripSubchatTasks
@@ -669,7 +809,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                 </span>
                               )}
                               {senderRole && (
-                                <Badge variant="outline" className="mono-label h-4 border-border py-0 text-[9px]">
+                                <Badge variant="outline" className="mono-label min-h-4 border-border py-0.5 leading-tight text-[9px]">
                                   {senderRole}
                                 </Badge>
                               )}
@@ -1029,6 +1169,34 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           currentMemberIds={(conversation?.participants || []).map((p) => p.user_id)}
         />
       )}
+      {isRegularGroupChat && groupRootId && (
+        <>
+          <AddGroupMembersDialog
+            open={groupAddOpen}
+            onOpenChange={setGroupAddOpen}
+            conversationId={groupRootId}
+            existingMemberIds={(groupRootChat?.participants || conversation?.participants || []).map((p) => p.user_id)}
+          />
+          <NewGroupSubchatDialog
+            open={groupSubchatOpen}
+            onOpenChange={setGroupSubchatOpen}
+            parentConversationId={groupRootId}
+            members={groupRootChat?.participants || conversation?.participants || []}
+            onCreated={(id) => navigate(`/messages?chat=${id}`)}
+          />
+          {isSubgroup && (
+            <AddGroupSubchatMembersDialog
+              open={groupSubchatAddOpen}
+              onOpenChange={setGroupSubchatAddOpen}
+              subchatId={conversationId}
+              subchatName={conversation?.name}
+              parentConversationId={groupRootId}
+              parentMembers={groupRootChat?.participants || []}
+              currentMemberIds={(conversation?.participants || []).map((p) => p.user_id)}
+            />
+          )}
+        </>
+      )}
       {conversation?.type === 'group' && (
         <ChatMembersSheet
           open={membersOpen}
@@ -1037,18 +1205,48 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           members={conversation.participants || []}
           me={user?.id}
           boss={canSetAnyRole}
-          bossIds={[conversation.created_by, tripOrganizerId].filter((id): id is string => !!id)}
+          bossIds={[conversation.created_by, tripOrganizerId, ...groupOrganizerIds].filter((id): id is string => !!id)}
           editSelf={editMyRole && isParticipant}
-          subchat={travelTripId && isSubgroup ? { openerId: conversation.created_by, organizerId: tripOrganizerId } : undefined}
+          subchat={
+            travelTripId && isSubgroup
+              ? { openerId: conversation.created_by, organizerId: tripOrganizerId }
+              : isRegularGroupChat && isSubgroup
+                ? { openerId: conversation.created_by, organizerId: groupRootChat?.created_by }
+                : undefined
+          }
+          subchatRemoveRpc={isRegularGroupChat ? 'group_chat_subchat_remove' : 'creative_trip_subchat_remove'}
           onLeft={onBack}
           onAddPeople={
             tripActions.canInviteToTrip
               ? () => setTripInviteOpen(true)
               : tripActions.canAddToSubchat
                 ? () => setSubchatAddOpen(true)
-                : undefined
+                : canAddGroupMembers
+                  ? () => setGroupAddOpen(true)
+                  : canAddToGroupSubchat
+                    ? () => setGroupSubchatAddOpen(true)
+                    : undefined
           }
-          addPeopleLabel={tripActions.canInviteToTrip ? 'Invite travelers' : 'Add to sub chat'}
+          addPeopleLabel={
+            tripActions.canInviteToTrip
+              ? 'Invite travelers'
+              : tripActions.canAddToSubchat || canAddToGroupSubchat
+                ? 'Add to sub chat'
+                : 'Add people'
+          }
+          requireRoleApproval={isRegularGroupChat}
+          creatorId={isRegularGroupChat ? (groupRootChat?.created_by ?? null) : null}
+          roleRequests={isRegularGroupChat ? groupPlan.roleRequests : []}
+          onRequestRole={(title) => groupPlan.requestRole.mutate(title)}
+          onCancelRoleRequest={(id) => groupPlan.cancelRoleRequest.mutate(id)}
+          onReviewRoleRequest={(requestId, approve) => groupPlan.reviewRoleRequest.mutate({ requestId, approve })}
+          onSetCoOrganizer={(userId, promote) => groupPlan.setCoOrganizer.mutate({ userId, promote })}
+          busyAction={
+            groupPlan.requestRole.isPending ||
+            groupPlan.cancelRoleRequest.isPending ||
+            groupPlan.reviewRoleRequest.isPending ||
+            groupPlan.setCoOrganizer.isPending
+          }
         />
       )}
       <PhotoViewer photos={viewer?.photos ?? null} startIndex={viewer?.index ?? 0} onClose={() => setViewer(null)} />
