@@ -26,6 +26,7 @@ import { LiveProfileCard } from '@/components/onboarding/LiveProfileCard';
 import { VoiceMicButton } from '@/components/ui/VoiceMicButton';
 import { normalizeSpokenEmail } from '@/lib/voiceProfileParse';
 import { eventReturnPath, rememberEventReturn } from '../../functions/_shared/eventShare.js';
+import { groupInvitePathFromUrl, peekGroupInvite, rememberGroupInvite, takeGroupInvite } from '@/lib/groupChatInvites';
 
 const signupSchema = z.object({
   email: z.string().email('Please enter a valid email').max(255),
@@ -219,9 +220,13 @@ const Auth = () => {
 
   const resendWaitMs = resendWaitRemaining(confirmationSentAt, resendBlockedUntil, resendNow, RESEND_COOLDOWN_MS);
 
-  const confirmedRedirectPath = inviteToken
-    ? `/auth?confirmed=1&invite=${encodeURIComponent(inviteToken)}`
-    : '/auth?confirmed=1';
+  const groupInviteReturn = groupInvitePathFromUrl(searchParams.get('redirect')) || peekGroupInvite();
+  const confirmedRedirectPath = (() => {
+    const base = inviteToken
+      ? `/auth?confirmed=1&invite=${encodeURIComponent(inviteToken)}`
+      : '/auth?confirmed=1';
+    return groupInviteReturn ? `${base}&redirect=${encodeURIComponent(groupInviteReturn)}` : base;
+  })();
 
   /** Respect the server's wait after a 429 so the button counts down instead of failing again. */
   const noteEmailLimit = (error: { message?: string } | null | undefined) => {
@@ -378,6 +383,12 @@ const Auth = () => {
         });
         return;
       }
+      const groupReturn = groupInvitePathFromUrl(searchParams.get('redirect')) || peekGroupInvite();
+      if (groupReturn) {
+        rememberGroupInvite(groupReturn);
+        navigate(groupReturn, { replace: true });
+        return;
+      }
       const vouchReturn = searchParams.get('redirect') || '';
       if (/^\/vouch\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(vouchReturn)) {
         navigate(vouchReturn, { replace: true });
@@ -400,7 +411,8 @@ const Auth = () => {
 
   useEffect(() => {
     captureSignupAttribution(window.location.search, window.location.pathname, window.localStorage);
-  }, []);
+    rememberGroupInvite(searchParams.get('redirect'));
+  }, [searchParams]);
 
   useEffect(() => {
     if (isResetMode) {

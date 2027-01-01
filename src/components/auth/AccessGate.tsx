@@ -11,6 +11,7 @@ import { Capacitor } from "@capacitor/core";
 import { landingHeld, markFirstScreenReady } from "@/lib/bootReady";
 import { hasAuthSession } from "@/lib/tabRoutes";
 import { EVENT_RETURN_KEY, eventReturnPath, rememberEventReturn } from "../../../functions/_shared/eventShare.js";
+import { peekGroupInvite } from "@/lib/groupChatInvites";
 
 interface AccessGateProps {
   children: React.ReactNode;
@@ -84,7 +85,7 @@ const AccessGate = ({ children }: AccessGateProps) => {
         { onboarding_completed: profile.onboarding_completed, access_status: profile.access_status },
         `${location.pathname}${location.search}`,
       );
-      if (next === '/pending' && location.pathname !== '/pending') {
+      if (next === '/pending' && location.pathname !== '/pending' && !location.pathname.startsWith('/invite/')) {
         navigate('/pending', { replace: true });
         return;
       }

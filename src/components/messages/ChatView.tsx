@@ -11,7 +11,7 @@ import { calendarDayKey, dayDividerLabel, localCalendarDayDelta } from '@/lib/ca
 import { 
   ArrowLeft, MoreVertical, Trash2, 
   Check, CheckCheck, Play, Pause, Image as ImageIcon,
-  Users, Calendar, Info, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply, Copy
+  Users, UserPlus, Calendar, Info, ClipboardList, ChevronDown, ChevronUp, LogOut, Flag, MoreHorizontal, Reply, Copy
 } from 'lucide-react';
 import { REPLY_MISSING_TEXT, replyAuthor, replySnippet, resolveReply } from '@/lib/messageReply';
 import { REACTION_EMOJI, REACTION_LABEL, reactionChipLabel } from '@/lib/messageReactions';
@@ -37,7 +37,27 @@ import { OnlineIndicator } from '@/components/ui/online-indicator';
 import MessageComposer from './MessageComposer';
 import { CreateSubgroupDialog } from './CreateSubgroupDialog';
 import { ChatMembersSheet } from './ChatMembersSheet';
-import { NewTripSubchatDialog } from '@/components/travel/TripSubchatsPanel';
+import { GroupChatPlanPanel } from './GroupChatPlanPanel';
+import { AddGroupMembersDialog, AddGroupSubchatMembersDialog, NewGroupSubchatDialog } from './GroupChatDialogs';
+import { useGroupChatPlan } from '@/hooks/useGroupChatPlan';
+import {
+  groupChatOrganizerIds,
+  groupChatRoleSubtitle,
+  isGroupChatOrganizer as checkGroupChatOrganizer,
+  summarizeGroupPlan,
+} from '@/lib/groupChatPlan';
+import { resolveRoleStyle, roleStyleMap } from '@/lib/groupChatRoleStyles';
+import { RolePill } from '@/components/messages/RolePill';
+import '@/components/messages/groupChatMotion.css';
+import { ChatBackgroundDialog } from './ChatBackgroundDialog';
+import { GroupInviteSheet } from './GroupInviteSheet';
+import { useChatBackground } from '@/hooks/useChatBackground';
+import { backgroundEventText, presetCss } from '@/lib/chatBackground';
+import '@/components/messages/chatBackground.css';
+import { AddSubchatMembersDialog, NewTripSubchatDialog } from '@/components/travel/TripSubchatsPanel';
+import { TripInviteDialog } from '@/components/travel/TripInvitesPanel';
+import { tripChatActions } from '@/lib/tripChatActions';
+import { discovery } from '@/lib/creativeDiscovery';
 import { useTripSubchats } from '@/hooks/useTripSubchats';
 import { TripSubchatTasks } from '@/components/travel/TripSubchatTasks';
 import ProjectCommandCenter from './ProjectCommandCenter';
@@ -102,6 +122,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const longPress = useLongPress(setMenuFor);
   const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null);
+  const [backgroundOpen, setBackgroundOpen] = useState(false);
 
   // A reply belongs to one chat; switching chats drops it.
   useEffect(() => {
@@ -132,17 +153,69 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const project = conversation?.project;
   const isParticipant = conversation?.participants?.some((participant) => participant.user_id === user?.id) ?? !conversation?.oversight;
   const isSubgroup = Boolean(conversation?.parent_conversation_id);
+  const chatBackground = useChatBackground(conversationId, conversation?.parent_conversation_id ?? null);
+  const activeBackground = chatBackground.background && chatBackground.background.kind !== 'none' ? chatBackground.background : null;
+  const canSetBackground = !!chatBackground.background?.can_set;
   const [membersOpen, setMembersOpen] = useState(false);
+  const [inviteLinkOpen, setInviteLinkOpen] = useState(false);
   const [editMyRole, setEditMyRole] = useState(false);
   const [tripSubchatOpen, setTripSubchatOpen] = useState(false);
+  const [tripInviteOpen, setTripInviteOpen] = useState(false);
+  const [subchatAddOpen, setSubchatAddOpen] = useState(false);
+  const [showGroupPlan, setShowGroupPlan] = useState(false);
+  const [groupAddOpen, setGroupAddOpen] = useState(false);
+  const [groupSubchatOpen, setGroupSubchatOpen] = useState(false);
+  const [groupSubchatAddOpen, setGroupSubchatAddOpen] = useState(false);
   // Trip chats: the organizer created the main chat; a sub chat's parent is that main chat.
   const parentConversation = conversations.find((c) => c.id === conversation?.parent_conversation_id);
   const tripMainChat = travelTripId ? (isSubgroup ? parentConversation : conversation) : undefined;
   const tripOrganizerId = tripMainChat?.created_by;
   const isTripOrganizer = !!user && !!tripOrganizerId && tripOrganizerId === user.id;
+  const isRegularGroupChat = conversation?.type === 'group' && !isProjectChat && !travelTripId;
+  const groupRootChat = isRegularGroupChat ? (isSubgroup ? parentConversation : conversation) : undefined;
+  const groupRootId = isRegularGroupChat
+    ? (groupRootChat?.id ?? conversation?.parent_conversation_id ?? conversation?.id)
+    : null;
+  const isGroupOrganizer = isRegularGroupChat && checkGroupChatOrganizer(groupRootChat, user?.id);
+  const inviteJoins = useQuery({
+    queryKey: ['group-invite-joins', conversationId],
+    enabled: isRegularGroupChat,
+    queryFn: () => callRpc<{ id: string; user_id: string; display_name: string | null; created_at: string }[]>('group_chat_invite_joins_for', { p_conversation: conversationId }),
+  });
+  const inviteRequests = useQuery({
+    queryKey: ['group-invite-requests', conversationId],
+    enabled: isRegularGroupChat && isGroupOrganizer && !isSubgroup,
+    queryFn: () => callRpc<{ id: string; user_id: string; display_name: string }[]>('group_chat_invite_requests', { p_conversation: conversationId }),
+  });
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('members') === '1') setMembersOpen(true);
+  }, [conversationId]);
+  const groupOrganizerIds = isRegularGroupChat ? groupChatOrganizerIds(groupRootChat) : [];
+  const groupPlan = useGroupChatPlan(groupRootId, isRegularGroupChat);
+  const groupPlanSummary = summarizeGroupPlan(groupPlan.items, groupPlan.roleRequests, groupPlan.details);
+  const myPendingRole = isRegularGroupChat
+    ? (groupPlan.roleRequests.find((r) => r.user_id === user?.id && r.status === 'pending')?.role_title ?? null)
+    : null;
   const { data: tripSubchats = [] } = useTripSubchats(travelTripId);
-  const canSetAnyRole = !!user && (conversation?.created_by === user.id || isTripOrganizer || isOwner);
+  const tripActions = tripChatActions({
+    travelTripId,
+    isSubgroup,
+    isParticipant,
+    isTripOrganizer,
+    isSubchatOpener: !!user && conversation?.created_by === user.id,
+    participantCount: conversation?.participants?.length ?? 0,
+    conversationType: conversation?.type,
+  });
+  const canAddGroupMembers = isRegularGroupChat && !isSubgroup && isGroupOrganizer;
+  const canCreateGroupSubchat =
+    isRegularGroupChat && !isSubgroup && isParticipant && (conversation?.participants?.length ?? 0) >= 2;
+  const canAddToGroupSubchat =
+    isRegularGroupChat && isSubgroup && (isGroupOrganizer || (!!user && conversation?.created_by === user.id));
+  const canSetAnyRole = !!user && (conversation?.created_by === user.id || isTripOrganizer || isGroupOrganizer || isOwner);
   const myRole = conversation?.participants?.find((p) => p.user_id === user?.id)?.project_role_name || null;
+  const groupRoleStyles = roleStyleMap(isRegularGroupChat ? groupPlan.roleStyles : []);
+  // Approved roles in regular group chats (and their sub chats) get their role's look.
+  const styledRoles = isRegularGroupChat;
   const openMembers = (self: boolean) => {
     setEditMyRole(self);
     setMembersOpen(true);
@@ -163,8 +236,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     },
     enabled: !!projectId && !!isProjectChat,
   });
-  const chips = isProjectChat ? subgroups : travelTripId ? tripSubchats : [];
-  const showChips = (isProjectChat || !!travelTripId) && (chips.length > 0 || isSubgroup);
+  const chips = isProjectChat ? subgroups : travelTripId ? tripSubchats : isRegularGroupChat ? groupPlan.subchats : [];
+  const showChips = (isProjectChat || !!travelTripId || isRegularGroupChat) && (chips.length > 0 || isSubgroup);
 
   const getConversationName = () => {
     if (!conversation) return 'Chat';
@@ -231,16 +304,28 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   };
 
   const groupMessagesByDate = () => {
-    const groups: { date: string; messages: typeof messages }[] = [];
+    type TimelineEntry =
+      | { kind: 'message'; at: string; message: (typeof messages)[number] }
+      | { kind: 'event'; at: string; event: (typeof chatBackground.events)[number] };
+    type InviteJoin = { id: string; user_id: string; display_name: string | null; created_at: string };
+    type TimelineEntry2 =
+      | TimelineEntry
+      | { kind: 'invite'; at: string; join: InviteJoin };
+    const timeline: TimelineEntry2[] = [
+      ...messages.map((message) => ({ kind: 'message' as const, at: message.created_at, message })),
+      ...chatBackground.events.map((event) => ({ kind: 'event' as const, at: event.created_at, event })),
+      ...(inviteJoins.data ?? []).map((join) => ({ kind: 'invite' as const, at: join.created_at, join })),
+    ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+    const groups: { date: string; entries: TimelineEntry2[] }[] = [];
     let currentDate = '';
 
-    messages.forEach(msg => {
-      const msgDate = calendarDayKey(msg.created_at);
+    timeline.forEach((entry) => {
+      const msgDate = calendarDayKey(entry.at);
       if (msgDate !== currentDate) {
         currentDate = msgDate;
-        groups.push({ date: msgDate, messages: [msg] });
+        groups.push({ date: msgDate, entries: [entry] });
       } else {
-        groups[groups.length - 1].messages.push(msg);
+        groups[groups.length - 1].entries.push(entry);
       }
     });
 
@@ -299,6 +384,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     <div
       className="ether-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden bg-background"
       style={threadShellStyle}
+      data-chat-bg={activeBackground ? activeBackground.kind : undefined}
     >
       {/* Header stays in this column; safe-area padding is on the shell. */}
       <div data-testid="chat-thread-header" className="relative z-20 flex shrink-0 items-center gap-2 bg-background px-2 py-1.5">
@@ -354,15 +440,76 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
             <button
               type="button"
               data-testid="chat-my-role"
-              className="block max-w-full truncate text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
+              className="gc-press-soft block max-w-full truncate text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
               onClick={() => openMembers(true)}
             >
-              {myRole ? `Your role: ${myRole}` : 'Add your role'}
+              {isRegularGroupChat ? (
+                myRole ? (
+                  <>
+                    Your role:{' '}
+                    <span
+                      data-role-look={resolveRoleStyle(myRole, groupRoleStyles)}
+                      className={`gc-role-text gc-role-text--${resolveRoleStyle(myRole, groupRoleStyles)}`}
+                    >
+                      {myRole}
+                    </span>
+                    {isGroupOrganizer && groupPlanSummary.pendingRoleRequests > 0
+                      ? ` · ${groupPlanSummary.pendingRoleRequests} pending`
+                      : ''}
+                  </>
+                ) : (
+                  groupChatRoleSubtitle({
+                    myRole,
+                    myPendingRole,
+                    isOrganizer: isGroupOrganizer,
+                    pendingCount: groupPlanSummary.pendingRoleRequests,
+                  })
+                )
+              ) : myRole ? (
+                `Your role: ${myRole}`
+              ) : (
+                'Add your role'
+              )}
             </button>
           ) : null}
         </div>
 
         <div className="flex shrink-0 gap-1">
+          {tripActions.canInviteToTrip && (
+            <Button variant="ghost" size="icon" className="gc-press h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Invite travelers" onClick={() => setTripInviteOpen(true)}>
+              <UserPlus className="w-5 h-5" />
+            </Button>
+          )}
+          {tripActions.canAddToSubchat && (
+            <Button variant="ghost" size="icon" className="gc-press h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add to sub chat" onClick={() => setSubchatAddOpen(true)}>
+              <UserPlus className="w-5 h-5" />
+            </Button>
+          )}
+          {canAddGroupMembers && (
+            <Button variant="ghost" size="icon" className="gc-press h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add people" data-testid="group-add-people-btn" onClick={() => setGroupAddOpen(true)}>
+              <UserPlus className="w-5 h-5" />
+            </Button>
+          )}
+          {canAddToGroupSubchat && (
+            <Button variant="ghost" size="icon" className="gc-press h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add to sub chat" onClick={() => setGroupSubchatAddOpen(true)}>
+              <UserPlus className="w-5 h-5" />
+            </Button>
+          )}
+          {isRegularGroupChat && (
+            <Button
+              variant={showGroupPlan ? 'secondary' : 'ghost'}
+              size="icon"
+              className="gc-press relative h-9 w-9 shrink-0 text-muted-foreground hover:text-primary"
+              aria-label="Group plan"
+              data-testid="group-plan-toggle"
+              onClick={() => setShowGroupPlan((v) => !v)}
+            >
+              <ClipboardList className="w-5 h-5" />
+              {(groupPlanSummary.totalItems > 0 || (isGroupOrganizer && groupPlanSummary.totalPendingApprovals > 0)) && (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+              )}
+            </Button>
+          )}
           {travelTripId && (
             <Button variant="outline" className="min-h-11 shrink-0 px-3" aria-label="Trip plan & budget" onClick={() => navigate(`/travel?trip=${travelTripId}`)}>
               <span className="sm:hidden">Trip</span>
@@ -403,9 +550,34 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   {isMuted ? 'Unmute notifications' : 'Mute notifications'}
                 </DropdownMenuItem>
               )}
+              {isRegularGroupChat && (
+                <DropdownMenuItem onClick={() => setShowGroupPlan((v) => !v)}>
+                  {showGroupPlan ? 'Hide group plan' : 'Group plan'}
+                </DropdownMenuItem>
+              )}
+      {canSetBackground && (
+                <DropdownMenuItem onClick={() => setBackgroundOpen(true)} data-testid="chat-background-menu-item">
+                  Chat background
+                </DropdownMenuItem>
+              )}
               {conversation?.type === 'group' && (
                 <DropdownMenuItem onClick={() => openMembers(false)}>
                   Members and roles
+                </DropdownMenuItem>
+              )}
+              {canAddGroupMembers && (
+                <DropdownMenuItem onClick={() => setGroupAddOpen(true)}>
+                  Add people
+                </DropdownMenuItem>
+              )}
+              {canAddToGroupSubchat && (
+                <DropdownMenuItem onClick={() => setGroupSubchatAddOpen(true)}>
+                  Add to sub chat
+                </DropdownMenuItem>
+              )}
+              {canCreateGroupSubchat && (
+                <DropdownMenuItem onClick={() => setGroupSubchatOpen(true)}>
+                  New sub chat
                 </DropdownMenuItem>
               )}
               {isProjectChat && isParticipant && !isSubgroup && (
@@ -413,7 +585,17 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   New subgroup
                 </DropdownMenuItem>
               )}
-              {!!travelTripId && isParticipant && !isSubgroup && (
+              {tripActions.canInviteToTrip && (
+                <DropdownMenuItem onClick={() => setTripInviteOpen(true)}>
+                  Invite travelers
+                </DropdownMenuItem>
+              )}
+              {tripActions.canAddToSubchat && (
+                <DropdownMenuItem onClick={() => setSubchatAddOpen(true)}>
+                  Add to sub chat
+                </DropdownMenuItem>
+              )}
+              {tripActions.canCreateSubchat && (
                 <DropdownMenuItem onClick={() => setTripSubchatOpen(true)}>
                   New sub chat
                 </DropdownMenuItem>
@@ -426,7 +608,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   {selectingShare ? 'Cancel share' : 'Share to main chat'}
                 </DropdownMenuItem>
               )}
-              {conversation?.type === 'group' && isParticipant && (
+              {tripActions.canDirectLeave && !(isRegularGroupChat && isSubgroup) && (
                 <DropdownMenuItem 
                   className="text-destructive"
                   onClick={() => {
@@ -439,6 +621,56 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                 >
                   <LogOut className="w-4 h-4 mr-2" />
                   Leave group
+                </DropdownMenuItem>
+              )}
+              {tripActions.mustLeaveViaTripPlanner && travelTripId && (
+                <DropdownMenuItem onClick={() => navigate(`/travel?trip=${travelTripId}`)}>
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Leave trip in planner
+                </DropdownMenuItem>
+              )}
+              {isRegularGroupChat && isSubgroup && isParticipant && user && (
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={async () => {
+                    try {
+                      await callRpc('group_chat_subchat_remove', { p_chat: conversationId, p_user: user.id });
+                      await Promise.all(
+                        [['conversations'], ['group-chat-subchats']].map((queryKey) =>
+                          queryClient.invalidateQueries({ queryKey }),
+                        ),
+                      );
+                      toast.success('You left the sub chat');
+                      onBack();
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : 'Could not leave sub chat');
+                    }
+                  }}
+                >
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Leave sub chat
+                </DropdownMenuItem>
+              )}
+              {tripActions.canLeaveSubchat && user && (
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={async () => {
+                    try {
+                      await discovery.tripSubchatRemove(conversationId, user.id);
+                      await Promise.all(
+                        [['conversations'], ['trip-subchats'], ['trip-board']].map((queryKey) =>
+                          queryClient.invalidateQueries({ queryKey }),
+                        ),
+                      );
+                      toast.success('You left the sub chat');
+                      onBack();
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : 'Could not leave sub chat');
+                    }
+                  }}
+                >
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Leave sub chat
                 </DropdownMenuItem>
               )}
               {otherUserId && conversation?.type === 'direct' && (
@@ -504,7 +736,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               type="button"
               size="sm"
               variant="outline"
-              className="mono-label h-8 rounded-full border-border px-3 text-[10px]"
+              className="gc-press mono-label h-8 rounded-full border-border px-3 text-[10px]"
               onClick={() => navigate(`/messages?chat=${conversation.parent_conversation_id}`)}
             >
               Main chat
@@ -516,7 +748,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               type="button"
               size="sm"
               variant={subgroup.id === conversationId ? 'default' : 'outline'}
-              className="mono-label h-8 rounded-full px-3 text-[10px]"
+              className="gc-press mono-label h-8 rounded-full px-3 text-[10px]"
               onClick={() => navigate(`/messages?chat=${subgroup.id}`)}
             >
               {subgroup.name || 'Subgroup'}
@@ -535,6 +767,40 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           You can read this sub chat as the trip organizer.
         </p>
       )}
+      {!isParticipant && isRegularGroupChat && isGroupOrganizer && (
+        <p
+          data-testid="group-oversight-banner"
+          className="mono-label border-b border-border px-4 py-2 text-[9px] text-muted-foreground"
+        >
+          You can read this sub chat as a group organizer.
+        </p>
+      )}
+      {showGroupPlan && isRegularGroupChat && (
+        <GroupChatPlanPanel
+          me={user?.id}
+          isOrganizer={isGroupOrganizer}
+          canEdit={isParticipant || isGroupOrganizer}
+          people={Object.fromEntries(
+            (groupRootChat?.participants || conversation?.participants || []).map((p) => [
+              p.user_id,
+              p.profile?.display_name || 'Member',
+            ]),
+          )}
+          details={groupPlan.details}
+          items={groupPlan.items}
+          pendingRoleCount={groupPlanSummary.pendingRoleRequests}
+          onOpenRoles={() => openMembers(false)}
+          onSaveDetails={(patch) => groupPlan.saveDetails.mutate(patch)}
+          savingDetails={groupPlan.saveDetails.isPending}
+          onAddBoardItem={(row) => groupPlan.addBoardItem.mutate(row)}
+          onUploadMoodboard={(file, caption) => groupPlan.uploadMoodboardPhoto.mutate({ file, caption })}
+          uploadingPhoto={groupPlan.uploadMoodboardPhoto.isPending}
+          onUpdateItem={(id, patch) => groupPlan.updateBoardItem.mutate({ id, patch })}
+          onDeleteItem={(id) => groupPlan.deleteBoardItem.mutate(id)}
+          busy={groupPlan.addBoardItem.isPending || groupPlan.updateBoardItem.isPending || groupPlan.deleteBoardItem.isPending}
+          onClose={() => setShowGroupPlan(false)}
+        />
+      )}
 
       {isSubgroup && travelTripId && (
         <TripSubchatTasks
@@ -548,14 +814,29 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
       )}
 
       {/* Messages */}
-      <div ref={messagesListRef} data-testid="chat-message-list" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-1">
+      <div className="chat-bg-frame relative flex min-h-0 flex-1 flex-col">
+      {activeBackground && (
+        <div className="chat-bg-layer" aria-hidden="true" data-testid="chat-background-layer">
+          <div
+            className="chat-bg-image"
+            data-blur={activeBackground.blur ? 'true' : undefined}
+            style={
+              activeBackground.kind === 'photo' && activeBackground.imageUrl
+                ? { backgroundImage: `url("${activeBackground.imageUrl}")` }
+                : { background: presetCss(activeBackground.preset) ?? undefined }
+            }
+          />
+          <div className="chat-bg-scrim" style={{ '--chat-bg-dim': String(activeBackground.dim) } as React.CSSProperties} />
+        </div>
+      )}
+      <div ref={messagesListRef} data-testid="chat-message-list" className="relative z-[1] min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-1">
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
           </div>
-        ) : messages.length === 0 ? (
+        ) : messages.length === 0 && chatBackground.events.length === 0 && (inviteJoins.data ?? []).length === 0 ? (
           <div className="flex items-center justify-center h-full text-muted-foreground text-center">
-            <div>
+            <div data-testid="chat-empty">
               <p className="text-lg mb-2">No messages yet</p>
               <p className="text-sm">Send a message to start the conversation</p>
             </div>
@@ -566,14 +847,32 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               {/* Date Header */}
               <div className="flex items-center justify-center my-3">
                 <span className="mono-label rounded-full border border-border px-3 py-1 text-[10px] text-muted-foreground">
-                  {dayDividerLabel(group.messages[0].created_at)}
+                  {dayDividerLabel(group.entries[0].at)}
                 </span>
               </div>
 
               {/* Messages. space-y-2 on this wrap keeps bubbles tight and does not pad the list end. */}
               <div className="space-y-2">
               <AnimatePresence>
-                {group.messages.map((msg) => {
+                {group.entries.map((entry) => {
+                  if (entry.kind === 'invite') {
+                    const who = entry.join.user_id === user?.id ? 'You' : (entry.join.display_name || 'Someone');
+                    return (
+                      <div key={`invite-${entry.join.id}`} className="flex justify-center py-1" data-testid="chat-invite-system-line">
+                        <span className="chat-bg-system">{who} joined via invite link</span>
+                      </div>
+                    );
+                  }
+                  if (entry.kind === 'event') {
+                    const ev = entry.event;
+                    const actor = ev.actor_name || conversation?.participants?.find((p) => p.user_id === ev.actor_id)?.profile?.display_name || 'Someone';
+                    return (
+                      <div key={`bg-${ev.id}`} className="flex justify-center py-1" data-testid="chat-background-system-line">
+                        <span className="chat-bg-system">{backgroundEventText(ev.action, actor, ev.actor_id === user?.id)}</span>
+                      </div>
+                    );
+                  }
+                  const msg = entry.message;
                   const isOwn = msg.sender_id === user?.id;
                   const isRead = msg.read_by && msg.read_by.length > 0;
                   const senderParticipant = conversation?.participants?.find(p => p.user_id === msg.sender_id);
@@ -600,16 +899,20 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                         <div className={`group flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
                           {/* Sender name with role for group chats */}
                           {conversation?.type === 'group' && (senderRole || !isOwn) && (
-                            <div className="flex items-center gap-2 mb-1">
+                            <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 mb-1 max-w-full ${isOwn ? 'justify-end' : ''}`}>
                               {!isOwn && (
-                                <span className="text-[13px] font-medium text-foreground">
+                                <span className="chat-bg-name max-w-full truncate text-[13px] font-medium text-foreground">
                                   {msg.profile?.display_name || conversation?.participants?.find(p => p.user_id === msg.sender_id)?.profile?.display_name || 'Member'}
                                 </span>
                               )}
                               {senderRole && (
-                                <Badge variant="outline" className="mono-label h-4 border-border py-0 text-[9px]">
-                                  {senderRole}
-                                </Badge>
+                                styledRoles ? (
+                                  <RolePill look={resolveRoleStyle(senderRole, groupRoleStyles)}>{senderRole}</RolePill>
+                                ) : (
+                                  <Badge variant="outline" className="mono-label min-h-4 border-border py-0.5 leading-tight text-[9px]">
+                                    {senderRole}
+                                  </Badge>
+                                )
                               )}
                               {selectingShare && (
                                 <input
@@ -732,7 +1035,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                   <div
                                     data-testid="message-bubble"
                                     {...(isParticipant ? longPress(msg.id) : {})}
-                                    className={`select-none [-webkit-touch-callout:none] px-4 py-3 ${
+                                    data-held={menuFor === msg.id ? 'true' : undefined}
+                                    className={`gc-hold select-none [-webkit-touch-callout:none] px-4 py-3 ${
                                       isOwn
                                         ? 'rounded-[18px] rounded-br-[6px] bg-gradient-to-br from-[#FFD6E8] to-[#FF9FC8] text-[#0A0A0A]'
                                         : 'file-panel rounded-[18px] rounded-bl-[6px] px-4 py-3 text-foreground'
@@ -778,7 +1082,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
                           {/* Time & Read Receipt */}
                           <div className={`mt-0.5 flex items-center gap-0.5 ${isOwn ? 'justify-end' : ''}`}>
-                            <span className="mono-label px-1 text-[10px] text-muted-foreground">
+                            <span className="chat-bg-meta mono-label px-1 text-[10px] text-muted-foreground">
                               {formatMessageTime(new Date(msg.created_at))}
                             </span>
                             {isOwn && (
@@ -800,8 +1104,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                   </Button>
                                 }
                               >
-                                <DropdownMenuContent align={isOwn ? 'end' : 'start'} className="min-w-44">
-                                  <div role="group" aria-label="React" data-testid="reaction-picker" className="flex gap-0.5 px-1 pb-1">
+                                <DropdownMenuContent align={isOwn ? 'end' : 'start'} collisionPadding={12} className="min-w-44 max-w-[calc(100vw-24px)]">
+                                  <div role="group" aria-label="React" data-testid="reaction-picker" className="flex items-center justify-between gap-0.5 px-1 pb-1">
                                     {REACTION_EMOJI.map((emoji) => {
                                       const mine = reactionsByMessage.get(msg.id)?.some((chip) => chip.emoji === emoji && chip.mine) ?? false;
                                       return (
@@ -809,7 +1113,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                           key={emoji}
                                           aria-label={mine ? `Remove ${REACTION_LABEL[emoji]}` : `React with ${REACTION_LABEL[emoji]}`}
                                           onSelect={() => react(msg.id, emoji)}
-                                          className={`h-11 w-11 justify-center rounded-full p-0 text-[22px] ${mine ? 'bg-primary/20' : ''}`}
+                                          className={`h-10 w-10 sm:h-11 sm:w-11 justify-center rounded-full p-0 text-[20px] sm:text-[22px] ${mine ? 'bg-primary/20' : ''}`}
                                         >
                                           <span aria-hidden="true">{emoji}</span>
                                         </DropdownMenuItem>
@@ -902,6 +1206,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
         <div ref={messagesEndRef} />
       </div>
+      </div>
 
       {selectingShare && (
         <div className="tab-bar flex items-center justify-between gap-3 border-t border-border px-4 py-3">
@@ -942,7 +1247,58 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
             role: p.project_role_name ?? null,
           }))}
           onCreated={(id) => navigate(`/messages?chat=${id}`)}
+          onInviteClick={tripActions.canInviteToTrip ? () => setTripInviteOpen(true) : undefined}
         />
+      )}
+      {travelTripId && tripActions.canInviteToTrip && (
+        <TripInviteDialog
+          open={tripInviteOpen}
+          onOpenChange={setTripInviteOpen}
+          tripId={travelTripId}
+          memberIds={(conversation?.participants || []).map((p) => p.user_id)}
+        />
+      )}
+      {travelTripId && tripActions.canAddToSubchat && (
+        <AddSubchatMembersDialog
+          open={subchatAddOpen}
+          onOpenChange={setSubchatAddOpen}
+          subchatId={conversationId}
+          subchatName={conversation?.name}
+          tripTravelers={(parentConversation?.participants || []).map((p) => ({
+            user_id: p.user_id,
+            display_name: p.profile?.display_name || 'Member',
+            role: p.project_role_name ?? null,
+          }))}
+          currentMemberIds={(conversation?.participants || []).map((p) => p.user_id)}
+        />
+      )}
+      {isRegularGroupChat && groupRootId && (
+        <>
+          <AddGroupMembersDialog
+            open={groupAddOpen}
+            onOpenChange={setGroupAddOpen}
+            conversationId={groupRootId}
+            existingMemberIds={(groupRootChat?.participants || conversation?.participants || []).map((p) => p.user_id)}
+          />
+          <NewGroupSubchatDialog
+            open={groupSubchatOpen}
+            onOpenChange={setGroupSubchatOpen}
+            parentConversationId={groupRootId}
+            members={groupRootChat?.participants || conversation?.participants || []}
+            onCreated={(id) => navigate(`/messages?chat=${id}`)}
+          />
+          {isSubgroup && (
+            <AddGroupSubchatMembersDialog
+              open={groupSubchatAddOpen}
+              onOpenChange={setGroupSubchatAddOpen}
+              subchatId={conversationId}
+              subchatName={conversation?.name}
+              parentConversationId={groupRootId}
+              parentMembers={groupRootChat?.participants || []}
+              currentMemberIds={(conversation?.participants || []).map((p) => p.user_id)}
+            />
+          )}
+        </>
       )}
       {conversation?.type === 'group' && (
         <ChatMembersSheet
@@ -952,10 +1308,84 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           members={conversation.participants || []}
           me={user?.id}
           boss={canSetAnyRole}
-          bossIds={[conversation.created_by, tripOrganizerId].filter((id): id is string => !!id)}
+          bossIds={[conversation.created_by, tripOrganizerId, ...groupOrganizerIds].filter((id): id is string => !!id)}
           editSelf={editMyRole && isParticipant}
-          subchat={travelTripId && isSubgroup ? { openerId: conversation.created_by, organizerId: tripOrganizerId } : undefined}
+          subchat={
+            travelTripId && isSubgroup
+              ? { openerId: conversation.created_by, organizerId: tripOrganizerId }
+              : isRegularGroupChat && isSubgroup
+                ? { openerId: conversation.created_by, organizerId: groupRootChat?.created_by }
+                : undefined
+          }
+          subchatRemoveRpc={isRegularGroupChat ? 'group_chat_subchat_remove' : 'creative_trip_subchat_remove'}
           onLeft={onBack}
+          onAddPeople={
+            tripActions.canInviteToTrip
+              ? () => setTripInviteOpen(true)
+              : tripActions.canAddToSubchat
+                ? () => setSubchatAddOpen(true)
+                : canAddGroupMembers
+                  ? () => setGroupAddOpen(true)
+                  : canAddToGroupSubchat
+                    ? () => setGroupSubchatAddOpen(true)
+                    : undefined
+          }
+          addPeopleLabel={
+            tripActions.canInviteToTrip
+              ? 'Invite travelers'
+              : tripActions.canAddToSubchat || canAddToGroupSubchat
+                ? 'Add to sub chat'
+                : 'Add people'
+          }
+          requireRoleApproval={isRegularGroupChat}
+          creatorId={isRegularGroupChat ? (groupRootChat?.created_by ?? null) : null}
+          roleRequests={isRegularGroupChat ? groupPlan.roleRequests : []}
+          onRequestRole={(title) => groupPlan.requestRole.mutate(title)}
+          onCancelRoleRequest={(id) => groupPlan.cancelRoleRequest.mutate(id)}
+          onReviewRoleRequest={(requestId, approve, style) => groupPlan.reviewRoleRequest.mutate({ requestId, approve, style })}
+          roleStyles={groupRoleStyles}
+          onSetRoleStyle={(title, style) => groupPlan.setRoleStyle.mutate({ title, style })}
+          onSetCoOrganizer={(userId, promote) => groupPlan.setCoOrganizer.mutate({ userId, promote })}
+          onInviteLink={canAddGroupMembers ? () => setInviteLinkOpen(true) : undefined}
+          inviteRequests={inviteRequests.data ?? []}
+          onReviewInvite={(requestId, approve) => {
+            void callRpc('group_chat_invite_review', { p_request: requestId, p_approve: approve })
+              .then(() => {
+                void inviteRequests.refetch();
+                void inviteJoins.refetch();
+              })
+              .catch((err: Error) => toast.error(err.message));
+          }}
+          onRemoveMember={canAddGroupMembers ? (userId) => {
+            void callRpc('group_chat_remove_member', { p_conversation: conversationId, p_user: userId })
+              .then(() => {
+                void queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] });
+                void inviteRequests.refetch();
+              })
+              .catch((err: Error) => toast.error(err.message));
+          } : undefined}
+          busyAction={
+            groupPlan.requestRole.isPending ||
+            groupPlan.cancelRoleRequest.isPending ||
+            groupPlan.reviewRoleRequest.isPending ||
+            groupPlan.setCoOrganizer.isPending
+          }
+        />
+      )}
+              {canAddGroupMembers && groupRootId && (
+        <GroupInviteSheet
+          open={inviteLinkOpen}
+          onOpenChange={setInviteLinkOpen}
+          conversationId={groupRootId}
+          chatName={conversation?.name || 'Group chat'}
+        />
+      )}
+      {canSetBackground && (
+        <ChatBackgroundDialog
+          open={backgroundOpen}
+          onOpenChange={setBackgroundOpen}
+          api={chatBackground}
+          isGroup={conversation?.type === 'group'}
         />
       )}
       <PhotoViewer photos={viewer?.photos ?? null} startIndex={viewer?.index ?? 0} onClose={() => setViewer(null)} />

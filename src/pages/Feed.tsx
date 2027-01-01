@@ -11,7 +11,8 @@ import { FriendsDrawer } from "@/components/friends/FriendsDrawer";
 import { EmptyState } from "@/components/ui/empty-state";
 import FirstRunEmpty from "@/components/onboarding/FirstRunEmpty";
 import { Button } from "@/components/ui/button";
-import { Bell, Filter, Loader2, MapPin, Shuffle, Sparkles, Users } from "lucide-react";
+import { Bell, Filter, Loader2, MapPin, Shuffle, Users } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { ToolsSheet } from "@/components/navigation/ToolsSheet";
 import { usePosts } from "@/hooks/usePosts";
 import { FeedEngagementProvider } from "@/hooks/useFeedEngagement";
@@ -348,7 +349,7 @@ const Feed = () => {
           to: "/community"
         }]} />}
 
-            {lanePosts.length === 0 && !(posts.length === 0 && user) && lane !== "live" && <EmptyState icon={Sparkles} title={lane === "location" ? (feedLocation ? `No posts from ${feedLocation.label} yet` : "Choose a place") : lane === "for-you" && activeCategory === "All" ? "The feed is waiting for you" : `No ${lane === "for-you" ? activeCategory.toLowerCase() : lane} posts yet`} description="This is your space to share what you're creating, thinking, or discovering. Your voice matters here." action={user ? {
+            {lanePosts.length === 0 && !(posts.length === 0 && user) && lane !== "live" && <EmptyState icon={LCIcon} title={lane === "location" ? (feedLocation ? `No posts from ${feedLocation.label} yet` : "Choose a place") : lane === "for-you" && activeCategory === "All" ? "The feed is waiting for you" : `No ${lane === "for-you" ? activeCategory.toLowerCase() : lane} posts yet`} description="This is your space to share what you're creating, thinking, or discovering. Your voice matters here." action={user ? {
           label: "Share Something",
           onClick: () => document.querySelector<HTMLTextAreaElement>('[placeholder*="mind"]')?.focus()
         } : undefined} />}

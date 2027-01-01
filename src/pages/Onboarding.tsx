@@ -1,3 +1,4 @@
+import { takeGroupInvite } from '@/lib/groupChatInvites';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -117,7 +118,7 @@ const Onboarding = () => {
       // An already-verified member who resumes a previous signup must not
       // loop on /onboarding; /welcome checks for their approval event.
       const afterApproval = profile.access_status === "active" ? "/welcome" : next;
-      navigate(hold ? next : (takeEventReturn() || afterApproval), { replace: true });
+      navigate(hold ? (takeGroupInvite() || next) : (takeGroupInvite() || takeEventReturn() || afterApproval), { replace: true });
       return;
     }
     const draft = readOnboardingDraft(window.localStorage, user.id);
@@ -297,7 +298,7 @@ const Onboarding = () => {
 
       // New applicants still need approval; existing active members keep their access.
       const nextPath = profile?.access_status === 'active' ? '/welcome' : '/pending';
-      navigate(takeEventReturn() || nextPath, { replace: true });
+      navigate(takeGroupInvite() || takeEventReturn() || nextPath, { replace: true });
     } catch (error) {
       console.error('Error saving onboarding data:', error);
       saveErrorToast.current = toast({

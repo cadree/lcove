@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { OPEN_TO, openToLabel, type OpenToTag } from "@/lib/openTo";
 
 /** Small "Open to" pills. `tone="photo"` sits on a profile card photo. */
@@ -21,7 +21,7 @@ export function OpenToChips({
   return (
     <span role="group" className={`flex flex-wrap items-center gap-1.5 ${className}`} data-testid="open-to-chips" aria-label={`Open to ${known.map((t) => openToLabel(t)).join(", ")}`}>
       <span className={`inline-flex items-center gap-1 text-[11px] font-medium ${tone === "photo" ? "text-white/80" : "text-muted-foreground"}`}>
-        <Sparkles className="h-3 w-3" aria-hidden /> Open to
+        <LCIcon className="h-3 w-3" aria-hidden /> Open to
       </span>
       {shown.map((tag) => (
         <span key={tag} className={`rounded-full border px-2.5 py-0.5 text-[11px] ${pill}`}>{openToLabel(tag)}</span>

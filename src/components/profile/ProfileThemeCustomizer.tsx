@@ -1,9 +1,7 @@
 import { useRef, useState } from "react";
 import { 
-  Sparkles, 
   Palette, 
   Image, 
-  Wand2, 
   LayoutGrid, 
   RotateCcw,
   Check,
@@ -12,6 +10,7 @@ import {
   Loader2,
   X,
 } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
@@ -57,10 +56,10 @@ interface ProfileThemeCustomizerProps {
 
 type TabId = 'themes' | 'background' | 'effects' | 'style' | 'layout';
 
-const TABS: { id: TabId; icon: typeof Sparkles; label: string }[] = [
-  { id: 'themes', icon: Sparkles, label: 'Themes' },
+const TABS: { id: TabId; icon: typeof LCIcon; label: string }[] = [
+  { id: 'themes', icon: LCIcon, label: 'Themes' },
   { id: 'background', icon: Image, label: 'Background' },
-  { id: 'effects', icon: Wand2, label: 'Effects' },
+  { id: 'effects', icon: LCIcon, label: 'Effects' },
   { id: 'style', icon: Palette, label: 'Style' },
   { id: 'layout', icon: LayoutGrid, label: 'Layout' },
 ];

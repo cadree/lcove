@@ -1,3 +1,4 @@
+import { peekGroupInvite } from '@/lib/groupChatInvites';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -93,9 +94,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signUp = async (email: string, password: string, inviteToken?: string, profile?: { displayName?: string; memberOf?: string }, referralCode?: string) => {
     const token = inviteToken?.trim() ?? '';
     const safeReferral = normalizedMemberReferralCode(referralCode);
-    const redirectPath = token
+    const groupReturn = peekGroupInvite();
+    const redirectPath = (token
       ? `/auth?confirmed=1&invite=${encodeURIComponent(token)}`
-      : '/auth?confirmed=1';
+      : '/auth?confirmed=1') + (groupReturn ? `&redirect=${encodeURIComponent(groupReturn)}` : '');
     const redirectUrl = getAuthRedirectUrl(redirectPath);
     logAuthEvent('Sign up attempt', { 
       email: email.replace(/(.{2}).*(@.*)/, '$1***$2'),

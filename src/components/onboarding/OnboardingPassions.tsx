@@ -5,7 +5,8 @@ import { Input } from '@/components/ui/input';
 import { VoiceMicButton } from '@/components/ui/VoiceMicButton';
 import { Slider } from '@/components/ui/slider';
 import { supabase } from '@/integrations/supabase/client';
-import { ArrowRight, ArrowLeft, X, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowLeft, X, Plus } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { OnboardingData } from '@/pages/Onboarding';
 import { MAX_PASSIONS, mergePassions } from '@/lib/onboardingPassions';
 
@@ -223,7 +224,7 @@ const OnboardingPassions = ({ data, updateData, onNext, onBack }: Props) => {
             className="space-y-4"
           >
             <div className="flex items-center gap-2 text-muted-foreground">
-              <Sparkles className="w-4 h-4" />
+              <LCIcon className="w-4 h-4" />
               <p className="text-sm">Suggestions (optional) — tap to add</p>
             </div>
 

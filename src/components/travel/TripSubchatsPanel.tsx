@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { discovery, type TripSubchat } from "@/lib/creativeDiscovery";
+import { subchatAddCandidates } from "@/lib/tripChatActions";
 import { useAuth } from "@/contexts/AuthContext";
 
 /** Sub chats inside a trip ("Chef", "Drivers"). The organizer sees every one; others see theirs. */
@@ -84,12 +85,14 @@ export function NewTripSubchatDialog({
   tripId,
   travelers,
   onCreated,
+  onInviteClick,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tripId: string;
   travelers: { user_id: string; display_name: string; role?: string | null }[];
   onCreated?: (id: string) => void;
+  onInviteClick?: () => void;
 }) {
   const { user } = useAuth();
   const cache = useQueryClient();
@@ -115,39 +118,139 @@ export function NewTripSubchatDialog({
           <DialogTitle className="font-display">New sub chat</DialogTitle>
           <DialogDescription>Pick travelers for this crew. The organizer can read it too.</DialogDescription>
         </DialogHeader>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!name.trim() || !picked.length) {
-              toast.error("Name the sub chat and pick at least one traveler");
-              return;
-            }
-            create.mutate();
-          }}
-        >
-          <div>
-            <Label htmlFor="trip-subchat-name">Name</Label>
-            <Input id="trip-subchat-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Chef, Drivers, Glam" />
+        {others.length === 0 ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Invite at least one other traveler to this trip before opening a sub chat.
+            </p>
+            {onInviteClick && (
+              <Button
+                type="button"
+                className="min-h-11 w-full rounded-[14px]"
+                onClick={() => {
+                  onOpenChange(false);
+                  onInviteClick();
+                }}
+              >
+                Invite travelers
+              </Button>
+            )}
           </div>
-          <div className="max-h-64 space-y-2 overflow-y-auto">
-            {others.map((t) => (
-              <label key={t.user_id} className="file-panel flex min-h-11 cursor-pointer items-center gap-3 p-3">
-                <Checkbox
-                  checked={picked.includes(t.user_id)}
-                  onCheckedChange={() => setPicked((cur) => (cur.includes(t.user_id) ? cur.filter((id) => id !== t.user_id) : [...cur, t.user_id]))}
-                />
-                <span className="text-sm text-foreground">
-                  {t.display_name}
-                  {t.role ? <span className="mono-label ml-2 text-[9px] text-muted-foreground">{t.role}</span> : null}
-                </span>
-              </label>
-            ))}
-          </div>
-          <Button type="submit" className="min-h-11 w-full rounded-[14px]" disabled={create.isPending}>
-            {create.isPending ? "Creating..." : "Create sub chat"}
-          </Button>
-        </form>
+        ) : (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!name.trim() || !picked.length) {
+                toast.error("Name the sub chat and pick at least one traveler");
+                return;
+              }
+              create.mutate();
+            }}
+          >
+            <div>
+              <Label htmlFor="trip-subchat-name">Name</Label>
+              <Input id="trip-subchat-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Chef, Drivers, Glam" />
+            </div>
+            <div className="max-h-64 space-y-2 overflow-y-auto">
+              {others.map((t) => (
+                <label key={t.user_id} className="file-panel flex min-h-11 cursor-pointer items-center gap-3 p-3">
+                  <Checkbox
+                    checked={picked.includes(t.user_id)}
+                    onCheckedChange={() => setPicked((cur) => (cur.includes(t.user_id) ? cur.filter((id) => id !== t.user_id) : [...cur, t.user_id]))}
+                  />
+                  <span className="text-sm text-foreground">
+                    {t.display_name}
+                    {t.role ? <span className="mono-label ml-2 text-[9px] text-muted-foreground">{t.role}</span> : null}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <Button type="submit" className="min-h-11 w-full rounded-[14px]" disabled={create.isPending}>
+              {create.isPending ? "Creating..." : "Create sub chat"}
+            </Button>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Add trip travelers who are not yet in this sub chat. Opened from inside a trip sub chat. */
+export function AddSubchatMembersDialog({
+  open,
+  onOpenChange,
+  subchatId,
+  subchatName,
+  tripTravelers,
+  currentMemberIds,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  subchatId: string;
+  subchatName?: string | null;
+  tripTravelers: { user_id: string; display_name: string; role?: string | null }[];
+  currentMemberIds: string[];
+}) {
+  const cache = useQueryClient();
+  const [picked, setPicked] = useState<string[]>([]);
+  const candidates = subchatAddCandidates(tripTravelers, currentMemberIds);
+  const add = useMutation({
+    mutationFn: () => discovery.tripSubchatAdd(subchatId, picked),
+    onSuccess: async () => {
+      await Promise.all(["trip-subchats", "conversations"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
+      toast.success("Added to sub chat");
+      setPicked([]);
+      onOpenChange(false);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setPicked([]);
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-display">Add to {subchatName || "sub chat"}</DialogTitle>
+          <DialogDescription>Pick travelers from this trip to add to this crew.</DialogDescription>
+        </DialogHeader>
+        {candidates.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Everyone on this trip is already in this sub chat.</p>
+        ) : (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!picked.length) {
+                toast.error("Pick at least one traveler");
+                return;
+              }
+              add.mutate();
+            }}
+          >
+            <div className="max-h-64 space-y-2 overflow-y-auto">
+              {candidates.map((t) => (
+                <label key={t.user_id} className="file-panel flex min-h-11 cursor-pointer items-center gap-3 p-3">
+                  <Checkbox
+                    checked={picked.includes(t.user_id)}
+                    onCheckedChange={() => setPicked((cur) => (cur.includes(t.user_id) ? cur.filter((id) => id !== t.user_id) : [...cur, t.user_id]))}
+                  />
+                  <span className="text-sm text-foreground">
+                    {t.display_name}
+                    {t.role ? <span className="mono-label ml-2 text-[9px] text-muted-foreground">{t.role}</span> : null}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <Button type="submit" className="min-h-11 w-full rounded-[14px]" disabled={add.isPending}>
+              {add.isPending ? "Adding..." : "Add to sub chat"}
+            </Button>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

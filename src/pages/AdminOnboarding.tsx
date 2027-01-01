@@ -1,7 +1,8 @@
 import React, { useState, KeyboardEvent, useEffect } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { BackButton } from '@/components/navigation/BackButton';
-import { Shield, ArrowLeft, Search, User, RefreshCw, Save, X, Plus, Sparkles } from 'lucide-react';
+import { Shield, ArrowLeft, Search, User, RefreshCw, Save, X, Plus } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import PageLayout from '@/components/layout/PageLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -479,7 +480,7 @@ const AdminOnboarding: React.FC = () => {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-primary" />
+                    <LCIcon className="h-5 w-5 text-primary" />
                     Passions
                   </CardTitle>
                 </CardHeader>

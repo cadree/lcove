@@ -12,12 +12,12 @@ import {
   Settings,
   Bell,
   User,
-  Sparkles,
   ShoppingBag,
   Handshake,
   Shirt,
   type LucideIcon,
 } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 
 export type HomeItemCategory = "core" | "discover" | "create" | "business" | "profile";
 
@@ -45,7 +45,7 @@ export const homeItems: HomeItem[] = [
   
   // Create
   { id: "pipeline", label: "Pipeline", route: "/pipeline", icon: Briefcase, category: "create", description: "Manage clients" },
-  { id: "boards", label: "Boards", route: "/boards", icon: Sparkles, category: "create", description: "Visual planning" },
+  { id: "boards", label: "Boards", route: "/boards", icon: LCIcon, category: "create", description: "Visual planning" },
   
   // Business
   { id: "store", label: "My Store", route: "/store", icon: Store, category: "business", description: "Sell products" },

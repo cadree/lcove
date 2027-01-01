@@ -50,6 +50,99 @@ export interface TripSubchat {
   open_tasks: number;
   done_tasks: number;
 }
+export type EscrowStatus =
+  | "draft"
+  | "funding"
+  | "charging"
+  | "booking_window"
+  | "signoff_window"
+  | "booked"
+  | "disputed"
+  | "releasing"
+  | "completed"
+  | "refunding"
+  | "refunded"
+  | "cancelled_unfunded"
+  | "cancelled";
+
+export type ReceiptStatus =
+  | "unbooked"
+  | "pending_signoff"
+  | "approved"
+  | "transferred"
+  | "disputed"
+  | "expired_refunded";
+
+export type PledgeStatus =
+  | "pending"
+  | "card_saved"
+  | "charging"
+  | "paid"
+  | "payment_failed"
+  | "forfeited"
+  | "refunding"
+  | "partially_refunded"
+  | "refunded"
+  | "disputed"
+  | "cancelled";
+
+export interface OrganizerQualification {
+  user_id: string;
+  completed_trips_count: number;
+  avg_rating: number;
+  ratings_count: number;
+  dispute_count: number;
+  connect_verified: boolean;
+  qualified_for_margin: boolean;
+  qualified_at?: string | null;
+  revoked_at?: string | null;
+}
+
+export interface TripPledge {
+  id: string;
+  user_id: string;
+  display_name?: string;
+  base_share_cents: number;
+  organizer_margin_cents: number;
+  amount_cents: number;
+  status: PledgeStatus;
+  card_brand: string | null;
+  card_last4: string | null;
+  saved_at: string | null;
+  paid_at: string | null;
+  grace_deadline_at: string | null;
+  last_payment_error: string | null;
+  refunded_cents: number;
+  refunded_at?: string | null;
+}
+
+export interface TripPledgePreview {
+  id: string;
+  title: string;
+  city_label: string;
+  starts_on: string;
+  ends_on: string;
+  capacity: number;
+  min_travelers: number;
+  notes: string;
+  status: "planning" | "booked" | "completed" | "cancelled";
+  escrow_enabled: boolean;
+  escrow_status: EscrowStatus;
+  seat_price_cents: number | null;
+  organizer_margin_bps: number;
+  organizer_margin_cents: number;
+  total_pledge_cents: number;
+  payment_due_at: string | null;
+  booking_deadline_at: string | null;
+  organizer_id: string;
+  organizer_name: string;
+  organizer_qualification: OrganizerQualification | null;
+  items: { id: string; label: string; estimate_cents: number; quote_url: string }[];
+  my_pledge: TripPledge | null;
+  is_member: boolean;
+  can_pledge: boolean;
+}
+
 export interface TripSummary {
   id: string;
   organizer_id: string;
@@ -69,6 +162,16 @@ export interface TripSummary {
   joined: boolean;
   member_count: number;
   roster: { user_id: string; display_name: string }[];
+  escrow_enabled?: boolean;
+  escrow_status?: EscrowStatus;
+  seat_price_cents?: number | null;
+  min_travelers?: number;
+  payment_due_at?: string | null;
+  booking_deadline_at?: string | null;
+  organizer_margin_bps?: number;
+  organizer_qualified?: boolean;
+  organizer_completed_trips?: number;
+  organizer_avg_rating?: number;
 }
 export interface TripJoinRequest {
   trip_id: string;
@@ -95,13 +198,39 @@ export interface TripItem {
   receipt_url: string | null;
   actual_cents: number | null;
   purchased_by: string | null;
-  votes: { user_id: string; approved: boolean }[];
+  votes: { user_id: string; approved: boolean; dispute_reason?: string | null }[];
+  receipt_sha256?: string | null;
+  vendor_name?: string | null;
+  booking_reference?: string | null;
+  booked_starts_on?: string | null;
+  booked_ends_on?: string | null;
+  is_refundable?: boolean;
+  receipt_uploaded_at?: string | null;
+  signoff_deadline_at?: string | null;
+  receipt_status?: ReceiptStatus;
+  stripe_transfer_id?: string | null;
+  transferred_at?: string | null;
+  transferred_cents?: number | null;
+  eligible_voter_count?: number;
 }
 export interface Trip extends TripSummary {
   revision: number;
   total_cents: number;
   members: TripMember[];
   items: TripItem[];
+  pledges?: TripPledge[];
+  ledger?: {
+    id: number;
+    kind: string;
+    amount_cents: number;
+    stripe_object_id: string | null;
+    item_id: string | null;
+    pledge_id: string | null;
+    created_at: string;
+  }[];
+  organizer_qualification?: OrganizerQualification | null;
+  my_rating?: { rating: number; comment: string; created_at: string } | null;
+  ratings_summary?: { count: number; avg: number } | null;
   audit: {
     id: number;
     action: string;
@@ -190,13 +319,27 @@ export const discovery = {
   tripInvite: (trip: string, user: string) => callRpc<{ status: string }>("creative_trip_invite", { p_trip: trip, p_user: user }),
   tripInviteRevoke: (trip: string, user: string) => callRpc<{ status: string }>("creative_trip_invite_revoke", { p_trip: trip, p_user: user }),
   tripInviteAnswer: (trip: string, accept: boolean) =>
-    callRpc<Trip | { status: "declined" }>("creative_trip_invite_answer", { p_trip: trip, p_accept: accept }),
+    callRpc<Trip | { status: "declined" } | { status: "pledge_required"; trip_id: string }>("creative_trip_invite_answer", { p_trip: trip, p_accept: accept }),
+  travelEscrowEnabled: async () => {
+    try {
+      return Boolean(await callRpc<boolean>("is_travel_escrow_enabled"));
+    } catch {
+      return false;
+    }
+  },
+  tripPledgePreview: (trip: string) =>
+    callRpc<TripPledgePreview>("creative_trip_pledge_preview", { p_trip: trip }),
+  tripRate: (trip: string, rating: number, comment = "") =>
+    callRpc<Trip>("creative_trip_rate", { p_trip: trip, p_rating: rating, p_comment: comment }),
+  organizerBadge: (userId: string | null = null) =>
+    callRpc<OrganizerQualification>("creative_trip_organizer_badge", { p_user: userId }),
   /** The organizer's invites for a trip, or (no trip) my pending invites. */
   tripInvites: (trip: string | null = null) => callRpc<TripInvite[]>("creative_trip_invites_list", { p_trip: trip }),
   tripSubchats: (trip: string) => callRpc<TripSubchat[]>("creative_trip_subchats", { p_trip: trip }),
   tripSubchatCreate: (trip: string, name: string, members: string[]) =>
     callRpc<string>("creative_trip_subchat_create", { p_trip: trip, p_name: name, p_members: members }),
   tripSubchatAdd: (chat: string, members: string[]) => callRpc<number>("creative_trip_subchat_add", { p_chat: chat, p_members: members }),
+  tripSubchatRemove: (chat: string, user: string) => callRpc<void>("creative_trip_subchat_remove", { p_chat: chat, p_user: user }),
   tripAction: (
     action: string,
     trip: string | null,

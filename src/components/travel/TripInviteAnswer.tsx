@@ -3,15 +3,19 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { discovery } from "@/lib/creativeDiscovery";
 
-/** The invitee's answer to an organizer's invite: join the trip and its chat, or pass. */
+/** The invitee's answer to an organizer's invite: join the trip and its chat (or open pledge gate for escrow trips), or pass. */
 export function TripInviteAnswer({ tripId, onJoined, size }: { tripId: string; onJoined: () => void; size?: "sm" | "default" }) {
   const cache = useQueryClient();
   const answer = useMutation({
     mutationFn: (accept: boolean) => discovery.tripInviteAnswer(tripId, accept),
-    onSuccess: async (_, accept) => {
-      await Promise.all(["trips", "trip", "my-trip-invites", "conversations"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
+    onSuccess: async (result, accept) => {
+      await Promise.all(["trips", "trip", "trip-pledge-preview", "my-trip-invites", "conversations"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
       if (accept) {
-        toast.success("You're in. The group chat is open.");
+        if (result && "status" in result && result.status === "pledge_required") {
+          toast.success("Invite accepted. Save a card and pledge your share to enter the group chat.");
+        } else {
+          toast.success("You're in. The group chat is open.");
+        }
         onJoined();
       } else toast("Invite declined.");
     },

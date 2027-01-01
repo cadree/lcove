@@ -2,7 +2,8 @@ import { FeedVideo } from "@/components/media/FeedVideo";
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
-import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Handshake, Sparkles, Send, X, Award, HandHeart, ListChecks, type LucideIcon } from 'lucide-react';
+import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Handshake, Send, X, Award, HandHeart, ListChecks, AtSign, ShieldCheck, Plane, Bell, type LucideIcon } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Notification, NotificationType } from '@/hooks/useNotifications';
@@ -33,14 +34,28 @@ const notificationMark: Record<NotificationType, { icon: LucideIcon; fill: IconF
   event_reminder: { icon: Calendar, fill: 'gold' },
   live_stream: { icon: Radio, fill: 'red' },
   collab_invite: { icon: Handshake, fill: 'denim' },
-  match: { icon: Sparkles, fill: 'pink' },
+  match: { icon: LCIcon, fill: 'pink' },
   item_invite: { icon: Send, fill: 'cyan' },
   credit: { icon: Award, fill: 'gold' },
   vouch: { icon: HandHeart, fill: 'gold' },
   member_application: { icon: Users, fill: 'pink' },
-  membership_accepted: { icon: Sparkles, fill: 'pink' },
+  membership_accepted: { icon: LCIcon, fill: 'pink' },
   referral_accepted: { icon: HandHeart, fill: 'gold' },
+  follow: { icon: Users, fill: 'pink' },
+  mention: { icon: AtSign, fill: 'violet' },
   trip_task: { icon: ListChecks, fill: 'cyan' },
+  trip_invite: { icon: Plane, fill: 'cyan' },
+  trip_invite_accepted: { icon: Plane, fill: 'gold' },
+  trip_join_request: { icon: Plane, fill: 'cyan' },
+  trip_escrow: { icon: ShieldCheck, fill: 'gold' },
+  role_request: { icon: ShieldCheck, fill: 'gold' },
+  role_approved: { icon: ShieldCheck, fill: 'cyan' },
+  role_rejected: { icon: ShieldCheck, fill: 'bone' },
+  task_claim: { icon: ListChecks, fill: 'gold' },
+  task_claim_reviewed: { icon: ListChecks, fill: 'cyan' },
+  subchat_created: { icon: MessageSquare, fill: 'violet' },
+  group_chat_invite_request: { icon: Users, fill: 'cyan' },
+  group_chat_invite_approved: { icon: ShieldCheck, fill: 'gold' },
 };
 
 export const NotificationItem: React.FC<NotificationItemProps> = ({

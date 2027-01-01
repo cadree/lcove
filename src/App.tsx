@@ -61,6 +61,7 @@ const EtherId = lazy(() => import("./pages/EtherId"));
 const EtherIdVerify = lazy(() => import("./pages/EtherIdVerify"));
 const Tickets = lazy(() => import("./pages/Tickets"));
 const Auth = lazy(() => import("./pages/Auth"));
+const GroupInvitePage = lazy(() => import("./pages/GroupInvitePage"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Locked = lazy(() => import("./pages/Locked"));
 const Denied = lazy(() => import("./pages/Denied"));
@@ -211,6 +212,7 @@ const App = () => (
                 <Route path="/home" element={<Navigate to="/feed" replace />} />
                 <Route path="/landing" element={<Navigate to="/" replace />} />
                 <Route path="/auth" element={<Auth />} />
+                <Route path="/invite/:token" element={<GroupInvitePage />} />
                 <Route path="/onboarding" element={<Onboarding />} />
                 <Route path="/locked" element={<Locked />} />
                 <Route path="/denied" element={<Denied />} />

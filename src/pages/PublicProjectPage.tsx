@@ -18,9 +18,9 @@ import {
   Check,
   Lock,
   ExternalLink,
-  Sparkles,
   Flag,
 } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/navigation/BackButton";
 import { Card, CardContent } from "@/components/ui/card";
@@ -660,7 +660,7 @@ export default function PublicProjectPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <div className="mx-auto w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-              <Sparkles className="h-7 w-7 text-primary" />
+              <LCIcon className="h-7 w-7 text-primary" />
             </div>
             <DialogTitle className="text-center">Application Submitted!</DialogTitle>
             <DialogDescription className="text-center">

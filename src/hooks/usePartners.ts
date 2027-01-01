@@ -1,7 +1,9 @@
+import { LCIcon } from '@/components/brand/LCIcon';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { createElement } from 'react';
 
 export type PartnerCategory = 'studio' | 'venue' | 'cafe' | 'housing' | 'equipment' | 'transport' | 'service' | 'other';
 
@@ -128,7 +130,7 @@ export function usePartnerCategories() {
     { value: 'housing', label: 'Housing', icon: '🏠' },
     { value: 'equipment', label: 'Equipment', icon: '📷' },
     { value: 'transport', label: 'Transport', icon: '🚗' },
-    { value: 'service', label: 'Service', icon: '✨' },
+    { value: 'service', label: 'Service', icon: createElement(LCIcon, { size: '1em', 'aria-hidden': true, style: { display: 'inline-block', verticalAlign: '-0.125em' } }) },
     { value: 'other', label: 'Other', icon: '📦' },
   ] as const;
 }

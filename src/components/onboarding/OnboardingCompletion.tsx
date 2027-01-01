@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { NoviProjectDropEntry } from "@/components/novi/NoviProjectDropEntry";
 
 interface Props {
@@ -24,7 +25,7 @@ const OnboardingCompletion = ({ accessLevel }: Props) => {
           transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
           className="w-24 h-24 mx-auto mb-8 rounded-full bg-primary/20 flex items-center justify-center"
         >
-          <Sparkles className="w-12 h-12 text-primary" />
+          <LCIcon className="w-12 h-12 text-primary" />
         </motion.div>
 
         <motion.div
@@ -58,7 +59,7 @@ const OnboardingCompletion = ({ accessLevel }: Props) => {
               className="bg-primary/10 border border-primary/20 rounded-xl p-4"
             >
               <p className="text-primary text-sm font-medium">
-                ✦ Your responses indicate Lucuviant potential — advanced features and leadership paths await.
+                <LCIcon size="1em" aria-hidden style={{ display: "inline-block", verticalAlign: "-0.125em" }} /> Your responses indicate Lucuviant potential — advanced features and leadership paths await.
               </p>
             </motion.div>
           )}

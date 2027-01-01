@@ -35,10 +35,10 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageSquare,
-  Sparkles,
   Calendar,
   ExternalLink,
 } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { StudioBookingDialog } from '@/components/studio/StudioBookingDialog';
 import { StudioReviews } from '@/components/studio/StudioReviews';
 
@@ -253,7 +253,7 @@ export const StoreItemDialog = ({ item, open, onOpenChange }: StoreItemDialogPro
               <div className="flex flex-wrap gap-2">
                 {item.amenities.map((amenity, idx) => (
                   <Badge key={idx} variant="outline">
-                    <Sparkles className="w-3 h-3 mr-1" />
+                    <LCIcon className="w-3 h-3 mr-1" />
                     {amenity}
                   </Badge>
                 ))}

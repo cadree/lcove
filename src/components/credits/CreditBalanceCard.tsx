@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Flame, Sparkles, Info } from 'lucide-react';
+import { Flame, Info } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { SquircleIcon } from '@/components/world/SquircleIcon';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
@@ -44,7 +45,7 @@ export const CreditBalanceCard: React.FC<CreditBalanceCardProps> = ({
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <SquircleIcon icon={isGenesis ? Flame : Sparkles} fill={isGenesis ? "gold" : "pink"} size={32} glyph={16} />
+              <SquircleIcon icon={isGenesis ? Flame : LCIcon} fill={isGenesis ? "gold" : "pink"} size={32} glyph={16} />
               <CardTitle className="ether-title text-[15px]">
                 {isGenesis ? 'Genesis Credit' : 'Earned Credit'}
               </CardTitle>

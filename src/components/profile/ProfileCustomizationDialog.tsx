@@ -7,9 +7,9 @@ import { Switch } from "@/components/ui/switch";
 import {
   Palette,
   Music,
-  Sparkles,
   Loader2,
 } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { useProfileCustomization } from "@/hooks/useProfileCustomization";
 import { useProfileLayout } from "@/hooks/useProfileLayout";
 import { explicitSectionOrder, explicitShowTopFriends, sectionFieldsForSave, sectionStateFromLayout } from "@/lib/profileSections";
@@ -234,7 +234,7 @@ export const ProfileCustomizationDialog = ({ open, onOpenChange }: ProfileCustom
       <DialogContent className="max-w-lg w-[calc(100%-2rem)] max-h-[85vh] overflow-hidden flex flex-col mx-4 sm:mx-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-primary" />
+            <LCIcon className="w-5 h-5 text-primary" />
             Customize Your Profile
           </DialogTitle>
           <DialogDescription className="sr-only">
@@ -311,7 +311,7 @@ export const ProfileCustomizationDialog = ({ open, onOpenChange }: ProfileCustom
             {saveCustomization.isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
-              <Sparkles className="w-4 h-4 mr-2" />
+              <LCIcon className="w-4 h-4 mr-2" />
             )}
             Save Changes
           </Button>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Coins, Flame, Sparkles } from 'lucide-react';
+import { Coins, Flame } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { useCredits } from '@/hooks/useCredits';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -68,7 +69,7 @@ export const CreditBadge: React.FC<CreditBadgeProps> = ({
                 <span className="text-muted-foreground">+</span>
               )}
               <span className="inline-flex items-center gap-1">
-                <Sparkles className={cn(iconSizes[size], "text-primary")} />
+                <LCIcon className={cn(iconSizes[size], "text-primary")} />
                 <span className="text-primary font-semibold">
                   {earnedBalance.toLocaleString()}
                 </span>
@@ -83,7 +84,7 @@ export const CreditBadge: React.FC<CreditBadgeProps> = ({
                 <span>{genesisBalance} Genesis (starter)</span>
               </div>
               <div className="flex items-center gap-2">
-                <Sparkles className="h-3 w-3 text-primary" />
+                <LCIcon className="h-3 w-3 text-primary" />
                 <span>{earnedBalance} Earned (contribution)</span>
               </div>
             </div>
@@ -114,7 +115,7 @@ export const CreditBadge: React.FC<CreditBadgeProps> = ({
               <span>{genesisBalance} Genesis</span>
             </div>
             <div className="flex items-center gap-2">
-              <Sparkles className="h-3 w-3 text-primary" />
+              <LCIcon className="h-3 w-3 text-primary" />
               <span>{earnedBalance} Earned</span>
             </div>
           </div>

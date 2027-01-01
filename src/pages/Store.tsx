@@ -41,10 +41,10 @@ import {
   Store as StoreIcon,
   Settings,
   ShoppingBag,
-  Sparkles,
   Trash2,
   Receipt,
 } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { toast } from 'sonner';
 import { BackButton } from '@/components/navigation/BackButton';
 
@@ -417,7 +417,7 @@ const Store = () => {
                     </div>
                   ) : filteredItems.length === 0 ? (
                     <EmptyState
-                      icon={tabId === 'products' ? Package : tabId === 'services' ? Wrench : tabId === 'rentals' ? Building2 : Sparkles}
+                      icon={tabId === 'products' ? Package : tabId === 'services' ? Wrench : tabId === 'rentals' ? Building2 : LCIcon}
                       title={
                         storeIdParam && viewingStore
                           ? `No ${tabId === 'products' ? 'products' : tabId === 'services' ? 'services' : 'studios'} in this store`
