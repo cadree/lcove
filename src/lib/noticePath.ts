@@ -10,6 +10,18 @@ const PATHS: Record<string, RegExp> = {
   credit: /^\/profile\?section=credits$/,
   vouch: /^\/profile\?section=vouches$/,
   listening_party: /^\/party\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+  message: /^\/messages\?chat=[0-9a-f-]{36}$/i,
+  mention: /^\/messages\?chat=[0-9a-f-]{36}$/i,
+  role_request: /^\/messages\?chat=[0-9a-f-]{36}$/i,
+  role_approved: /^\/messages\?chat=[0-9a-f-]{36}$/i,
+  role_rejected: /^\/messages\?chat=[0-9a-f-]{36}$/i,
+  task_claim: /^\/messages\?chat=[0-9a-f-]{36}$/i,
+  task_claim_reviewed: /^\/messages\?chat=[0-9a-f-]{36}$/i,
+  subchat_created: /^\/messages\?chat=[0-9a-f-]{36}$/i,
+  trip_invite: /^\/travel$/,
+  trip_invite_accepted: /^\/travel$/,
+  trip_join_request: /^\/travel$/,
+  trip_escrow: /^\/travel$/,
 };
 
 export function noticePath(notification: { type: string; data?: unknown }): string | null {

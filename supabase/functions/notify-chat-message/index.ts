@@ -1,42 +1,17 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jwtSubject, requestRole, requireUserOrService } from "../_shared/require-caller.ts";
-import { chatAlertChannels } from "../_shared/project-collaborations.mjs";
 import { messageNoticePreview } from "../_shared/ether-card-preview.mjs";
+import {
+  dispatchNotificationOutbox,
+  extractMentions,
+  resolveNotificationPrefs,
+} from "../_shared/notification-dispatcher.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function chatEmailHtml(senderName: string, preview: string, conversationId: string): string {
-  const link = `https://etherbylcove.com/messages?chat=${conversationId}`;
-  return `<!DOCTYPE html>
-<html>
-<body style="margin:0;padding:0;background:#1a1a1a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#1a1a1a;padding:40px 20px;">
-    <tr><td align="center">
-      <table width="600" cellpadding="0" cellspacing="0" style="background:#2a2520;border-radius:16px;">
-        <tr><td style="padding:40px;text-align:center;">
-          <h1 style="color:#fff;font-size:22px;margin:0 0 16px;">New messages from ${escapeHtml(senderName)}</h1>
-          <p style="color:#a0a0a0;font-size:16px;line-height:1.6;margin:0 0 24px;">${escapeHtml(preview)}</p>
-          <p style="color:#888;font-size:13px;margin:0 0 24px;">Further messages in this chat are grouped for 15 minutes so you get one email, not one per message.</p>
-          <a href="${link}" style="display:inline-block;background:#E91E63;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:600;">Open chat</a>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
-}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -110,95 +85,125 @@ serve(async (req) => {
 
     const { data: conversation } = await supabase
       .from("conversations")
-      .select("name")
+      .select("name, type, parent_conversation_id")
       .eq("id", conversationId)
       .maybeSingle();
-    const chatName = conversation?.name || "your chat";
+    const chatName = conversation?.name || null;
 
-    let inApp = 0;
-    let push = 0;
-    let email = 0;
-
-    for (const participant of participants ?? []) {
-      if (participant.user_id === message.sender_id) continue;
-
-      const { data: prefs } = await supabase
-        .from("notification_preferences")
-        .select("messages_enabled, push_enabled, email_enabled")
-        .eq("user_id", participant.user_id)
-        .maybeSingle();
-
-      const channels = chatAlertChannels({
-        isSender: false,
-        isMuted: participant.is_muted === true,
-        messagesEnabled: prefs?.messages_enabled ?? true,
-        pushEnabled: prefs?.push_enabled ?? true,
-        emailEnabled: prefs?.email_enabled ?? true,
-      });
-
-      if (channels.inApp) {
-        await supabase.from("notifications").insert({
-          user_id: participant.user_id,
-          type: "message",
-          title: senderName,
-          body: preview,
-          data: { conversation_id: conversationId, message_id: messageId },
-        });
-        inApp += 1;
-      }
-
-      if (channels.push) {
-        const { error: pushError } = await supabase.functions.invoke("send-push-notification", {
-          body: {
-            user_id: participant.user_id,
-            title: senderName,
-            body: preview,
-            notification_type: "message",
-            url: `/messages?chat=${conversationId}`,
-            data: { conversation_id: conversationId, message_id: messageId },
-          },
-        });
-        if (!pushError) push += 1;
-      }
-
-      if (channels.email) {
-        const { data: userData } = await supabase.auth.admin.getUserById(participant.user_id);
-        const recipient = userData?.user?.email;
-        if (!recipient) continue;
-
-        const { data: claimed, error: claimError } = await supabase.rpc("claim_chat_email_window", {
-          p_user_id: participant.user_id,
-          p_conversation_id: conversationId,
-        });
-        if (claimError || claimed !== true) continue;
-
-        const messageKey = `chat-${conversationId}-${participant.user_id}-${Math.floor(Date.now() / (15 * 60 * 1000))}`;
-        const { error: enqueueError } = await supabase.rpc("enqueue_email", {
-          queue_name: "transactional_emails",
-          payload: {
-            message_id: messageKey,
-            to: recipient,
-            subject: `New messages in ${chatName}`,
-            html: chatEmailHtml(senderName, preview, conversationId),
-            text: `${senderName}: ${preview}\n\nOpen https://etherbylcove.com/messages?chat=${conversationId}`,
-            purpose: "transactional",
-            label: "chat-digest",
-            idempotency_key: messageKey,
-            queued_at: new Date().toISOString(),
-          },
-        });
-        if (enqueueError) {
-          console.error("chat email enqueue failed", enqueueError);
-          continue;
+    // Detect @mentions among participants
+    const mentions = extractMentions(message.content || "");
+    const mentionedUserIds = new Set<string>();
+    if (mentions.length > 0) {
+      const recipientIds = (participants ?? [])
+        .map((p) => p.user_id)
+        .filter((uid) => uid !== message.sender_id);
+      if (recipientIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("user_id, username, display_name")
+          .in("user_id", recipientIds);
+        for (const p of profiles ?? []) {
+          const uname = (p.username || "").toLowerCase().trim();
+          const dname = (p.display_name || "").toLowerCase().trim().replace(/\s+/g, "");
+          if ((uname && mentions.includes(uname)) || (dname && mentions.includes(dname))) {
+            mentionedUserIds.add(p.user_id);
+          }
         }
-        email += 1;
       }
     }
 
-    return new Response(JSON.stringify({ success: true, inApp, push, email }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    const insertedIds: string[] = [];
+    let skippedMuted = 0;
+
+    for (const participant of participants ?? []) {
+      if (participant.user_id === message.sender_id) continue;
+      if (participant.is_muted === true) {
+        skippedMuted += 1;
+        continue;
+      }
+
+      const { data: prefsRow } = await supabase
+        .from("notification_preferences")
+        .select("*")
+        .eq("user_id", participant.user_id)
+        .maybeSingle();
+      const prefs = resolveNotificationPrefs(prefsRow);
+
+      const isMention = mentionedUserIds.has(participant.user_id);
+      const notificationType = isMention ? "mention" : "message";
+      if (!prefs.isTypeEnabled(notificationType)) continue;
+
+      const title = isMention
+        ? `${senderName} mentioned you`
+        : chatName
+          ? `${senderName} · ${chatName}`
+          : senderName;
+
+      const dedupeKey = `msg:${messageId}:${participant.user_id}`;
+      const { data: inserted, error: insertError } = await supabase
+        .from("notifications")
+        .upsert(
+          {
+            user_id: participant.user_id,
+            type: notificationType,
+            title: title.slice(0, 120),
+            body: preview,
+            data: {
+              conversation_id: conversationId,
+              message_id: messageId,
+              is_subchat: Boolean(conversation?.parent_conversation_id),
+              path: `/messages?chat=${conversationId}`,
+            },
+            dedupe_key: dedupeKey,
+          },
+          { onConflict: "dedupe_key", ignoreDuplicates: true },
+        )
+        .select("id")
+        .maybeSingle();
+
+      if (!insertError && inserted?.id) {
+        insertedIds.push(inserted.id);
+      }
+    }
+
+    // Immediate push-first dispatch (email fallback waits grace window unless immediate)
+    let dispatchStats: Record<string, unknown> = {};
+    if (insertedIds.length > 0) {
+      dispatchStats = await dispatchNotificationOutbox({
+        supabase,
+        supabaseUrl,
+        notificationIds: insertedIds,
+        skipGraceWindow: false,
+        sendPush: async (payload: Record<string, unknown>) => {
+          const { data, error } = await supabase.functions.invoke("send-push-notification", {
+            body: payload,
+          });
+          if (error) throw error;
+          return data;
+        },
+        enqueueEmail: async (payload: Record<string, unknown>) => {
+          const { error } = await supabase.rpc("enqueue_email", {
+            queue_name: "transactional_emails",
+            payload,
+          });
+          if (error) throw error;
+        },
+      });
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        inApp: insertedIds.length,
+        skippedMuted,
+        notificationIds: insertedIds,
+        ...dispatchStats,
+      }),
+      {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
+    );
   } catch (error) {
     console.error("notify-chat-message failed", error);
     return new Response(JSON.stringify({ error: "Failed to notify chat members" }), {
