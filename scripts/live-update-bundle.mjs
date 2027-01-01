@@ -16,6 +16,7 @@ import { execFileSync, execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PRODUCTION_SUPABASE_REF, supabaseProjectRef } from "../src/lib/supabaseTarget.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = join(root, "dist");
@@ -66,6 +67,17 @@ function sha256File(path) {
   return hash.digest("hex");
 }
 
+function assertProdSupabaseConfig(source, label) {
+  const url = String(source?.url ?? "").trim();
+  const key = String(source?.key ?? "").trim();
+  const parsed = supabaseProjectRef(url, source?.projectId);
+  if (!url || !key || parsed.conflict || parsed.ref !== PRODUCTION_SUPABASE_REF) {
+    throw new Error(
+      `Refusing to package live update: ${label} is missing production Supabase config (${PRODUCTION_SUPABASE_REF}). Set VITE_SUPABASE_URL, VITE_SUPABASE_PROJECT_ID, and VITE_SUPABASE_PUBLISHABLE_KEY before building.`,
+    );
+  }
+}
+
 function zipDist(outFile) {
   mkdirSync(dirname(outFile), { recursive: true });
   if (existsSync(outFile)) {
@@ -75,6 +87,11 @@ function zipDist(outFile) {
   if (!existsSync(index)) {
     throw new Error("dist/index.html is missing. Run a production build first.");
   }
+  const shareConfigPath = join(distDir, "event-share-config.json");
+  if (!existsSync(shareConfigPath)) {
+    throw new Error("dist/event-share-config.json is missing. Run a production build first.");
+  }
+  assertProdSupabaseConfig(JSON.parse(readFileSync(shareConfigPath, "utf8")), "dist/event-share-config.json");
   // index.html must sit at the zip root for @capgo/capacitor-updater.
   execFileSync("python3", ["-c", `
 import zipfile, os, sys
@@ -108,6 +125,14 @@ function main() {
   }
 
   if (!skipBuild) {
+    assertProdSupabaseConfig(
+      {
+        url: process.env.VITE_SUPABASE_URL,
+        key: process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        projectId: process.env.VITE_SUPABASE_PROJECT_ID,
+      },
+      "build environment",
+    );
     execSync("npm run build", { cwd: root, stdio: "inherit" });
   }
 
