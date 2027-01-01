@@ -1,0 +1,160 @@
+/* Chat backgrounds. Only active when a chat has a background (data-chat-bg on the thread shell). */
+
+.chat-bg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.chat-bg-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.chat-bg-image[data-blur="true"] {
+  /* Scale hides the soft edges a blur leaves at the borders. */
+  inset: -24px;
+  filter: blur(14px) saturate(1.05);
+}
+.chat-bg-scrim {
+  position: absolute;
+  inset: 0;
+  /* Dark theme: dark scrim. --chat-bg-dim comes from the chat's setting (0..0.9). */
+  background: rgba(6, 6, 9, var(--chat-bg-dim, 0.55));
+}
+.light .chat-bg-scrim {
+  /* Light theme: pale scrim so dark text and chips keep their contrast. */
+  background: rgba(244, 240, 232, calc(var(--chat-bg-dim, 0.55) + 0.08));
+}
+
+/* The message list sits above the background and lets it show through. */
+.ether-thread-shell[data-chat-bg] [data-testid="chat-message-list"] {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+.ether-thread-shell[data-chat-bg] > .chat-bg-frame {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Text that sits directly on the background gets a frosted chip. */
+.ether-thread-shell[data-chat-bg] .chat-bg-chip,
+.ether-thread-shell[data-chat-bg] [data-testid="chat-message-list"] .mono-label.rounded-full {
+  background: rgba(12, 12, 16, 0.9);
+  color: #f1ede4;
+  border-color: rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.light .ether-thread-shell[data-chat-bg] .chat-bg-chip,
+.light .ether-thread-shell[data-chat-bg] [data-testid="chat-message-list"] .mono-label.rounded-full {
+  background: rgba(255, 252, 246, 0.94);
+  color: #1a1714;
+  border-color: rgba(14, 13, 16, 0.14);
+}
+
+/* Timestamps, sender names, read ticks, empty state. */
+.ether-thread-shell[data-chat-bg] [data-testid="chat-message-list"] .chat-bg-meta {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: rgba(12, 12, 16, 0.9);
+  color: #ece7dc !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.light .ether-thread-shell[data-chat-bg] [data-testid="chat-message-list"] .chat-bg-meta {
+  background: rgba(255, 252, 246, 0.94);
+  color: #2a2622 !important;
+}
+.ether-thread-shell[data-chat-bg] [data-testid="chat-message-list"] .chat-bg-name {
+  display: inline-block;
+  border-radius: 8px;
+  padding: 0 6px;
+  background: rgba(12, 12, 16, 0.9);
+  color: #f4f0e8 !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.light .ether-thread-shell[data-chat-bg] [data-testid="chat-message-list"] .chat-bg-name {
+  background: rgba(255, 252, 246, 0.94);
+  color: #141210 !important;
+}
+.ether-thread-shell[data-chat-bg] [data-testid="chat-empty"] {
+  display: inline-block;
+  border-radius: 16px;
+  padding: 14px 18px;
+  background: rgba(12, 12, 16, 0.9);
+  color: #ece7dc;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.light .ether-thread-shell[data-chat-bg] [data-testid="chat-empty"] {
+  background: rgba(255, 252, 246, 0.94);
+  color: #1a1714;
+}
+
+/* Incoming bubbles and reply quotes: solid, never see-through. */
+.ether-thread-shell[data-chat-bg] [data-testid="message-bubble"].file-panel {
+  background: hsl(var(--panel));
+}
+.ether-thread-shell[data-chat-bg] [data-testid="reply-quote"] {
+  background: hsl(var(--panel)) !important;
+  border: 1px solid color-mix(in srgb, hsl(var(--border)) 60%, transparent);
+  border-left-width: 2px;
+}
+
+/* Reaction chips: solid fill. */
+.ether-thread-shell[data-chat-bg] [data-testid="reaction-chips"] button {
+  background: hsl(var(--panel)) !important;
+}
+
+/* Role pills stay readable: give translucent pills a solid base in their own colour. */
+.ether-thread-shell[data-chat-bg] .gc-role {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.light .ether-thread-shell[data-chat-bg] .gc-role--neon-red { background: #fff1f3; color: #7a0a1e; }
+.light .ether-thread-shell[data-chat-bg] .gc-role--organizer { color: #4a2f00; }
+.dark .ether-thread-shell[data-chat-bg] .gc-role--neon-red { background: #3a0d18; }
+.dark .ether-thread-shell[data-chat-bg] .gc-role--organizer { background: #3a2c0a; color: #fff3cf; }
+.dark .ether-thread-shell[data-chat-bg] .gc-role--co-organizer { background: #2b313b; }
+
+/* System line for background changes. */
+.chat-bg-system {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+}
+.ether-thread-shell[data-chat-bg] .chat-bg-system {
+  background: rgba(12, 12, 16, 0.9);
+  color: #f1ede4;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.light .ether-thread-shell[data-chat-bg] .chat-bg-system {
+  background: rgba(255, 252, 246, 0.94);
+  color: #2a2622;
+}
+
+/* Picker swatches. */
+.chat-bg-swatch {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  border: 1px solid hsl(var(--border) / 0.6);
+  overflow: hidden;
+}
+.chat-bg-swatch[aria-checked="true"] {
+  outline: 2px solid hsl(var(--foreground) / 0.85);
+  outline-offset: 2px;
+}

@@ -49,6 +49,10 @@ import {
 import { resolveRoleStyle, roleStyleMap } from '@/lib/groupChatRoleStyles';
 import { RolePill } from '@/components/messages/RolePill';
 import '@/components/messages/groupChatMotion.css';
+import { ChatBackgroundDialog } from './ChatBackgroundDialog';
+import { useChatBackground } from '@/hooks/useChatBackground';
+import { backgroundEventText, presetCss } from '@/lib/chatBackground';
+import '@/components/messages/chatBackground.css';
 import { AddSubchatMembersDialog, NewTripSubchatDialog } from '@/components/travel/TripSubchatsPanel';
 import { TripInviteDialog } from '@/components/travel/TripInvitesPanel';
 import { tripChatActions } from '@/lib/tripChatActions';
@@ -117,6 +121,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const longPress = useLongPress(setMenuFor);
   const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null);
+  const [backgroundOpen, setBackgroundOpen] = useState(false);
 
   // A reply belongs to one chat; switching chats drops it.
   useEffect(() => {
@@ -147,6 +152,9 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const project = conversation?.project;
   const isParticipant = conversation?.participants?.some((participant) => participant.user_id === user?.id) ?? !conversation?.oversight;
   const isSubgroup = Boolean(conversation?.parent_conversation_id);
+  const chatBackground = useChatBackground(conversationId, conversation?.parent_conversation_id ?? null);
+  const activeBackground = chatBackground.background && chatBackground.background.kind !== 'none' ? chatBackground.background : null;
+  const canSetBackground = !!chatBackground.background?.can_set;
   const [membersOpen, setMembersOpen] = useState(false);
   const [editMyRole, setEditMyRole] = useState(false);
   const [tripSubchatOpen, setTripSubchatOpen] = useState(false);
@@ -281,16 +289,23 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   };
 
   const groupMessagesByDate = () => {
-    const groups: { date: string; messages: typeof messages }[] = [];
+    type TimelineEntry =
+      | { kind: 'message'; at: string; message: (typeof messages)[number] }
+      | { kind: 'event'; at: string; event: (typeof chatBackground.events)[number] };
+    const timeline: TimelineEntry[] = [
+      ...messages.map((message) => ({ kind: 'message' as const, at: message.created_at, message })),
+      ...chatBackground.events.map((event) => ({ kind: 'event' as const, at: event.created_at, event })),
+    ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+    const groups: { date: string; entries: TimelineEntry[] }[] = [];
     let currentDate = '';
 
-    messages.forEach(msg => {
-      const msgDate = calendarDayKey(msg.created_at);
+    timeline.forEach((entry) => {
+      const msgDate = calendarDayKey(entry.at);
       if (msgDate !== currentDate) {
         currentDate = msgDate;
-        groups.push({ date: msgDate, messages: [msg] });
+        groups.push({ date: msgDate, entries: [entry] });
       } else {
-        groups[groups.length - 1].messages.push(msg);
+        groups[groups.length - 1].entries.push(entry);
       }
     });
 
@@ -349,6 +364,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     <div
       className="ether-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden bg-background"
       style={threadShellStyle}
+      data-chat-bg={activeBackground ? activeBackground.kind : undefined}
     >
       {/* Header stays in this column; safe-area padding is on the shell. */}
       <div data-testid="chat-thread-header" className="relative z-20 flex shrink-0 items-center gap-2 bg-background px-2 py-1.5">
@@ -517,6 +533,11 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               {isRegularGroupChat && (
                 <DropdownMenuItem onClick={() => setShowGroupPlan((v) => !v)}>
                   {showGroupPlan ? 'Hide group plan' : 'Group plan'}
+                </DropdownMenuItem>
+              )}
+              {canSetBackground && (
+                <DropdownMenuItem onClick={() => setBackgroundOpen(true)} data-testid="chat-background-menu-item">
+                  Chat background
                 </DropdownMenuItem>
               )}
               {conversation?.type === 'group' && (
@@ -773,14 +794,29 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
       )}
 
       {/* Messages */}
-      <div ref={messagesListRef} data-testid="chat-message-list" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-1">
+      <div className="chat-bg-frame relative flex min-h-0 flex-1 flex-col">
+      {activeBackground && (
+        <div className="chat-bg-layer" aria-hidden="true" data-testid="chat-background-layer">
+          <div
+            className="chat-bg-image"
+            data-blur={activeBackground.blur ? 'true' : undefined}
+            style={
+              activeBackground.kind === 'photo' && activeBackground.imageUrl
+                ? { backgroundImage: `url("${activeBackground.imageUrl}")` }
+                : { background: presetCss(activeBackground.preset) ?? undefined }
+            }
+          />
+          <div className="chat-bg-scrim" style={{ '--chat-bg-dim': String(activeBackground.dim) } as React.CSSProperties} />
+        </div>
+      )}
+      <div ref={messagesListRef} data-testid="chat-message-list" className="relative z-[1] min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-1">
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
           </div>
-        ) : messages.length === 0 ? (
+        ) : messages.length === 0 && chatBackground.events.length === 0 ? (
           <div className="flex items-center justify-center h-full text-muted-foreground text-center">
-            <div>
+            <div data-testid="chat-empty">
               <p className="text-lg mb-2">No messages yet</p>
               <p className="text-sm">Send a message to start the conversation</p>
             </div>
@@ -791,14 +827,24 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               {/* Date Header */}
               <div className="flex items-center justify-center my-3">
                 <span className="mono-label rounded-full border border-border px-3 py-1 text-[10px] text-muted-foreground">
-                  {dayDividerLabel(group.messages[0].created_at)}
+                  {dayDividerLabel(group.entries[0].at)}
                 </span>
               </div>
 
               {/* Messages. space-y-2 on this wrap keeps bubbles tight and does not pad the list end. */}
               <div className="space-y-2">
               <AnimatePresence>
-                {group.messages.map((msg) => {
+                {group.entries.map((entry) => {
+                  if (entry.kind === 'event') {
+                    const ev = entry.event;
+                    const actor = ev.actor_name || conversation?.participants?.find((p) => p.user_id === ev.actor_id)?.profile?.display_name || 'Someone';
+                    return (
+                      <div key={`bg-${ev.id}`} className="flex justify-center py-1" data-testid="chat-background-system-line">
+                        <span className="chat-bg-system">{backgroundEventText(ev.action, actor, ev.actor_id === user?.id)}</span>
+                      </div>
+                    );
+                  }
+                  const msg = entry.message;
                   const isOwn = msg.sender_id === user?.id;
                   const isRead = msg.read_by && msg.read_by.length > 0;
                   const senderParticipant = conversation?.participants?.find(p => p.user_id === msg.sender_id);
@@ -827,7 +873,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           {conversation?.type === 'group' && (senderRole || !isOwn) && (
                             <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 mb-1 max-w-full ${isOwn ? 'justify-end' : ''}`}>
                               {!isOwn && (
-                                <span className="max-w-full truncate text-[13px] font-medium text-foreground">
+                                <span className="chat-bg-name max-w-full truncate text-[13px] font-medium text-foreground">
                                   {msg.profile?.display_name || conversation?.participants?.find(p => p.user_id === msg.sender_id)?.profile?.display_name || 'Member'}
                                 </span>
                               )}
@@ -1008,7 +1054,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
                           {/* Time & Read Receipt */}
                           <div className={`mt-0.5 flex items-center gap-0.5 ${isOwn ? 'justify-end' : ''}`}>
-                            <span className="mono-label px-1 text-[10px] text-muted-foreground">
+                            <span className="chat-bg-meta mono-label px-1 text-[10px] text-muted-foreground">
                               {formatMessageTime(new Date(msg.created_at))}
                             </span>
                             {isOwn && (
@@ -1131,6 +1177,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
         </AnimatePresence>
 
         <div ref={messagesEndRef} />
+      </div>
       </div>
 
       {selectingShare && (
@@ -1277,6 +1324,14 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
             groupPlan.reviewRoleRequest.isPending ||
             groupPlan.setCoOrganizer.isPending
           }
+        />
+      )}
+      {canSetBackground && (
+        <ChatBackgroundDialog
+          open={backgroundOpen}
+          onOpenChange={setBackgroundOpen}
+          api={chatBackground}
+          isGroup={conversation?.type === 'group'}
         />
       )}
       <PhotoViewer photos={viewer?.photos ?? null} startIndex={viewer?.index ?? 0} onClose={() => setViewer(null)} />
