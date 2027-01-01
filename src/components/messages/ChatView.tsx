@@ -50,6 +50,7 @@ import { resolveRoleStyle, roleStyleMap } from '@/lib/groupChatRoleStyles';
 import { RolePill } from '@/components/messages/RolePill';
 import '@/components/messages/groupChatMotion.css';
 import { ChatBackgroundDialog } from './ChatBackgroundDialog';
+import { GroupInviteSheet } from './GroupInviteSheet';
 import { useChatBackground } from '@/hooks/useChatBackground';
 import { backgroundEventText, presetCss } from '@/lib/chatBackground';
 import '@/components/messages/chatBackground.css';
@@ -156,6 +157,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const activeBackground = chatBackground.background && chatBackground.background.kind !== 'none' ? chatBackground.background : null;
   const canSetBackground = !!chatBackground.background?.can_set;
   const [membersOpen, setMembersOpen] = useState(false);
+  const [inviteLinkOpen, setInviteLinkOpen] = useState(false);
   const [editMyRole, setEditMyRole] = useState(false);
   const [tripSubchatOpen, setTripSubchatOpen] = useState(false);
   const [tripInviteOpen, setTripInviteOpen] = useState(false);
@@ -175,6 +177,19 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     ? (groupRootChat?.id ?? conversation?.parent_conversation_id ?? conversation?.id)
     : null;
   const isGroupOrganizer = isRegularGroupChat && checkGroupChatOrganizer(groupRootChat, user?.id);
+  const inviteJoins = useQuery({
+    queryKey: ['group-invite-joins', conversationId],
+    enabled: isRegularGroupChat,
+    queryFn: () => callRpc<{ id: string; user_id: string; display_name: string | null; created_at: string }[]>('group_chat_invite_joins_for', { p_conversation: conversationId }),
+  });
+  const inviteRequests = useQuery({
+    queryKey: ['group-invite-requests', conversationId],
+    enabled: isRegularGroupChat && isGroupOrganizer && !isSubgroup,
+    queryFn: () => callRpc<{ id: string; user_id: string; display_name: string }[]>('group_chat_invite_requests', { p_conversation: conversationId }),
+  });
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('members') === '1') setMembersOpen(true);
+  }, [conversationId]);
   const groupOrganizerIds = isRegularGroupChat ? groupChatOrganizerIds(groupRootChat) : [];
   const groupPlan = useGroupChatPlan(groupRootId, isRegularGroupChat);
   const groupPlanSummary = summarizeGroupPlan(groupPlan.items, groupPlan.roleRequests, groupPlan.details);
@@ -292,11 +307,16 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     type TimelineEntry =
       | { kind: 'message'; at: string; message: (typeof messages)[number] }
       | { kind: 'event'; at: string; event: (typeof chatBackground.events)[number] };
-    const timeline: TimelineEntry[] = [
+    type InviteJoin = { id: string; user_id: string; display_name: string | null; created_at: string };
+    type TimelineEntry2 =
+      | TimelineEntry
+      | { kind: 'invite'; at: string; join: InviteJoin };
+    const timeline: TimelineEntry2[] = [
       ...messages.map((message) => ({ kind: 'message' as const, at: message.created_at, message })),
       ...chatBackground.events.map((event) => ({ kind: 'event' as const, at: event.created_at, event })),
+      ...(inviteJoins.data ?? []).map((join) => ({ kind: 'invite' as const, at: join.created_at, join })),
     ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
-    const groups: { date: string; entries: TimelineEntry[] }[] = [];
+    const groups: { date: string; entries: TimelineEntry2[] }[] = [];
     let currentDate = '';
 
     timeline.forEach((entry) => {
@@ -535,7 +555,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                   {showGroupPlan ? 'Hide group plan' : 'Group plan'}
                 </DropdownMenuItem>
               )}
-              {canSetBackground && (
+      {canSetBackground && (
                 <DropdownMenuItem onClick={() => setBackgroundOpen(true)} data-testid="chat-background-menu-item">
                   Chat background
                 </DropdownMenuItem>
@@ -814,7 +834,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           <div className="flex items-center justify-center h-full">
             <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
           </div>
-        ) : messages.length === 0 && chatBackground.events.length === 0 ? (
+        ) : messages.length === 0 && chatBackground.events.length === 0 && (inviteJoins.data ?? []).length === 0 ? (
           <div className="flex items-center justify-center h-full text-muted-foreground text-center">
             <div data-testid="chat-empty">
               <p className="text-lg mb-2">No messages yet</p>
@@ -835,6 +855,14 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               <div className="space-y-2">
               <AnimatePresence>
                 {group.entries.map((entry) => {
+                  if (entry.kind === 'invite') {
+                    const who = entry.join.user_id === user?.id ? 'You' : (entry.join.display_name || 'Someone');
+                    return (
+                      <div key={`invite-${entry.join.id}`} className="flex justify-center py-1" data-testid="chat-invite-system-line">
+                        <span className="chat-bg-system">{who} joined via invite link</span>
+                      </div>
+                    );
+                  }
                   if (entry.kind === 'event') {
                     const ev = entry.event;
                     const actor = ev.actor_name || conversation?.participants?.find((p) => p.user_id === ev.actor_id)?.profile?.display_name || 'Someone';
@@ -1318,12 +1346,38 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           roleStyles={groupRoleStyles}
           onSetRoleStyle={(title, style) => groupPlan.setRoleStyle.mutate({ title, style })}
           onSetCoOrganizer={(userId, promote) => groupPlan.setCoOrganizer.mutate({ userId, promote })}
+          onInviteLink={canAddGroupMembers ? () => setInviteLinkOpen(true) : undefined}
+          inviteRequests={inviteRequests.data ?? []}
+          onReviewInvite={(requestId, approve) => {
+            void callRpc('group_chat_invite_review', { p_request: requestId, p_approve: approve })
+              .then(() => {
+                void inviteRequests.refetch();
+                void inviteJoins.refetch();
+              })
+              .catch((err: Error) => toast.error(err.message));
+          }}
+          onRemoveMember={canAddGroupMembers ? (userId) => {
+            void callRpc('group_chat_remove_member', { p_conversation: conversationId, p_user: userId })
+              .then(() => {
+                void queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] });
+                void inviteRequests.refetch();
+              })
+              .catch((err: Error) => toast.error(err.message));
+          } : undefined}
           busyAction={
             groupPlan.requestRole.isPending ||
             groupPlan.cancelRoleRequest.isPending ||
             groupPlan.reviewRoleRequest.isPending ||
             groupPlan.setCoOrganizer.isPending
           }
+        />
+      )}
+              {canAddGroupMembers && groupRootId && (
+        <GroupInviteSheet
+          open={inviteLinkOpen}
+          onOpenChange={setInviteLinkOpen}
+          conversationId={groupRootId}
+          chatName={conversation?.name || 'Group chat'}
         />
       )}
       {canSetBackground && (

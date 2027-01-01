@@ -50,6 +50,10 @@ export function ChatMembersSheet({
   onSetRoleStyle,
   onSetCoOrganizer,
   busyAction = false,
+  onInviteLink,
+  inviteRequests = [],
+  onReviewInvite,
+  onRemoveMember,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -84,6 +88,12 @@ export function ChatMembersSheet({
   onSetRoleStyle?: (title: string, style: RoleStyle) => void;
   onSetCoOrganizer?: (userId: string, promote: boolean) => void;
   busyAction?: boolean;
+  /** Regular group chat organizers: open the shareable invite link sheet. */
+  onInviteLink?: () => void;
+  inviteRequests?: { id: string; user_id: string; display_name: string }[];
+  onReviewInvite?: (requestId: string, approve: boolean) => void;
+  /** Regular group chat organizers can remove a member. Removed people cannot rejoin by invite link. */
+  onRemoveMember?: (userId: string) => void;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -177,6 +187,21 @@ export function ChatMembersSheet({
           </DialogDescription>
         </DialogHeader>
 
+        {onInviteLink && (
+          <Button
+            type="button"
+            variant="outline"
+            className="gc-press min-h-11 w-full rounded-full"
+            data-testid="group-invite-link-btn"
+            onClick={() => {
+              onOpenChange(false);
+              onInviteLink();
+            }}
+          >
+            Invite link
+          </Button>
+        )}
+
         {onAddPeople && (
           <Button
             type="button"
@@ -189,6 +214,23 @@ export function ChatMembersSheet({
           >
             {addPeopleLabel || 'Add people'}
           </Button>
+        )}
+
+        {boss && inviteRequests.length > 0 && (
+          <div className="rounded-2xl border border-border p-3" data-testid="pending-invite-requests">
+            <p className="text-sm font-medium">Join requests ({inviteRequests.length})</p>
+            <div className="mt-2 flex flex-col gap-2">
+              {inviteRequests.map((req) => (
+                <div key={req.id} className="flex flex-col gap-1">
+                  <p className="text-sm">{req.display_name}</p>
+                  <div className="flex gap-1">
+                    <Button type="button" size="sm" className="min-h-11 rounded-full" onClick={() => onReviewInvite?.(req.id, true)}>Approve</Button>
+                    <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full" onClick={() => onReviewInvite?.(req.id, false)}>Decline</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
         {/* Organizer pending role requests queue */}
@@ -396,6 +438,21 @@ export function ChatMembersSheet({
                       onClick={() => onSetCoOrganizer?.(m.user_id, !memberIsCoOrg)}
                     >
                       {memberIsCoOrg ? 'Remove co-organizer' : 'Make co-organizer'}
+                    </Button>
+                  </div>
+                )}
+
+                {onRemoveMember && boss && !subchat && !mine && !memberIsCreator && editing !== m.user_id && (
+                  <div className="mt-1 flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 rounded-full px-3 text-muted-foreground"
+                      data-testid={`remove-group-member-${m.user_id}`}
+                      onClick={() => onRemoveMember(m.user_id)}
+                    >
+                      Remove from group
                     </Button>
                   </div>
                 )}

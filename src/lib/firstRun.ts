@@ -15,6 +15,7 @@ export type WelcomeStep =
 
 const isSetupScreen = (pathname: string, search: string) =>
   pathname === FIRST_RUN_PATH ||
+  pathname.startsWith("/invite/") ||
   (pathname === "/id" && new URLSearchParams(search).get("setup") === "1");
 
 /**
