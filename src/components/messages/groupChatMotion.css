@@ -12,8 +12,9 @@
   line-height: 1.35;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: transform 140ms ease, filter 140ms ease;
 }
 .gc-role:active { transform: scale(0.94); filter: brightness(0.92); }

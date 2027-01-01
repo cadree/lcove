@@ -24,7 +24,7 @@ export function RoleStylePicker({
   idPrefix: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-1.5" data-testid={`style-picker-${idPrefix}`}>
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-2 py-1" data-testid={`style-picker-${idPrefix}`}>
       {ROLE_STYLES.map((style) => {
         const selected = style === value;
         return (
@@ -37,8 +37,8 @@ export function RoleStylePicker({
             data-testid={`style-${idPrefix}-${style}`}
             onClick={() => onChange(style)}
             className={cn(
-              "gc-press flex h-9 min-w-9 items-center justify-center rounded-full px-1",
-              selected ? "ring-2 ring-foreground/70 ring-offset-1 ring-offset-background" : "opacity-80",
+              "gc-press inline-flex items-center justify-center rounded-full p-0.5 transition-opacity",
+              selected ? "ring-2 ring-foreground/80 ring-offset-2 ring-offset-background opacity-100" : "opacity-75 hover:opacity-100",
             )}
           >
             <RolePill look={style}>{ROLE_STYLE_LABEL[style]}</RolePill>

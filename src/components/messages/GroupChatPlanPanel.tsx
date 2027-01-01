@@ -153,7 +153,7 @@ export function GroupChatPlanPanel({
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto px-3 pb-2.5">
+      <div className="flex flex-wrap gap-1.5 px-3 pb-2.5">
         {TABS.map((t) => {
           const active = tab === t.id;
           return (
@@ -162,7 +162,7 @@ export function GroupChatPlanPanel({
               type="button"
               data-testid={`plan-tab-${t.id}`}
               onClick={() => setTab(t.id)}
-              className={`gc-press shrink-0 touch-manipulation rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${active ? "gc-pop-on " : ""}${
+              className={`gc-press shrink-0 touch-manipulation rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors ${active ? "gc-pop-on " : ""}${
                 active
                   ? "bg-primary text-primary-foreground"
                   : "border border-border bg-background/60 text-muted-foreground hover:text-foreground"

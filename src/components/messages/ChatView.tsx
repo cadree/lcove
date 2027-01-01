@@ -825,9 +825,9 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                         <div className={`group flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
                           {/* Sender name with role for group chats */}
                           {conversation?.type === 'group' && (senderRole || !isOwn) && (
-                            <div className="flex items-center gap-2 mb-1">
+                            <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 mb-1 max-w-full ${isOwn ? 'justify-end' : ''}`}>
                               {!isOwn && (
-                                <span className="text-[13px] font-medium text-foreground">
+                                <span className="max-w-full truncate text-[13px] font-medium text-foreground">
                                   {msg.profile?.display_name || conversation?.participants?.find(p => p.user_id === msg.sender_id)?.profile?.display_name || 'Member'}
                                 </span>
                               )}
@@ -1030,8 +1030,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                   </Button>
                                 }
                               >
-                                <DropdownMenuContent align={isOwn ? 'end' : 'start'} className="min-w-44">
-                                  <div role="group" aria-label="React" data-testid="reaction-picker" className="flex gap-0.5 px-1 pb-1">
+                                <DropdownMenuContent align={isOwn ? 'end' : 'start'} collisionPadding={12} className="min-w-44 max-w-[calc(100vw-24px)]">
+                                  <div role="group" aria-label="React" data-testid="reaction-picker" className="flex items-center justify-between gap-0.5 px-1 pb-1">
                                     {REACTION_EMOJI.map((emoji) => {
                                       const mine = reactionsByMessage.get(msg.id)?.some((chip) => chip.emoji === emoji && chip.mine) ?? false;
                                       return (
@@ -1039,7 +1039,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                           key={emoji}
                                           aria-label={mine ? `Remove ${REACTION_LABEL[emoji]}` : `React with ${REACTION_LABEL[emoji]}`}
                                           onSelect={() => react(msg.id, emoji)}
-                                          className={`h-11 w-11 justify-center rounded-full p-0 text-[22px] ${mine ? 'bg-primary/20' : ''}`}
+                                          className={`h-10 w-10 sm:h-11 sm:w-11 justify-center rounded-full p-0 text-[20px] sm:text-[22px] ${mine ? 'bg-primary/20' : ''}`}
                                         >
                                           <span aria-hidden="true">{emoji}</span>
                                         </DropdownMenuItem>

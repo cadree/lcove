@@ -217,13 +217,13 @@ export function ChatMembersSheet({
                       onChange={(style) => setApproveStyle((cur) => ({ ...cur, [req.id]: style }))}
                     />
                   </div>
-                  <div className="flex shrink-0 gap-1.5">
+                  <div className="flex shrink-0 gap-2 pt-0.5">
                     <Button
                       type="button"
                       size="sm"
                       disabled={busyAction}
                       data-testid={`approve-role-${req.user_id}`}
-                      className="gc-press h-8 rounded-full px-3 text-xs"
+                      className="gc-press h-9 rounded-full px-3.5 text-xs"
                       onClick={() =>
                           onReviewRoleRequest?.(
                             req.id,
@@ -240,7 +240,7 @@ export function ChatMembersSheet({
                       variant="ghost"
                       disabled={busyAction}
                       data-testid={`decline-role-${req.user_id}`}
-                      className="gc-press h-8 rounded-full px-2.5 text-xs"
+                      className="gc-press h-9 rounded-full px-3 text-xs"
                       onClick={() => onReviewRoleRequest?.(req.id, false)}
                     >
                       Decline
@@ -274,7 +274,7 @@ export function ChatMembersSheet({
 
             return (
               <li key={m.user_id} className="rounded-2xl px-1 py-1.5">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
                     className="shrink-0"
@@ -286,60 +286,8 @@ export function ChatMembersSheet({
                       <AvatarFallback className="bg-muted text-xs">{name.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
                   </button>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {mine ? `${name} (you)` : name}
-                      </span>
-                      {memberIsCreator && (
-                        styled ? (
-                          <RolePill look="organizer">Organizer</RolePill>
-                        ) : (
-                          <Badge variant="secondary" className="mono-label min-h-4 py-0.5 leading-tight text-[9px]">
-                            Organizer
-                          </Badge>
-                        )
-                      )}
-                      {memberIsCoOrg && (
-                        styled ? (
-                          <RolePill look="co-organizer">Co-organizer</RolePill>
-                        ) : (
-                          <Badge variant="secondary" className="mono-label min-h-4 py-0.5 leading-tight text-[9px]">
-                            Co-organizer
-                          </Badge>
-                        )
-                      )}
-                    </span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                      {m.project_role_name ? (
-                        styled ? (
-                          boss ? (
-                            <button
-                              type="button"
-                              className="gc-press rounded-full"
-                              aria-label={`Change the look of ${m.project_role_name}`}
-                              data-testid={`style-role-${m.user_id}`}
-                              onClick={() => setStylingRole((cur) => (cur === m.user_id ? null : m.user_id))}
-                            >
-                              <RolePill look={lookFor(m.project_role_name)}>{m.project_role_name}</RolePill>
-                            </button>
-                          ) : (
-                            <RolePill look={lookFor(m.project_role_name)}>{m.project_role_name}</RolePill>
-                          )
-                        ) : (
-                          <Badge variant="outline" className="mono-label min-h-4 border-border py-0.5 leading-tight text-[9px]">
-                            {m.project_role_name}
-                          </Badge>
-                        )
-                      ) : !pendingReq ? (
-                        <span className="block text-xs text-muted-foreground">No role yet</span>
-                      ) : null}
-                      {pendingReq && (
-                        <Badge variant="secondary" className="mono-label min-h-4 py-0.5 leading-tight text-[9px]">
-                          Pending: {pendingReq.role_title}
-                        </Badge>
-                      )}
-                    </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                    {mine ? `${name} (you)` : name}
                   </span>
                   {editable && editing !== m.user_id && removing !== m.user_id && (
                     <Button
@@ -347,7 +295,7 @@ export function ChatMembersSheet({
                       size="sm"
                       variant="ghost"
                       data-testid={mine ? 'member-role-action-self' : `member-role-action-${m.user_id}`}
-                      className="min-h-11 shrink-0 rounded-full px-3 text-xs"
+                      className="min-h-10 shrink-0 rounded-full px-2.5 text-xs"
                       onClick={() => {
                         setEditing(m.user_id);
                         setDraft(pendingReq?.role_title || m.project_role_name || '');
@@ -355,6 +303,54 @@ export function ChatMembersSheet({
                     >
                       {actionLabel}
                     </Button>
+                  )}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-11">
+                  {memberIsCreator && (
+                    styled ? (
+                      <RolePill look="organizer">Organizer</RolePill>
+                    ) : (
+                      <Badge variant="secondary" className="mono-label min-h-4 py-0.5 leading-tight text-[9px]">
+                        Organizer
+                      </Badge>
+                    )
+                  )}
+                  {memberIsCoOrg && (
+                    styled ? (
+                      <RolePill look="co-organizer">Co-organizer</RolePill>
+                    ) : (
+                      <Badge variant="secondary" className="mono-label min-h-4 py-0.5 leading-tight text-[9px]">
+                        Co-organizer
+                      </Badge>
+                    )
+                  )}
+                  {m.project_role_name ? (
+                    styled ? (
+                      boss ? (
+                        <button
+                          type="button"
+                          className="gc-press max-w-full rounded-full"
+                          aria-label={`Change the look of ${m.project_role_name}`}
+                          data-testid={`style-role-${m.user_id}`}
+                          onClick={() => setStylingRole((cur) => (cur === m.user_id ? null : m.user_id))}
+                        >
+                          <RolePill look={lookFor(m.project_role_name)}>{m.project_role_name}</RolePill>
+                        </button>
+                      ) : (
+                        <RolePill look={lookFor(m.project_role_name)}>{m.project_role_name}</RolePill>
+                      )
+                    ) : (
+                      <Badge variant="outline" className="mono-label min-h-4 border-border py-0.5 leading-tight text-[9px]">
+                        {m.project_role_name}
+                      </Badge>
+                    )
+                  ) : !pendingReq ? (
+                    <span className="block text-xs text-muted-foreground">No role yet</span>
+                  ) : null}
+                  {pendingReq && (
+                    <Badge variant="secondary" className="mono-label max-w-full truncate min-h-4 py-0.5 leading-tight text-[9px]">
+                      Pending: {pendingReq.role_title}
+                    </Badge>
                   )}
                 </div>
 

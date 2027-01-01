@@ -158,7 +158,7 @@ export function TripEscrowPanel({ trip }: { trip: Trip }) {
             <p className="text-lg font-semibold">
               {money(Number(trip.seat_price_cents || 0))}
               {trip.organizer_margin_bps ? (
-                <span className="ml-1 text-xs font-normal text-muted-foreground">
+                <span className="block text-xs font-normal text-muted-foreground whitespace-nowrap">
                   +{trip.organizer_margin_bps / 100}% fee
                 </span>
               ) : null}
