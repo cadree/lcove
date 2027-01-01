@@ -327,6 +327,9 @@ export async function sendWithResend(apiKey, emailFrom, payload, fetchImpl = fet
   if (typeof payload.reply_to === "string" && payload.reply_to) {
     body.reply_to = payload.reply_to;
   }
+  if (payload.headers && typeof payload.headers === "object" && !Array.isArray(payload.headers)) {
+    body.headers = payload.headers;
+  }
 
   const response = await fetchImpl("https://api.resend.com/emails", {
     method: "POST",

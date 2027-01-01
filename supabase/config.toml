@@ -273,3 +273,6 @@ verify_jwt = true
 
 [functions.travel-escrow-cron]
 verify_jwt = false
+
+[functions.dispatch-notifications]
+verify_jwt = false

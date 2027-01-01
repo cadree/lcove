@@ -15,6 +15,7 @@ function productionDeps() {
   const supabase = createClient(supabaseUrl, serviceKey);
   return {
     supabase,
+    supabaseUrl,
     sendEmail: (payload: Record<string, unknown>) => sendWithResend(resendKey, emailFrom, payload),
     sendPush: async (payload: Record<string, unknown>) => {
       const { data, error } = await supabase.functions.invoke("send-push-notification", { body: payload });

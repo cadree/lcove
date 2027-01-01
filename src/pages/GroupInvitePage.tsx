@@ -109,7 +109,6 @@ export default function GroupInvitePage() {
                 {" · "}
                 {preview.member_count} {preview.member_count === 1 ? "member" : "members"}
               </p>
-              {photo && <p className="text-xs text-muted-foreground">This chat has a photo background.</p>}
               {preview.viewer === "removed" && (
                 <p className="text-sm text-destructive">You were removed from this chat and cannot rejoin with an invite link.</p>
               )}

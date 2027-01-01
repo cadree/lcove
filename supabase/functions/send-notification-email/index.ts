@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getBearerUser, requestRole, requireUserOrService } from "../_shared/require-caller.ts";
 import { escapeHtml, noticeForUser } from "../_shared/notification-auth.mjs";
+import { buildNotificationEmailHtml, resolveNotificationPrefs } from "../_shared/notification-dispatcher.mjs";
 import { httpStatusForError } from "../_shared/http-error.mjs";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
@@ -148,18 +149,38 @@ serve(async (req) => {
       );
     }
 
-    // Check if email notifications are enabled and notification type is enabled
+    // Check suppression list
+    const recipientEmail = userData.user.email.trim().toLowerCase();
+    const { data: suppressed } = await supabaseClient
+      .from("suppressed_emails")
+      .select("id")
+      .eq("email", recipientEmail)
+      .maybeSingle();
+    if (suppressed) {
+      return new Response(
+        JSON.stringify({ message: "Recipient email is suppressed" }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Check if email notifications are enabled (default true when no preferences row exists)
     const { data: prefs } = await supabaseClient
       .from("notification_preferences")
       .select("*")
       .eq("user_id", user_id)
-      .single();
+      .maybeSingle();
+    const resolved = resolveNotificationPrefs(prefs);
 
-    // Check if email delivery is enabled
-    if (!prefs?.email_enabled) {
+    if (!resolved.emailEnabled) {
       console.log("Email notifications disabled for user:", user_id);
       return new Response(
         JSON.stringify({ message: "Email notifications disabled" }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (!resolved.isTypeEnabled(notification_type)) {
+      return new Response(
+        JSON.stringify({ message: `${notification_type} notifications disabled` }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -185,7 +206,24 @@ serve(async (req) => {
       );
     }
 
-    const html = getEmailTemplate(notification_type, title, body);
+    const { data: existingToken } = await supabaseClient
+      .from("email_unsubscribe_tokens")
+      .select("token")
+      .eq("email", recipientEmail)
+      .is("used_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    let unsubToken = existingToken?.token as string | undefined;
+    if (!unsubToken) {
+      const bytes = new Uint8Array(24);
+      crypto.getRandomValues(bytes);
+      unsubToken = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      await supabaseClient.from("email_unsubscribe_tokens").insert({ token: unsubToken, email: recipientEmail });
+    }
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
+    const unsubscribeUrl = supabaseUrl ? `${supabaseUrl}/functions/v1/handle-email-unsubscribe?token=${unsubToken}` : undefined;
+    const html = buildNotificationEmailHtml({ type: notification_type, title, body, unsubscribeUrl });
 
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -195,9 +233,13 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         from: EMAIL_FROM,
-        to: [userData.user.email],
+        to: [recipientEmail],
         subject: title,
         html,
+        headers: unsubscribeUrl ? {
+          "List-Unsubscribe": `<${unsubscribeUrl}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        } : undefined,
       }),
     });
 

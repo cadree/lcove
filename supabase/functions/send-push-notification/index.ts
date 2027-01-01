@@ -236,7 +236,18 @@ serve(async (req) => {
     if (notification_type && prefs) {
       const typePreferenceMap: Record<string, string> = {
         message: "messages_enabled",
-        trip_task: "messages_enabled",
+        mention: "mentions_enabled",
+        subchat_created: "messages_enabled",
+        role_request: "group_roles_enabled",
+        role_approved: "group_roles_enabled",
+        role_rejected: "group_roles_enabled",
+        task_claim: "group_roles_enabled",
+        task_claim_reviewed: "group_roles_enabled",
+        trip_invite: "travel_escrow_enabled",
+        trip_invite_accepted: "travel_escrow_enabled",
+        trip_join_request: "travel_escrow_enabled",
+        trip_task: "travel_escrow_enabled",
+        trip_escrow: "travel_escrow_enabled",
         like: "likes_enabled",
         comment: "comments_enabled",
         follow: "follows_enabled",
@@ -265,7 +276,7 @@ serve(async (req) => {
 
     if (!subscriptions || subscriptions.length === 0) {
       return new Response(
-        JSON.stringify({ message: "No push subscriptions", sent: 0 }),
+        JSON.stringify({ message: "No push subscriptions", sent: 0, total: 0, subscriptions: 0 }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
@@ -352,6 +363,7 @@ serve(async (req) => {
         success: successCount > 0,
         sent: successCount,
         total: subscriptions.length,
+        subscriptions: subscriptions.length,
         results,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },

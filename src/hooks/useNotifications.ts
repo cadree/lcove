@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
-export type NotificationType = 'message' | 'like' | 'comment' | 'project_invite' | 'project_client_invite' | 'event_reminder' | 'live_stream' | 'collab_invite' | 'match' | 'item_invite' | 'credit' | 'vouch' | 'member_application' | 'membership_accepted' | 'referral_accepted' | 'trip_task';
+export type NotificationType = 'message' | 'mention' | 'like' | 'comment' | 'follow' | 'project_invite' | 'project_client_invite' | 'event_reminder' | 'live_stream' | 'collab_invite' | 'match' | 'item_invite' | 'credit' | 'vouch' | 'member_application' | 'membership_accepted' | 'referral_accepted' | 'trip_task' | 'trip_invite' | 'trip_invite_accepted' | 'trip_join_request' | 'trip_escrow' | 'role_request' | 'role_approved' | 'role_rejected' | 'task_claim' | 'task_claim_reviewed' | 'subchat_created' | 'group_chat_invite_request' | 'group_chat_invite_approved';
 
 export interface Notification {
   id: string;
@@ -35,6 +35,9 @@ export interface NotificationPreferences {
   new_gigs_enabled: boolean;
   new_events_enabled: boolean;
   application_updates_enabled: boolean;
+  travel_escrow_enabled?: boolean;
+  group_roles_enabled?: boolean;
+  mentions_enabled?: boolean;
 }
 
 export const useNotifications = () => {

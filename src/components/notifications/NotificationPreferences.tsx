@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Bell, Mail, FolderKanban, CalendarPlus, CheckCircle, Briefcase } from 'lucide-react';
+import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Bell, Mail, FolderKanban, CalendarPlus, CheckCircle, Briefcase, AtSign, ShieldCheck, Plane } from 'lucide-react';
 import { IosPushInstallSteps } from '@/components/settings/IosPushInstallSteps';
 import { useNotificationPreferences } from '@/hooks/useNotifications';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
@@ -103,9 +103,33 @@ export const NotificationPreferences: React.FC = () => {
         <PreferenceItem
           icon={<MessageSquare className="h-4 w-4" />}
           label="Messages"
-          description="New direct messages and group chats"
+          description="New direct messages, group chats and sub-chats"
           checked={preferences.messages_enabled ?? true}
           onCheckedChange={(checked) => updatePreferences({ messages_enabled: checked })}
+        />
+
+        <PreferenceItem
+          icon={<AtSign className="h-4 w-4" />}
+          label="Mentions"
+          description="When someone @mentions you in a chat"
+          checked={preferences.mentions_enabled ?? true}
+          onCheckedChange={(checked) => updatePreferences({ mentions_enabled: checked })}
+        />
+
+        <PreferenceItem
+          icon={<ShieldCheck className="h-4 w-4" />}
+          label="Group Roles & Tasks"
+          description="Role requests, approvals and task claims"
+          checked={preferences.group_roles_enabled ?? true}
+          onCheckedChange={(checked) => updatePreferences({ group_roles_enabled: checked })}
+        />
+
+        <PreferenceItem
+          icon={<Plane className="h-4 w-4" />}
+          label="Travel & Escrow"
+          description="Trip invites, pledges, payment alerts, receipts and refunds"
+          checked={preferences.travel_escrow_enabled ?? true}
+          onCheckedChange={(checked) => updatePreferences({ travel_escrow_enabled: checked })}
         />
 
         <PreferenceItem
@@ -227,9 +251,9 @@ export const NotificationPreferences: React.FC = () => {
 
         <PreferenceItem
           icon={<Mail className="h-4 w-4" />}
-          label="Email Notifications"
-          description="Get important updates via email"
-          checked={preferences.email_enabled ?? false}
+          label="Email Fallback"
+          description="Email when push is off or unavailable (batched every 15 min)"
+          checked={preferences.email_enabled ?? true}
           onCheckedChange={(checked) => updatePreferences({ email_enabled: checked })}
         />
 

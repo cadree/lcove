@@ -2,7 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import { postLikeFields } from './likeNotice';
 
-type NotificationType = 'message' | 'like' | 'comment' | 'follow' | 'project_invite' | 'event_reminder' | 'live_stream';
+type NotificationType = 'message' | 'mention' | 'like' | 'comment' | 'follow' | 'project_invite' | 'event_reminder' | 'live_stream' | 'role_request' | 'role_approved' | 'role_rejected' | 'task_claim' | 'task_claim_reviewed' | 'subchat_created' | 'trip_invite' | 'trip_join_request' | 'trip_escrow';
 
 const PREFERENCE_COLUMN: Partial<Record<NotificationType, string>> = {
   message: 'messages_enabled',
@@ -12,6 +12,16 @@ const PREFERENCE_COLUMN: Partial<Record<NotificationType, string>> = {
   project_invite: 'project_invites_enabled',
   event_reminder: 'event_reminders_enabled',
   live_stream: 'live_streams_enabled',
+  mention: 'mentions_enabled',
+  role_request: 'group_roles_enabled',
+  role_approved: 'group_roles_enabled',
+  role_rejected: 'group_roles_enabled',
+  task_claim: 'group_roles_enabled',
+  task_claim_reviewed: 'group_roles_enabled',
+  subchat_created: 'messages_enabled',
+  trip_invite: 'travel_escrow_enabled',
+  trip_join_request: 'travel_escrow_enabled',
+  trip_escrow: 'travel_escrow_enabled',
 };
 
 interface CreateNotificationParams {
@@ -65,31 +75,14 @@ export const createNotification = async ({
       throw error;
     }
 
-    // Email and push rebuild the title and body from the stored follow, like,
-    // comment, or stream. These strings are what the in-app row shows.
-    supabase.functions.invoke('send-notification-email', {
-      body: {
-        user_id: userId,
-        notification_type: type,
-        title,
-        body: body || '',
-        data,
-      },
+    // Trigger unified push-first / email-fallback dispatcher.
+    // The DB trigger already enqueued this notification into notification_outbox;
+    // invoking dispatch-notifications wakes it immediately so push delivers now
+    // and email only fires as a fallback when push does not deliver.
+    supabase.functions.invoke('dispatch-notifications', {
+      body: {},
     }).catch((err) => {
-      console.error('Error sending notification email:', err);
-    });
-
-    // Trigger push notification via edge function
-    supabase.functions.invoke('send-push-notification', {
-      body: {
-        user_id: userId,
-        title,
-        body: body || '',
-        data,
-        notification_type: type,
-      },
-    }).catch((err) => {
-      console.error('Error sending push notification:', err);
+      console.error('Error dispatching notification:', err);
     });
 
     return null;
