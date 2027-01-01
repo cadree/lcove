@@ -13,6 +13,7 @@ function makeMockSupabase(state: {
   notifications: Record<string, Record<string, unknown>>;
   participants?: Record<string, Record<string, unknown>>;
   prefs?: Record<string, unknown> | null;
+  latestPushSubUpdatedAt?: string | null;
   email?: string;
   suppressed?: boolean;
   throttleAllowed?: boolean;
@@ -64,6 +65,9 @@ function makeMockSupabase(state: {
           if (table === "notifications") return { data: state.notifications[String(filters.id)] ?? null, error: null };
           if (table === "conversation_participants") return { data: state.participants?.[String(filters.conversation_id)] ?? null, error: null };
           if (table === "notification_preferences") return { data: state.prefs ?? null, error: null };
+          if (table === "push_subscriptions") {
+            return { data: state.latestPushSubUpdatedAt ? { updated_at: state.latestPushSubUpdatedAt } : null, error: null };
+          }
           if (table === "suppressed_emails") return { data: state.suppressed ? { id: "s1" } : null, error: null };
           if (table === "email_unsubscribe_tokens") return { data: null, error: null };
           return { data: null, error: null };
@@ -100,16 +104,17 @@ describe("notification-dispatcher", () => {
     assert.deepEqual(extractMentions("no mentions here"), []);
   });
 
-  test("suppresses email when push succeeds", async () => {
+  test("defers email by 5 min when a fresh push succeeds (no immediate email, unread fallback scheduled)", async () => {
     const { supabase, updates } = makeMockSupabase({
       outbox: [{
         id: "ob-1", notification_id: "n-1", user_id: "u-1", notification_type: "message",
         conversation_id: "c-1", push_status: "pending", push_sent_count: 0,
-        email_status: "pending", email_eligible_at: "2027-01-01T00:00:00Z",
+        email_status: "pending", email_eligible_at: "2027-01-01T00:02:00Z",
       }],
       notifications: {
         "n-1": { id: "n-1", user_id: "u-1", type: "message", title: "Nico", body: "yo", data: { conversation_id: "c-1" }, read_at: null, created_at: "2027-01-01T00:00:00Z" },
       },
+      latestPushSubUpdatedAt: "2027-01-01T00:00:00Z",
       email: "ada@example.com",
     });
 
@@ -119,46 +124,135 @@ describe("notification-dispatcher", () => {
       supabaseUrl: "https://example.supabase.co",
       sendPush: async () => ({ sent: 1, total: 1 }),
       enqueueEmail: async (p: unknown) => { emails.push(p); },
-      now: new Date("2027-01-01T00:05:00Z"),
+      now: new Date("2027-01-01T00:00:10Z"),
     });
 
     assert.equal(stats.pushSent, 1);
-    assert.equal(stats.emailSuppressedByPush, 1);
+    assert.equal(stats.emailDeferredAfterPush, 1);
     assert.equal(stats.emailEnqueued, 0);
     assert.equal(emails.length, 0);
-    assert.equal(updates.some((u) => u.patch.email_status === "suppressed_by_push"), true);
+    assert.equal(updates.some((u) => u.patch.email_status === "pending" && u.patch.email_eligible_at === "2027-01-01T00:05:10.000Z"), true);
   });
 
-  test("falls back to email with unsubscribe link when user has no push subscription", async () => {
+  test("sends fallback email after 5 min if user still has not read after push", async () => {
+    const { supabase } = makeMockSupabase({
+      outbox: [{
+        id: "ob-1b", notification_id: "n-1b", user_id: "u-1", notification_type: "message",
+        conversation_id: "c-1", push_status: "sent", push_sent_count: 1,
+        email_status: "pending", email_eligible_at: "2027-01-01T00:05:00Z",
+      }],
+      notifications: {
+        "n-1b": { id: "n-1b", user_id: "u-1", type: "message", title: "Nico", body: "yo", data: { conversation_id: "c-1" }, read_at: null, created_at: "2027-01-01T00:00:00Z" },
+      },
+      participants: { "c-1": { is_muted: false, last_read_at: "2026-12-30T00:00:00Z" } },
+      email: "ada@example.com",
+    });
+
+    const emails: unknown[] = [];
+    const stats = await dispatchNotificationOutbox({
+      supabase,
+      supabaseUrl: "https://example.supabase.co",
+      sendPush: async () => ({ sent: 1, total: 1 }),
+      enqueueEmail: async (p: unknown) => { emails.push(p); },
+      now: new Date("2027-01-01T00:06:00Z"),
+    });
+
+    assert.equal(stats.emailEnqueued, 1);
+    assert.equal(emails.length, 1);
+  });
+
+  test("sends immediate email fallback when push token is stale (>14 days old) and user is offline", async () => {
+    const { supabase } = makeMockSupabase({
+      outbox: [{
+        id: "ob-stale", notification_id: "n-stale", user_id: "u-1", notification_type: "message",
+        conversation_id: "c-1", push_status: "pending", push_sent_count: 0,
+        email_status: "pending", email_eligible_at: "2027-01-01T00:02:00Z",
+      }],
+      notifications: {
+        "n-stale": { id: "n-stale", user_id: "u-1", type: "message", title: "Cadre", body: "ping", data: { conversation_id: "c-1" }, read_at: null, created_at: "2027-01-01T00:00:00Z" },
+      },
+      participants: { "c-1": { is_muted: false, last_read_at: "2026-11-29T00:00:00Z" } },
+      latestPushSubUpdatedAt: "2026-12-01T03:00:00Z",
+      email: "ada@example.com",
+    });
+
+    const emails: unknown[] = [];
+    const stats = await dispatchNotificationOutbox({
+      supabase,
+      supabaseUrl: "https://example.supabase.co",
+      sendPush: async () => ({ sent: 1, total: 1 }),
+      enqueueEmail: async (p: unknown) => { emails.push(p); },
+      now: new Date("2027-01-01T00:00:05Z"),
+    });
+
+    assert.equal(stats.pushSent, 1);
+    assert.equal(stats.emailDeferredAfterPush, 0);
+    assert.equal(stats.emailEnqueued, 1);
+    assert.equal(emails.length, 1);
+  });
+
+  test("bypasses 2-min grace window and flushes email immediately when user is offline with no push token", async () => {
     const { supabase } = makeMockSupabase({
       outbox: [{
         id: "ob-2", notification_id: "n-2", user_id: "u-1", notification_type: "message",
         conversation_id: "c-1", push_status: "pending", push_sent_count: 0,
-        email_status: "pending", email_eligible_at: "2027-01-01T00:00:00Z",
+        email_status: "pending", email_eligible_at: "2027-01-01T00:02:00Z",
       }],
       notifications: {
         "n-2": { id: "n-2", user_id: "u-1", type: "message", title: "Nico", body: "Hey Ada", data: { conversation_id: "c-1" }, read_at: null, created_at: "2027-01-01T00:00:00Z" },
       },
+      participants: { "c-1": { is_muted: false, last_read_at: "2026-12-30T03:00:00Z" } },
       email: "ada@example.com",
     });
 
     const emails: Record<string, unknown>[] = [];
+    let flushed = 0;
     const stats = await dispatchNotificationOutbox({
       supabase,
       supabaseUrl: "https://example.supabase.co",
       sendPush: async () => ({ sent: 0, total: 0 }),
       enqueueEmail: async (p: Record<string, unknown>) => { emails.push(p); },
-      now: new Date("2027-01-01T00:05:00Z"),
+      flushEmailQueue: async () => { flushed += 1; },
+      now: new Date("2027-01-01T00:00:02Z"),
     });
 
     assert.equal(stats.pushNoSub, 1);
     assert.equal(stats.emailEnqueued, 1);
+    assert.equal(flushed, 1);
     assert.equal(emails.length, 1);
     const payload = emails[0];
     assert.equal(payload.to, "ada@example.com");
     assert.equal(payload.idempotency_key, "notif-n-2");
     assert.match(String((payload.headers as Record<string, string>)["List-Unsubscribe"]), /handle-email-unsubscribe\?token=/);
     assert.match(String(payload.html), /Unsubscribe from notification emails/);
+  });
+
+  test("keeps 2-min grace window when user was recently active in that chat (<5 min ago)", async () => {
+    const { supabase } = makeMockSupabase({
+      outbox: [{
+        id: "ob-active", notification_id: "n-active", user_id: "u-1", notification_type: "message",
+        conversation_id: "c-1", push_status: "pending", push_sent_count: 0,
+        email_status: "pending", email_eligible_at: "2027-01-01T00:02:00Z",
+      }],
+      notifications: {
+        "n-active": { id: "n-active", user_id: "u-1", type: "message", title: "Nico", body: "Hey", data: { conversation_id: "c-1" }, read_at: null, created_at: "2027-01-01T00:00:00Z" },
+      },
+      participants: { "c-1": { is_muted: false, last_read_at: "2026-12-31T23:58:00Z" } },
+      email: "ada@example.com",
+    });
+
+    const emails: unknown[] = [];
+    const stats = await dispatchNotificationOutbox({
+      supabase,
+      supabaseUrl: "https://example.supabase.co",
+      sendPush: async () => ({ sent: 0, total: 0 }),
+      enqueueEmail: async (p: unknown) => { emails.push(p); },
+      now: new Date("2027-01-01T00:00:10Z"),
+    });
+
+    assert.equal(stats.pushNoSub, 1);
+    assert.equal(stats.emailEnqueued, 0);
+    assert.equal(emails.length, 0);
   });
 
   test("suppresses both push and email for muted conversations", async () => {
@@ -194,8 +288,8 @@ describe("notification-dispatcher", () => {
     const { supabase } = makeMockSupabase({
       outbox: [{
         id: "ob-4", notification_id: "n-4", user_id: "u-1", notification_type: "message",
-        conversation_id: "c-read", push_status: "no_subscription", push_sent_count: 0,
-        email_status: "pending", email_eligible_at: "2027-01-01T00:02:00Z",
+        conversation_id: "c-read", push_status: "sent", push_sent_count: 1,
+        email_status: "pending", email_eligible_at: "2027-01-01T00:05:00Z",
       }],
       notifications: {
         "n-4": { id: "n-4", user_id: "u-1", type: "message", title: "Nico", body: "hi", data: { conversation_id: "c-read" }, read_at: null, created_at: "2027-01-01T00:00:00Z" },
@@ -210,7 +304,7 @@ describe("notification-dispatcher", () => {
       supabaseUrl: "https://example.supabase.co",
       sendPush: async () => ({ sent: 0 }),
       enqueueEmail: async () => { emailed += 1; },
-      now: new Date("2027-01-01T00:05:00Z"),
+      now: new Date("2027-01-01T00:06:00Z"),
     });
 
     assert.equal(stats.emailSuppressedRead, 1);

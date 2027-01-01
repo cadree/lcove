@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jwtSubject, requestRole, requireUserOrService } from "../_shared/require-caller.ts";
 import { messageNoticePreview } from "../_shared/ether-card-preview.mjs";
+import { DEFAULT_EMAIL_FROM, runEmailQueue, sendWithResend } from "../_shared/email-queue-dispatch.mjs";
 import {
   dispatchNotificationOutbox,
   extractMentions,
@@ -187,6 +188,15 @@ serve(async (req) => {
             payload,
           });
           if (error) throw error;
+        },
+        flushEmailQueue: async () => {
+          const resendKey = Deno.env.get("RESEND_API_KEY");
+          if (!resendKey) return;
+          const emailFrom = Deno.env.get("EMAIL_FROM") || DEFAULT_EMAIL_FROM;
+          await runEmailQueue({
+            supabase,
+            sendEmail: (payload: Record<string, unknown>) => sendWithResend(resendKey, emailFrom, payload),
+          });
         },
       });
     }

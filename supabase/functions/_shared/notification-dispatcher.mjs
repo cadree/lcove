@@ -1,6 +1,10 @@
 // Unified, idempotent push-first / email-fallback notification dispatcher.
 // Pure ESM so both Deno edge functions and Node unit tests can import it.
 
+export const ACTIVE_CHAT_WINDOW_MINUTES = 5;
+export const PUSH_UNREAD_FALLBACK_MINUTES = 5;
+export const STALE_PUSH_TOKEN_DAYS = 14;
+
 export const PREF_COLUMN_BY_TYPE = {
   message: "messages_enabled",
   mention: "mentions_enabled",
@@ -222,6 +226,7 @@ export async function dispatchNotificationOutbox({
   supabaseUrl,
   sendPush,
   enqueueEmail,
+  flushEmailQueue = null,
   notificationIds = null,
   skipGraceWindow = false,
   batchSize = 25,
@@ -235,6 +240,7 @@ export async function dispatchNotificationOutbox({
     pushFailed: 0,
     emailEnqueued: 0,
     emailSuppressedByPush: 0,
+    emailDeferredAfterPush: 0,
     emailSuppressedRead: 0,
     emailSuppressedThrottled: 0,
     emailSuppressedMuted: 0,
@@ -326,6 +332,7 @@ export async function dispatchNotificationOutbox({
     let pushStatus = row.push_status;
     let emailStatus = row.email_status;
     let pushSentCount = row.push_sent_count || 0;
+    let pushDeferredEmail = row.push_status === "sent" && pushSentCount > 0;
 
     if (pushStatus === "pending") {
       if (!prefs.pushEnabled) {
@@ -351,21 +358,58 @@ export async function dispatchNotificationOutbox({
 
           if (sent > 0) {
             pushStatus = "sent";
-            emailStatus = "suppressed_by_push";
             stats.pushSent += 1;
-            stats.emailSuppressedByPush += 1;
-            await supabase
-              .from("notification_outbox")
-              .update({
-                push_status: pushStatus,
-                push_sent_count: sent,
-                push_attempted_at: nowIso,
-                email_status: emailStatus,
-                email_processed_at: nowIso,
-                updated_at: nowIso,
-              })
-              .eq("id", row.id);
-            continue;
+
+            // Check if the user's newest push token was refreshed recently.
+            // APNs returns 200 OK even for stale/silenced tokens, so we never
+            // permanently kill email at T=0: fresh tokens get a 5-min unread
+            // fallback check; stale tokens (>14d) fall back immediately.
+            let tokenIsFresh = true;
+            try {
+              const { data: latestSub } = await supabase
+                .from("push_subscriptions")
+                .select("updated_at")
+                .eq("user_id", row.user_id)
+                .order("updated_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+              if (latestSub?.updated_at) {
+                const ageMs = now.getTime() - new Date(latestSub.updated_at).getTime();
+                tokenIsFresh = ageMs <= STALE_PUSH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
+              }
+            } catch {
+              tokenIsFresh = true;
+            }
+
+            if (tokenIsFresh) {
+              const deferredAt = new Date(now.getTime() + PUSH_UNREAD_FALLBACK_MINUTES * 60 * 1000).toISOString();
+              row.email_eligible_at = deferredAt;
+              pushDeferredEmail = true;
+              stats.emailDeferredAfterPush += 1;
+              await supabase
+                .from("notification_outbox")
+                .update({
+                  push_status: pushStatus,
+                  push_sent_count: sent,
+                  push_attempted_at: nowIso,
+                  email_status: "pending",
+                  email_eligible_at: deferredAt,
+                  updated_at: nowIso,
+                })
+                .eq("id", row.id);
+              if (!skipGraceWindow) continue;
+            } else {
+              await supabase
+                .from("notification_outbox")
+                .update({
+                  push_status: pushStatus,
+                  push_sent_count: sent,
+                  push_attempted_at: nowIso,
+                  email_status: "pending",
+                  updated_at: nowIso,
+                })
+                .eq("id", row.id);
+            }
           } else {
             pushStatus = total === 0 ? "no_subscription" : "failed";
             if (total === 0) stats.pushNoSub += 1;
@@ -396,20 +440,18 @@ export async function dispatchNotificationOutbox({
       }
     }
 
-    // PHASE 2: EMAIL FALLBACK (only if push did NOT deliver)
+    // PHASE 2: EMAIL FALLBACK
+    // Runs immediately for offline users when push did not deliver (or token is stale),
+    // and after the 5-min unread check when a fresh push was sent.
     if (emailStatus !== "pending") continue;
-    if (pushSentCount > 0) {
-      await supabase
-        .from("notification_outbox")
-        .update({ email_status: "suppressed_by_push", email_processed_at: nowIso, updated_at: nowIso })
-        .eq("id", row.id);
-      stats.emailSuppressedByPush += 1;
-      continue;
-    }
 
     const eligibleAt = row.email_eligible_at ? new Date(row.email_eligible_at) : now;
-    if (!skipGraceWindow && eligibleAt > now) {
-      // Wait for grace window to pass so read-in-app users don't get emailed
+    const isRecentlyActiveInChat = Boolean(
+      participant?.last_read_at &&
+      now.getTime() - new Date(participant.last_read_at).getTime() <= ACTIVE_CHAT_WINDOW_MINUTES * 60 * 1000,
+    );
+    const shouldWaitForGrace = !skipGraceWindow && eligibleAt > now && (pushDeferredEmail || isRecentlyActiveInChat);
+    if (shouldWaitForGrace) {
       continue;
     }
 
@@ -544,6 +586,14 @@ export async function dispatchNotificationOutbox({
           updated_at: nowIso,
         })
         .eq("id", row.id);
+    }
+  }
+
+  if (stats.emailEnqueued > 0 && typeof flushEmailQueue === "function") {
+    try {
+      await flushEmailQueue();
+    } catch (err) {
+      console.error("Inline email queue flush failed", err);
     }
   }
 
