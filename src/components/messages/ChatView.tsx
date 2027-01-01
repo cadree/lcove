@@ -46,6 +46,9 @@ import {
   isGroupChatOrganizer as checkGroupChatOrganizer,
   summarizeGroupPlan,
 } from '@/lib/groupChatPlan';
+import { resolveRoleStyle, roleStyleMap } from '@/lib/groupChatRoleStyles';
+import { RolePill } from '@/components/messages/RolePill';
+import '@/components/messages/groupChatMotion.css';
 import { AddSubchatMembersDialog, NewTripSubchatDialog } from '@/components/travel/TripSubchatsPanel';
 import { TripInviteDialog } from '@/components/travel/TripInvitesPanel';
 import { tripChatActions } from '@/lib/tripChatActions';
@@ -187,6 +190,9 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     isRegularGroupChat && isSubgroup && (isGroupOrganizer || (!!user && conversation?.created_by === user.id));
   const canSetAnyRole = !!user && (conversation?.created_by === user.id || isTripOrganizer || isGroupOrganizer || isOwner);
   const myRole = conversation?.participants?.find((p) => p.user_id === user?.id)?.project_role_name || null;
+  const groupRoleStyles = roleStyleMap(isRegularGroupChat ? groupPlan.roleStyles : []);
+  // Approved roles in regular group chats (and their sub chats) get their role's look.
+  const styledRoles = isRegularGroupChat;
   const openMembers = (self: boolean) => {
     setEditMyRole(self);
     setMembersOpen(true);
@@ -398,41 +404,58 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
             <button
               type="button"
               data-testid="chat-my-role"
-              className="block max-w-full truncate text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
+              className="gc-press-soft block max-w-full truncate text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
               onClick={() => openMembers(true)}
             >
-              {isRegularGroupChat
-                ? groupChatRoleSubtitle({
+              {isRegularGroupChat ? (
+                myRole ? (
+                  <>
+                    Your role:{' '}
+                    <span
+                      data-role-look={resolveRoleStyle(myRole, groupRoleStyles)}
+                      className={`gc-role-text gc-role-text--${resolveRoleStyle(myRole, groupRoleStyles)}`}
+                    >
+                      {myRole}
+                    </span>
+                    {isGroupOrganizer && groupPlanSummary.pendingRoleRequests > 0
+                      ? ` · ${groupPlanSummary.pendingRoleRequests} pending`
+                      : ''}
+                  </>
+                ) : (
+                  groupChatRoleSubtitle({
                     myRole,
                     myPendingRole,
                     isOrganizer: isGroupOrganizer,
                     pendingCount: groupPlanSummary.pendingRoleRequests,
                   })
-                : myRole
-                  ? `Your role: ${myRole}`
-                  : 'Add your role'}
+                )
+              ) : myRole ? (
+                `Your role: ${myRole}`
+              ) : (
+                'Add your role'
+              )}
             </button>
           ) : null}
         </div>
 
         <div className="flex shrink-0 gap-1">
           {tripActions.canInviteToTrip && (
-            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Invite travelers" onClick={() => setTripInviteOpen(true)}>
+            <Button variant="ghost" size="icon" className="gc-press h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Invite travelers" onClick={() => setTripInviteOpen(true)}>
               <UserPlus className="w-5 h-5" />
             </Button>
           )}
           {tripActions.canAddToSubchat && (
-            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add to sub chat" onClick={() => setSubchatAddOpen(true)}>
+            <Button variant="ghost" size="icon" className="gc-press h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add to sub chat" onClick={() => setSubchatAddOpen(true)}>
               <UserPlus className="w-5 h-5" />
             </Button>
           )}
           {canAddGroupMembers && (
-            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add people" data-testid="group-add-people-btn" onClick={() => setGroupAddOpen(true)}>
+            <Button variant="ghost" size="icon" className="gc-press h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add people" data-testid="group-add-people-btn" onClick={() => setGroupAddOpen(true)}>
               <UserPlus className="w-5 h-5" />
             </Button>
           )}
           {canAddToGroupSubchat && (
-            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add to sub chat" onClick={() => setGroupSubchatAddOpen(true)}>
+            <Button variant="ghost" size="icon" className="gc-press h-9 w-9 shrink-0 text-muted-foreground hover:text-primary" aria-label="Add to sub chat" onClick={() => setGroupSubchatAddOpen(true)}>
               <UserPlus className="w-5 h-5" />
             </Button>
           )}
@@ -440,7 +463,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
             <Button
               variant={showGroupPlan ? 'secondary' : 'ghost'}
               size="icon"
-              className="relative h-9 w-9 shrink-0 text-muted-foreground hover:text-primary"
+              className="gc-press relative h-9 w-9 shrink-0 text-muted-foreground hover:text-primary"
               aria-label="Group plan"
               data-testid="group-plan-toggle"
               onClick={() => setShowGroupPlan((v) => !v)}
@@ -672,7 +695,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               type="button"
               size="sm"
               variant="outline"
-              className="mono-label h-8 rounded-full border-border px-3 text-[10px]"
+              className="gc-press mono-label h-8 rounded-full border-border px-3 text-[10px]"
               onClick={() => navigate(`/messages?chat=${conversation.parent_conversation_id}`)}
             >
               Main chat
@@ -684,7 +707,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               type="button"
               size="sm"
               variant={subgroup.id === conversationId ? 'default' : 'outline'}
-              className="mono-label h-8 rounded-full px-3 text-[10px]"
+              className="gc-press mono-label h-8 rounded-full px-3 text-[10px]"
               onClick={() => navigate(`/messages?chat=${subgroup.id}`)}
             >
               {subgroup.name || 'Subgroup'}
@@ -809,9 +832,13 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                 </span>
                               )}
                               {senderRole && (
-                                <Badge variant="outline" className="mono-label min-h-4 border-border py-0.5 leading-tight text-[9px]">
-                                  {senderRole}
-                                </Badge>
+                                styledRoles ? (
+                                  <RolePill look={resolveRoleStyle(senderRole, groupRoleStyles)}>{senderRole}</RolePill>
+                                ) : (
+                                  <Badge variant="outline" className="mono-label min-h-4 border-border py-0.5 leading-tight text-[9px]">
+                                    {senderRole}
+                                  </Badge>
+                                )
                               )}
                               {selectingShare && (
                                 <input
@@ -934,7 +961,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                                   <div
                                     data-testid="message-bubble"
                                     {...(isParticipant ? longPress(msg.id) : {})}
-                                    className={`select-none [-webkit-touch-callout:none] px-4 py-3 ${
+                                    data-held={menuFor === msg.id ? 'true' : undefined}
+                                    className={`gc-hold select-none [-webkit-touch-callout:none] px-4 py-3 ${
                                       isOwn
                                         ? 'rounded-[18px] rounded-br-[6px] bg-gradient-to-br from-[#FFD6E8] to-[#FF9FC8] text-[#0A0A0A]'
                                         : 'file-panel rounded-[18px] rounded-bl-[6px] px-4 py-3 text-foreground'
@@ -1239,7 +1267,9 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           roleRequests={isRegularGroupChat ? groupPlan.roleRequests : []}
           onRequestRole={(title) => groupPlan.requestRole.mutate(title)}
           onCancelRoleRequest={(id) => groupPlan.cancelRoleRequest.mutate(id)}
-          onReviewRoleRequest={(requestId, approve) => groupPlan.reviewRoleRequest.mutate({ requestId, approve })}
+          onReviewRoleRequest={(requestId, approve, style) => groupPlan.reviewRoleRequest.mutate({ requestId, approve, style })}
+          roleStyles={groupRoleStyles}
+          onSetRoleStyle={(title, style) => groupPlan.setRoleStyle.mutate({ title, style })}
           onSetCoOrganizer={(userId, promote) => groupPlan.setCoOrganizer.mutate({ userId, promote })}
           busyAction={
             groupPlan.requestRole.isPending ||

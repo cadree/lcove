@@ -1,0 +1,112 @@
+/* Group chat role looks and press feedback. Scoped to gc- classes used by group chat UI. */
+
+.gc-role {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  padding: 1px 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  line-height: 1.35;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+.gc-role:active { transform: scale(0.94); filter: brightness(0.92); }
+
+/* Light mode (default) */
+.gc-role--neon-red {
+  color: #8f0d24;
+  background: #fff1f3;
+  border-color: #e11d48;
+  box-shadow: 0 0 0 1px rgba(225, 29, 72, 0.18), 0 0 6px rgba(225, 29, 72, 0.35);
+}
+.gc-role--purple { color: #ffffff; background: linear-gradient(135deg, #6d28d9, #9333ea); border-color: #6d28d9; }
+.gc-role--blue { color: #ffffff; background: linear-gradient(135deg, #1d4ed8, #0369a1); border-color: #1d4ed8; }
+.gc-role--teal { color: #ffffff; background: linear-gradient(135deg, #0f766e, #115e59); border-color: #0f766e; }
+.gc-role--amber { color: #ffffff; background: linear-gradient(135deg, #92400e, #b45309); border-color: #92400e; }
+.gc-role--organizer {
+  color: #5c3b00;
+  background: linear-gradient(135deg, #fff4d6, #f3d38a);
+  border-color: #b8860b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+.gc-role--co-organizer {
+  color: #1f2937;
+  background: linear-gradient(135deg, #f8fafc, #cbd5e1);
+  border-color: #64748b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+/* Dark mode */
+.dark .gc-role--neon-red {
+  color: #ffd6dc;
+  background: rgba(255, 45, 85, 0.16);
+  border-color: #ff4d6d;
+  box-shadow: 0 0 8px rgba(255, 45, 85, 0.6), 0 0 2px rgba(255, 120, 140, 0.9), inset 0 0 6px rgba(255, 45, 85, 0.25);
+}
+.dark .gc-role--purple { color: #ffffff; background: linear-gradient(135deg, #6d28d9, #9333ea); border-color: #a855f7; }
+.dark .gc-role--blue { color: #ffffff; background: linear-gradient(135deg, #1e40af, #0369a1); border-color: #38bdf8; }
+.dark .gc-role--teal { color: #ecfeff; background: linear-gradient(135deg, #115e59, #0f766e); border-color: #2dd4bf; }
+.dark .gc-role--amber { color: #fffbeb; background: linear-gradient(135deg, #92400e, #b45309); border-color: #f59e0b; }
+.dark .gc-role--organizer {
+  color: #ffe9b0;
+  background: linear-gradient(135deg, rgba(184, 134, 11, 0.28), rgba(120, 80, 0, 0.35));
+  border-color: #d4a937;
+  box-shadow: 0 0 6px rgba(212, 169, 55, 0.35);
+}
+.dark .gc-role--co-organizer {
+  color: #e5e7eb;
+  background: linear-gradient(135deg, rgba(148, 163, 184, 0.28), rgba(71, 85, 105, 0.4));
+  border-color: #94a3b8;
+}
+
+/* Header role line: colored text instead of a pill, same palette per role. */
+.gc-role-text { font-weight: 600; }
+.gc-role-text--neon-red { color: #b3122f; text-shadow: 0 0 6px rgba(225, 29, 72, 0.35); }
+.gc-role-text--purple { color: #6d28d9; }
+.gc-role-text--blue { color: #1d4ed8; }
+.gc-role-text--teal { color: #0f766e; }
+.gc-role-text--amber { color: #92400e; }
+.dark .gc-role-text--neon-red { color: #ff8a9c; text-shadow: 0 0 8px rgba(255, 45, 85, 0.75); }
+.dark .gc-role-text--purple { color: #d8b4fe; }
+.dark .gc-role-text--blue { color: #93c5fd; }
+.dark .gc-role-text--teal { color: #5eead4; }
+.dark .gc-role-text--amber { color: #fcd34d; }
+
+/* Press feedback: quick scale + slight darken while held. */
+.gc-press {
+  transition: transform 140ms ease, filter 140ms ease, background-color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.gc-press:active:not(:disabled) { transform: scale(0.95); filter: brightness(0.9); }
+.gc-press-soft:active:not(:disabled) { transform: scale(0.985); filter: brightness(0.94); }
+
+/* Tap pop for toggles (tabs, checks, chips): plays when the element becomes active/checked. */
+@keyframes gc-pop {
+  0% { transform: scale(0.92); }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+.gc-pop-on { animation: gc-pop 180ms ease-out; }
+
+/* Long-press on a message bubble: while held, settle slightly smaller and darker;
+   once the hold completes (menu open) keep a subtle lifted state. */
+.gc-hold { transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease; }
+.gc-hold:active { transform: scale(0.98); filter: brightness(0.93); }
+.gc-hold[data-held="true"] {
+  transform: scale(0.975);
+  filter: brightness(0.9);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gc-role, .gc-press, .gc-hold { transition: none; }
+  .gc-role:active, .gc-press:active:not(:disabled), .gc-press-soft:active:not(:disabled), .gc-hold:active { transform: none; }
+  .gc-pop-on { animation: none; }
+  .gc-hold[data-held="true"] { transform: none; }
+}

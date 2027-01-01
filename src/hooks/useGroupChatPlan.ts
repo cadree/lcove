@@ -12,6 +12,7 @@ import type {
   GroupChatSubchat,
   GroupClaimStatus,
 } from "@/lib/groupChatPlan";
+import type { GroupChatRoleStyleRow, RoleStyle } from "@/lib/groupChatRoleStyles";
 
 interface UntypedResult<T = unknown> {
   data: T | null;
@@ -42,6 +43,7 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
   const boardKey = ["group-chat-board", rootConversationId];
   const rolesKey = ["group-chat-role-requests", rootConversationId];
   const subchatsKey = ["group-chat-subchats", rootConversationId];
+  const stylesKey = ["group-chat-role-styles", rootConversationId];
 
   const detailsQuery = useQuery({
     queryKey: detailsKey,
@@ -98,6 +100,36 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
       });
       return rows ?? [];
     },
+  });
+
+  const stylesQuery = useQuery({
+    queryKey: stylesKey,
+    enabled: active,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await db
+        .from("group_chat_role_styles")
+        .select("conversation_id, role_key, style")
+        .eq("conversation_id", rootConversationId!)
+        .order("role_key", { ascending: true });
+      if (error) throw error;
+      return (data as unknown as GroupChatRoleStyleRow[]) ?? [];
+    },
+  });
+
+  const setRoleStyle = useMutation({
+    mutationFn: async ({ title, style }: { title: string; style: RoleStyle }) => {
+      if (!rootConversationId) throw new Error("Missing group chat");
+      return callRpc<string | null>("group_chat_set_role_style", {
+        p_conversation: rootConversationId,
+        p_title: title,
+        p_style: style,
+      });
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: stylesKey });
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   const saveDetails = useMutation({
@@ -237,14 +269,16 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
   });
 
   const reviewRoleRequest = useMutation({
-    mutationFn: async ({ requestId, approve }: { requestId: string; approve: boolean }) =>
+    mutationFn: async ({ requestId, approve, style }: { requestId: string; approve: boolean; style?: RoleStyle | null }) =>
       callRpc<string>("group_chat_review_role_request", {
         p_request_id: requestId,
         p_approve: approve,
+        ...(style ? { p_style: style } : {}),
       }),
     onSuccess: async (_, vars) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: rolesKey }),
+        queryClient.invalidateQueries({ queryKey: stylesKey }),
         queryClient.invalidateQueries({ queryKey: ["conversations"] }),
       ]);
       toast.success(vars.approve ? "Role approved" : "Role request declined");
@@ -273,6 +307,8 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
     items: boardQuery.data ?? [],
     roleRequests: roleRequestsQuery.data ?? [],
     subchats: subchatsQuery.data ?? [],
+    roleStyles: stylesQuery.data ?? [],
+    setRoleStyle,
     isLoading: detailsQuery.isLoading || boardQuery.isLoading,
     saveDetails,
     addBoardItem,

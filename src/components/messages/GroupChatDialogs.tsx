@@ -123,7 +123,7 @@ export function AddGroupMembersDialog({
                     key={person.user_id}
                     type="button"
                     onClick={() => toggle(person.user_id)}
-                    className="flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-left hover:bg-muted/50"
+                    className="gc-press flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-left hover:bg-muted/50"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <Avatar className="h-8 w-8 shrink-0">
@@ -148,7 +148,7 @@ export function AddGroupMembersDialog({
           </div>
           <Button
             type="button"
-            className="min-h-11 w-full rounded-[14px]"
+            className="gc-press min-h-11 w-full rounded-[14px]"
             disabled={add.isPending || selected.length === 0}
             onClick={() => add.mutate()}
           >
@@ -263,7 +263,7 @@ export function NewGroupSubchatDialog({
               </label>
             ))}
           </div>
-          <Button type="submit" className="min-h-11 w-full rounded-[14px]" disabled={create.isPending}>
+          <Button type="submit" className="gc-press min-h-11 w-full rounded-[14px]" disabled={create.isPending}>
             {create.isPending ? "Creating..." : "Create sub chat"}
           </Button>
         </form>
@@ -359,7 +359,7 @@ export function AddGroupSubchatMembersDialog({
                 </label>
               ))}
             </div>
-            <Button type="submit" className="min-h-11 w-full rounded-[14px]" disabled={add.isPending}>
+            <Button type="submit" className="gc-press min-h-11 w-full rounded-[14px]" disabled={add.isPending}>
               {add.isPending ? "Adding..." : "Add to sub chat"}
             </Button>
           </form>

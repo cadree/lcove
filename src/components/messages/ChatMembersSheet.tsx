@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { callRpc } from '@/lib/rpc';
 import { CHAT_ROLE_MAX, canEditChatRole, normalizeChatRole, sortChatMembers, subchatRemoval } from '@/lib/chatRoles';
 import type { GroupChatRoleRequest } from '@/lib/groupChatPlan';
+import { fallbackRoleStyle, resolveRoleStyle, roleKey, type RoleStyle } from '@/lib/groupChatRoleStyles';
+import { RolePill, RoleStylePicker } from '@/components/messages/RolePill';
 
 interface Member {
   user_id: string;
@@ -44,6 +46,8 @@ export function ChatMembersSheet({
   onRequestRole,
   onCancelRoleRequest,
   onReviewRoleRequest,
+  roleStyles,
+  onSetRoleStyle,
   onSetCoOrganizer,
   busyAction = false,
 }: {
@@ -73,7 +77,11 @@ export function ChatMembersSheet({
   roleRequests?: GroupChatRoleRequest[];
   onRequestRole?: (title: string) => void;
   onCancelRoleRequest?: (requestId: string) => void;
-  onReviewRoleRequest?: (requestId: string, approve: boolean) => void;
+  onReviewRoleRequest?: (requestId: string, approve: boolean, style?: RoleStyle | null) => void;
+  /** Regular group chats: stored style per normalized role title. */
+  roleStyles?: Map<string, RoleStyle>;
+  /** Organizer changes the look of an approved role. */
+  onSetRoleStyle?: (title: string, style: RoleStyle) => void;
   onSetCoOrganizer?: (userId: string, promote: boolean) => void;
   busyAction?: boolean;
 }) {
@@ -82,6 +90,12 @@ export function ChatMembersSheet({
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [removing, setRemoving] = useState<string | null>(null);
+  /** Style picked per pending request before approving. */
+  const [approveStyle, setApproveStyle] = useState<Record<string, RoleStyle>>({});
+  /** Approved role whose look the organizer is changing. */
+  const [stylingRole, setStylingRole] = useState<string | null>(null);
+  const styled = requireRoleApproval;
+  const lookFor = (title: string) => resolveRoleStyle(title, roleStyles);
 
   const pendingRequests = roleRequests.filter((r) => r.status === 'pending');
   const pendingByUser = new Map(pendingRequests.map((r) => [r.user_id, r]));
@@ -167,7 +181,7 @@ export function ChatMembersSheet({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 w-full rounded-full"
+            className="gc-press min-h-11 w-full rounded-full"
             onClick={() => {
               onOpenChange(false);
               onAddPeople();
@@ -196,14 +210,27 @@ export function ChatMembersSheet({
                     <p className="truncate text-sm font-medium text-foreground">{memberName(req.user_id)}</p>
                     <p className="text-xs text-muted-foreground">Requested: {req.role_title}</p>
                   </div>
+                  <div className="w-full">
+                    <RoleStylePicker
+                      idPrefix={req.id}
+                      value={approveStyle[req.id] ?? roleStyles?.get(roleKey(req.role_title)) ?? fallbackRoleStyle(req.role_title)}
+                      onChange={(style) => setApproveStyle((cur) => ({ ...cur, [req.id]: style }))}
+                    />
+                  </div>
                   <div className="flex shrink-0 gap-1.5">
                     <Button
                       type="button"
                       size="sm"
                       disabled={busyAction}
                       data-testid={`approve-role-${req.user_id}`}
-                      className="h-8 rounded-full px-3 text-xs"
-                      onClick={() => onReviewRoleRequest?.(req.id, true)}
+                      className="gc-press h-8 rounded-full px-3 text-xs"
+                      onClick={() =>
+                          onReviewRoleRequest?.(
+                            req.id,
+                            true,
+                            approveStyle[req.id] ?? roleStyles?.get(roleKey(req.role_title)) ?? fallbackRoleStyle(req.role_title),
+                          )
+                        }
                     >
                       Approve
                     </Button>
@@ -213,7 +240,7 @@ export function ChatMembersSheet({
                       variant="ghost"
                       disabled={busyAction}
                       data-testid={`decline-role-${req.user_id}`}
-                      className="h-8 rounded-full px-2.5 text-xs"
+                      className="gc-press h-8 rounded-full px-2.5 text-xs"
                       onClick={() => onReviewRoleRequest?.(req.id, false)}
                     >
                       Decline
@@ -265,21 +292,45 @@ export function ChatMembersSheet({
                         {mine ? `${name} (you)` : name}
                       </span>
                       {memberIsCreator && (
-                        <Badge variant="secondary" className="mono-label min-h-4 py-0.5 leading-tight text-[9px]">
-                          Organizer
-                        </Badge>
+                        styled ? (
+                          <RolePill look="organizer">Organizer</RolePill>
+                        ) : (
+                          <Badge variant="secondary" className="mono-label min-h-4 py-0.5 leading-tight text-[9px]">
+                            Organizer
+                          </Badge>
+                        )
                       )}
                       {memberIsCoOrg && (
-                        <Badge variant="secondary" className="mono-label min-h-4 py-0.5 leading-tight text-[9px]">
-                          Co-organizer
-                        </Badge>
+                        styled ? (
+                          <RolePill look="co-organizer">Co-organizer</RolePill>
+                        ) : (
+                          <Badge variant="secondary" className="mono-label min-h-4 py-0.5 leading-tight text-[9px]">
+                            Co-organizer
+                          </Badge>
+                        )
                       )}
                     </span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
                       {m.project_role_name ? (
-                        <Badge variant="outline" className="mono-label min-h-4 border-border py-0.5 leading-tight text-[9px]">
-                          {m.project_role_name}
-                        </Badge>
+                        styled ? (
+                          boss ? (
+                            <button
+                              type="button"
+                              className="gc-press rounded-full"
+                              aria-label={`Change the look of ${m.project_role_name}`}
+                              data-testid={`style-role-${m.user_id}`}
+                              onClick={() => setStylingRole((cur) => (cur === m.user_id ? null : m.user_id))}
+                            >
+                              <RolePill look={lookFor(m.project_role_name)}>{m.project_role_name}</RolePill>
+                            </button>
+                          ) : (
+                            <RolePill look={lookFor(m.project_role_name)}>{m.project_role_name}</RolePill>
+                          )
+                        ) : (
+                          <Badge variant="outline" className="mono-label min-h-4 border-border py-0.5 leading-tight text-[9px]">
+                            {m.project_role_name}
+                          </Badge>
+                        )
                       ) : !pendingReq ? (
                         <span className="block text-xs text-muted-foreground">No role yet</span>
                       ) : null}
@@ -306,6 +357,19 @@ export function ChatMembersSheet({
                     </Button>
                   )}
                 </div>
+
+                {styled && boss && m.project_role_name && stylingRole === m.user_id && (
+                  <div className="mt-2 pl-12">
+                    <RoleStylePicker
+                      idPrefix={`member-${m.user_id}`}
+                      value={lookFor(m.project_role_name)}
+                      onChange={(style) => {
+                        onSetRoleStyle?.(m.project_role_name!, style);
+                        setStylingRole(null);
+                      }}
+                    />
+                  </div>
+                )}
 
                 {/* Cancel own pending role request */}
                 {requireRoleApproval && mine && !boss && pendingReq && editing !== m.user_id && (

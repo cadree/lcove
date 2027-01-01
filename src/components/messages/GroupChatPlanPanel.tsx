@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { PhotoViewer } from "@/components/messages/PhotoViewer";
+import "@/components/messages/groupChatMotion.css";
 import {
   buildLocationMapUrl,
   type GroupChatBoardItem,
@@ -132,7 +133,7 @@ export function GroupChatPlanPanel({
               type="button"
               size="sm"
               variant="secondary"
-              className="h-7 rounded-full px-2.5 text-[11px]"
+              className="gc-press h-7 rounded-full px-2.5 text-[11px]"
               onClick={onOpenRoles}
             >
               {pendingRoleCount} role {pendingRoleCount === 1 ? "request" : "requests"}
@@ -142,7 +143,7 @@ export function GroupChatPlanPanel({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground"
+            className="gc-press h-8 w-8 text-muted-foreground"
             aria-label="Close group plan"
             onClick={onClose}
           >
@@ -161,7 +162,7 @@ export function GroupChatPlanPanel({
               type="button"
               data-testid={`plan-tab-${t.id}`}
               onClick={() => setTab(t.id)}
-              className={`shrink-0 touch-manipulation rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`gc-press shrink-0 touch-manipulation rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${active ? "gc-pop-on " : ""}${
                 active
                   ? "bg-primary text-primary-foreground"
                   : "border border-border bg-background/60 text-muted-foreground hover:text-foreground"
@@ -234,7 +235,7 @@ export function GroupChatPlanPanel({
                   maxLength={140}
                   className="h-10 min-w-0 flex-1 text-sm"
                 />
-                <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[12px] border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted">
+                <label className="gc-press inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[12px] border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted">
                   <ImagePlus className="h-4 w-4" />
                   <span>{uploadingPhoto ? "Adding..." : "Add image"}</span>
                   <input
@@ -278,7 +279,7 @@ export function GroupChatPlanPanel({
                           disabled={!canEdit || busy}
                           aria-label={item.done ? `Mark ${item.title} not done` : `Mark ${item.title} done`}
                           onClick={() => onUpdateItem(item.id, { done: !item.done })}
-                          className={`mt-0.5 flex h-5 w-5 shrink-0 touch-manipulation items-center justify-center rounded border ${
+                          className={`gc-press mt-0.5 flex h-5 w-5 shrink-0 touch-manipulation items-center justify-center rounded border ${item.done ? "gc-pop-on " : ""}${
                             item.done
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-muted-foreground/50 bg-background"
@@ -311,7 +312,7 @@ export function GroupChatPlanPanel({
                                 size="sm"
                                 variant="ghost"
                                 disabled={busy}
-                                className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                                className="gc-press h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
                                 onClick={() =>
                                   onUpdateItem(item.id, {
                                     claimed_by: me || null,
@@ -329,7 +330,7 @@ export function GroupChatPlanPanel({
                                   size="sm"
                                   variant="default"
                                   disabled={busy}
-                                  className="h-6 px-2 text-[11px]"
+                                  className="gc-press h-6 px-2 text-[11px]"
                                   onClick={() =>
                                     onUpdateItem(item.id, {
                                       claimed_by: item.claimed_by,
@@ -344,7 +345,7 @@ export function GroupChatPlanPanel({
                                   size="sm"
                                   variant="ghost"
                                   disabled={busy}
-                                  className="h-6 px-2 text-[11px]"
+                                  className="gc-press h-6 px-2 text-[11px]"
                                   onClick={() =>
                                     onUpdateItem(item.id, {
                                       claimed_by: null,
@@ -362,7 +363,7 @@ export function GroupChatPlanPanel({
                                 size="sm"
                                 variant="ghost"
                                 disabled={busy}
-                                className="h-6 px-2 text-[11px] text-muted-foreground"
+                                className="gc-press h-6 px-2 text-[11px] text-muted-foreground"
                                 onClick={() =>
                                   onUpdateItem(item.id, { claimed_by: null, claim_status: "none" })
                                 }
@@ -376,7 +377,7 @@ export function GroupChatPlanPanel({
                                 size="sm"
                                 variant="ghost"
                                 disabled={busy}
-                                className="h-6 px-2 text-[11px] text-muted-foreground"
+                                className="gc-press h-6 px-2 text-[11px] text-muted-foreground"
                                 onClick={() =>
                                   onUpdateItem(item.id, { claimed_by: null, claim_status: "none" })
                                 }
@@ -427,7 +428,7 @@ export function GroupChatPlanPanel({
                   size="sm"
                   disabled={busy || !taskTitle.trim()}
                   data-testid="checklist-add-btn"
-                  className="h-10 shrink-0 rounded-[12px] px-3"
+                  className="gc-press h-10 shrink-0 rounded-[12px] px-3"
                 >
                   <Plus className="mr-1 h-4 w-4" />
                   Add
@@ -495,7 +496,7 @@ export function GroupChatPlanPanel({
                 variant="outline"
                 size="sm"
                 data-testid="location-open-form-btn"
-                className="h-9 rounded-[12px]"
+                className="gc-press h-9 rounded-[12px]"
                 onClick={() => setAddingLocation(true)}
               >
                 <Plus className="mr-1.5 h-4 w-4" />
@@ -550,7 +551,7 @@ export function GroupChatPlanPanel({
                     size="sm"
                     disabled={busy || !locTitle.trim()}
                     data-testid="location-save-btn"
-                    className="h-9 rounded-[12px]"
+                    className="gc-press h-9 rounded-[12px]"
                   >
                     Save location
                   </Button>
@@ -635,7 +636,7 @@ export function GroupChatPlanPanel({
                 size="sm"
                 disabled={savingDetails}
                 data-testid="details-save-btn"
-                className="h-9 rounded-[12px]"
+                className="gc-press h-9 rounded-[12px]"
               >
                 <CheckSquare className="mr-1.5 h-4 w-4" />
                 {savingDetails ? "Saving..." : "Save details"}
