@@ -217,7 +217,7 @@ export function AddContactDialog({
                     setShowUserSearch(true);
                   }}
                   onFocus={() => setShowUserSearch(true)}
-                  className="pl-9 bg-muted/30 border-border/50 max-sm:text-sm"
+                  className="pl-9 bg-muted/30 border-border/50 max-[360px]:placeholder:text-xs"
                 />
               </div>
 

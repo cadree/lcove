@@ -185,7 +185,7 @@ const Mall = () => {
                 placeholder="Search stores, products, services..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-12 h-12 text-lg max-sm:text-base bg-background/80 backdrop-blur-sm border-border/50"
+                className="pl-12 max-[360px]:pl-10 h-12 text-lg max-[360px]:placeholder:text-xs bg-background/80 backdrop-blur-sm border-border/50"
               />
             </div>
           </div>
