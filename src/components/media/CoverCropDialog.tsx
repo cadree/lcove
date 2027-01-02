@@ -12,13 +12,15 @@ interface Props {
   onCancel: () => void;
   onDone: (cover: Blob) => void | Promise<void>;
   busy?: boolean;
+  /** Show a circular guide for avatars. */
+  circular?: boolean;
 }
 
 /**
  * Frame a portfolio cover: drag to move, pinch or use the slider to zoom in
  * and out. Saves exactly the square the frame shows.
  */
-export function CoverCropDialog({ source, onCancel, onDone, busy = false }: Props) {
+export function CoverCropDialog({ source, onCancel, onDone, busy = false, circular = false }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -43,12 +45,13 @@ export function CoverCropDialog({ source, onCancel, onDone, busy = false }: Prop
   useEffect(() => {
     const el = frameRef.current;
     if (!el) return;
-    const measure = () => setFrame(el.getBoundingClientRect().width);
+    // offsetWidth ignores the dialog's opening zoom animation, which otherwise leaves gaps around the photo.
+    const measure = () => setFrame(circular ? el.offsetWidth : el.getBoundingClientRect().width);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [url]);
+  }, [url, circular]);
 
   useEffect(() => {
     if (!natural || !(frame > 0)) return;
@@ -135,9 +138,9 @@ export function CoverCropDialog({ source, onCancel, onDone, busy = false }: Prop
 
   return (
     <Dialog open={!!source} onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className={circular ? "w-[calc(100%-1.5rem)] sm:max-w-md" : "sm:max-w-md"}>
         <DialogHeader>
-          <DialogTitle className="font-display">Frame your cover</DialogTitle>
+          <DialogTitle className="font-display">{circular ? "Group photo" : "Frame your cover"}</DialogTitle>
           <DialogDescription>Drag to move. Pinch or use the slider to zoom in or out.</DialogDescription>
         </DialogHeader>
         <div
@@ -161,7 +164,7 @@ export function CoverCropDialog({ source, onCancel, onDone, busy = false }: Prop
               style={rect ? { width: rect.dw, height: rect.dh, maxWidth: "none", maxHeight: "none", transform: `translate3d(${rect.dx}px, ${rect.dy}px, 0)` } : { opacity: 0 }}
             />
           )}
-          <div className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-white/25" />
+          {circular ? <div className="pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: "0 0 0 999px rgba(0,0,0,0.55)", outline: "1px solid rgba(255,255,255,0.5)" }} /> : <div className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-white/25" />}
         </div>
         <div className="flex items-center gap-3">
           <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="Zoom out" disabled={!ready} onClick={() => nudge(-0.1)}>
@@ -183,7 +186,7 @@ export function CoverCropDialog({ source, onCancel, onDone, busy = false }: Prop
         </div>
         <DialogFooter className="gap-2">
           <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>Cancel</Button>
-          <Button type="button" onClick={save} disabled={!ready || busy}>{busy ? "Saving..." : "Use cover"}</Button>
+          <Button type="button" onClick={save} disabled={!ready || busy}>{busy ? "Saving..." : circular ? "Save photo" : "Use cover"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
