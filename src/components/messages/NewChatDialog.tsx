@@ -147,11 +147,11 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
         <div ref={setBodyEl} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
           {/* Keep both mode buttons fully visible; the results list takes the remaining space. */}
           <div className="flex shrink-0 flex-col gap-2">
-            <div className="flex shrink-0 flex-row gap-2">
+            <div className="flex shrink-0 flex-row gap-2 max-[360px]:gap-1">
             <Button
               variant={!isGroup ? 'default' : 'outline'}
               size="sm"
-              className="flex-1 !whitespace-nowrap px-2"
+              className="flex-1 !whitespace-nowrap px-2 max-[360px]:flex-auto max-[360px]:px-1 max-[360px]:tracking-normal"
               onClick={() => {
                 setIsGroup(false);
                 if (selectedUsers.length > 1) {
@@ -164,7 +164,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
             <Button
               variant={isGroup ? 'default' : 'outline'}
               size="sm"
-              className="flex-1 gap-2 !whitespace-nowrap px-2"
+              className="flex-1 gap-2 !whitespace-nowrap px-2 max-[360px]:flex-auto max-[360px]:gap-1 max-[360px]:px-1 max-[360px]:tracking-normal"
               onClick={() => setIsGroup(true)}
             >
               <Users className="w-4 h-4" />
