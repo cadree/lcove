@@ -11,7 +11,6 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { OnlineIndicator } from '@/components/ui/online-indicator';
-import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -98,7 +97,8 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
       setIsGroup(false);
     } catch (error) {
       console.error('Failed to create conversation:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to start conversation');
+      const message = error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' ? error.message : '';
+      setValidation(message || 'Failed to start conversation. Please try again.');
     }
   };
 
@@ -111,9 +111,9 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-          {/* Mode chrome can shrink first in a short keyboard viewport so the results stay tappable. */}
-          <div className="flex min-h-0 shrink flex-col gap-2 overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+          {/* Keep both mode buttons fully visible; the results list takes the remaining space. */}
+          <div className="flex shrink-0 flex-col gap-2">
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
             <Button
               variant={!isGroup ? 'default' : 'outline'}
@@ -163,7 +163,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
 
           {/* Selected Users */}
           {selectedUsers.length > 0 && (
-            <div className="flex min-h-0 shrink flex-wrap gap-2 overflow-y-auto">
+            <div className="flex max-h-20 shrink-0 flex-wrap gap-2 overflow-y-auto">
               {selectedUsers.map(userId => {
                 const selectedUser = users.find(u => u.user_id === userId);
                 return (

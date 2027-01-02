@@ -5,6 +5,7 @@ import {
   requestRole,
   requireUserOrService,
 } from "../_shared/require-caller.ts";
+import { DEFAULT_EMAIL_FROM, runEmailQueue, sendWithResend } from "../_shared/email-queue-dispatch.mjs";
 import { dispatchNotificationOutbox } from "../_shared/notification-dispatcher.mjs";
 
 const corsHeaders = {
@@ -60,6 +61,15 @@ serve(async (req) => {
           payload,
         });
         if (error) throw error;
+      },
+      flushEmailQueue: async () => {
+        const resendKey = Deno.env.get("RESEND_API_KEY");
+        if (!resendKey) return;
+        const emailFrom = Deno.env.get("EMAIL_FROM") || DEFAULT_EMAIL_FROM;
+        await runEmailQueue({
+          supabase,
+          sendEmail: (payload: Record<string, unknown>) => sendWithResend(resendKey, emailFrom, payload),
+        });
       },
     });
 
