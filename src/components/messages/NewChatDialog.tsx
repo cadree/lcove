@@ -116,6 +116,9 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
       const search = searchRef.current;
       const list = listRef.current;
       if (!search || !list) return;
+      // Keep the mode buttons intact on full-height screens; move them only for a short keyboard viewport.
+      const visibleHeight = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
+      if (visibleHeight > 500 && !document.documentElement.hasAttribute("data-keyboard-open")) return;
       const bodyBox = body.getBoundingClientRect();
       const need = Math.min(list.getBoundingClientRect().height, 136);
       const listBottom = list.getBoundingClientRect().top + need;
