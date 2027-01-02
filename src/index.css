@@ -1993,7 +1993,8 @@ html.ether-webview-inset {
   padding-bottom: 0;
 }
 /* The inset WebView already starts below the status bar. Don't add that inset again. */
-html.ether-webview-inset header.safe-header,
+/* div.safe-header (Today, Store, Pipeline, folder view) was missed by the header-only selector. */
+html.ether-webview-inset .safe-header,
 html.ether-webview-inset .add-contact-header.safe-header {
   padding-top: 1rem !important;
 }

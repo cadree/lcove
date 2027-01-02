@@ -224,7 +224,7 @@ const PipelinePage = () => {
     <PageLayout>
       <div className="min-h-screen bg-background">
         {/* Header */}
-        <div className="safe-header sticky top-0 z-40 bg-background/95 backdrop-blur-sm border-b border-border/50">
+        <div className="pt-4 sticky top-0 z-40 bg-background/95 backdrop-blur-sm border-b border-border/50">
           <div className="flex flex-wrap items-center gap-2 px-4 py-3">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <BackButton className="shrink-0" />

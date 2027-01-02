@@ -59,23 +59,28 @@ export function KeyboardAvoider() {
       second = window.setTimeout(reveal, delay + 350);
     };
 
+    const setFlag = (name: string, on: boolean) => {
+      if (on) root.setAttribute(name, "");
+      else root.removeAttribute(name);
+    };
+
     const update = () => {
       if (!nativeKeyboard) fullHeight = window.innerHeight;
       const live = window.visualViewport ?? viewport;
       inset = nativeKeyboard || (live ? webKeyboardInset(window.innerHeight, live.height, live.offsetTop) : 0);
       root.style.setProperty("--keyboard-inset", `${inset}px`);
-      root.toggleAttribute("data-keyboard-open", inset > 0);
+      setFlag("data-keyboard-open", inset > 0);
       const focused = document.activeElement;
       // Even before a field becomes hidden, the last form controls need enough
       // scroll room. Dialogs/sheets manage their own keyboard-safe height.
-      root.toggleAttribute("data-keyboard-pad", inset > 0 && isTextEntry(focused) && !focused.closest('[role="dialog"]'));
+      setFlag("data-keyboard-pad", inset > 0 && isTextEntry(focused) && !focused.closest('[role="dialog"]'));
       schedule(inset > 0 ? 280 : 0);
     };
 
     const onFocus = (event: FocusEvent) => {
       const focused = event.target as Element;
       if (!isTextEntry(focused)) return;
-      root.toggleAttribute("data-keyboard-pad", inset > 0 && !focused.closest('[role="dialog"]'));
+      setFlag("data-keyboard-pad", inset > 0 && !focused.closest('[role="dialog"]'));
       schedule(320);
     };
 
