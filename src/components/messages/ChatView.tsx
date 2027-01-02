@@ -411,7 +411,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h3 className="truncate font-body text-[15px] font-bold text-foreground">{getConversationName()}</h3>
+            <h3 className="line-clamp-2 break-words font-body text-[15px] font-bold leading-tight text-foreground">{getConversationName()}</h3>
             {isProjectChat && (
               <Badge variant="secondary" className="text-xs">Project</Badge>
             )}
@@ -440,7 +440,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
             <button
               type="button"
               data-testid="chat-my-role"
-              className="gc-press-soft block max-w-full truncate text-left text-xs text-muted-foreground underline-offset-2 hover:underline"
+              className="gc-press-soft block max-w-full line-clamp-2 break-words text-left text-xs leading-tight text-muted-foreground underline-offset-2 hover:underline"
               onClick={() => openMembers(true)}
             >
               {isRegularGroupChat ? (

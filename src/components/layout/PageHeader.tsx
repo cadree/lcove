@@ -36,7 +36,7 @@ export const PageHeader = ({
         {showBack && <BackButton label="Go back" className="shrink-0" />}
         <div className="min-w-0 flex-1">
           <p className="kicker">// {eyebrow || "Archive"}</p>
-          <div className="mt-1 flex items-center gap-2 min-w-0">
+          <div className="mt-1 flex flex-wrap items-center gap-2 min-w-0">
             {icon && (
               <span
                 className="squircle-icon shrink-0 [&_svg]:!h-[18px] [&_svg]:!w-[18px] [&_svg]:!text-current"
@@ -46,7 +46,7 @@ export const PageHeader = ({
                 {icon}
               </span>
             )}
-            <h1 className="ether-title min-w-0 break-words text-xl leading-tight [overflow-wrap:anywhere] sm:text-[34px]">{title}</h1>
+            <h1 className="ether-title min-w-0 break-words text-xl leading-tight [overflow-wrap:break-word] sm:text-[34px]">{title}</h1>
           </div>
         </div>
         {showMore && <MoreMenuButton />}

@@ -90,7 +90,7 @@ export function PipelineSelector({ currentPipeline, onPipelineChange }: Pipeline
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-auto min-w-0 max-w-[8.5rem] gap-1 px-1 font-display text-lg font-semibold sm:max-w-[16rem] sm:text-xl">
+          <Button variant="ghost" className="h-auto min-w-0 max-w-[12rem] gap-1 px-1 font-display text-lg font-semibold sm:max-w-[16rem] sm:text-xl">
             <span className="truncate">{currentPipeline?.name || "Pipeline"}</span>
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </Button>

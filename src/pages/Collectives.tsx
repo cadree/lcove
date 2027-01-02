@@ -72,11 +72,11 @@ export default function Collectives() {
         >
           <Card className="mb-6 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border-primary/20">
             <CardContent className="p-6">
-              <div className="flex items-start gap-4">
+              <div className="flex flex-wrap items-start gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-primary/20 flex items-center justify-center shrink-0">
                   <Users className="w-6 h-6 text-primary" />
                 </div>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <h2 className="text-xl font-display font-medium mb-1">
                     Build Your Creative Tribe
                   </h2>
@@ -84,7 +84,7 @@ export default function Collectives() {
                     Create and join collectives—sub-communities of creators who share
                     your passions. Collaborate, share, and grow together.
                   </p>
-                  <Button onClick={handleCreateClick}>
+                  <Button onClick={handleCreateClick} className="max-w-full !whitespace-nowrap">
                     <Plus className="h-4 w-4 mr-2" />
                     Create Collective
                   </Button>

@@ -57,7 +57,7 @@ const DialogContent = React.forwardRef<
   <DialogPortal>
     <DialogOverlay />
     <div className={cn(
-      "fixed inset-0 z-50 flex overflow-hidden",
+      "ether-overlay-frame fixed inset-0 z-50 flex overflow-hidden",
       fullscreen ? "items-stretch justify-stretch p-0 pointer-events-auto" : "items-center justify-center p-4",
     )} style={{ top: "var(--overlay-top, 0px)", height: "var(--overlay-height, 100dvh)", bottom: "auto" }}>
       <DialogPrimitive.Content

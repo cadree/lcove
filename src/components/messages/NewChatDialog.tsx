@@ -102,7 +102,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
     }
   };
 
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -110,7 +110,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
   // at least two people rows stay in view, letting the mode buttons scroll away.
   useEffect(() => {
     if (!open) return;
-    const body = bodyRef.current;
+    const body = bodyEl;
     if (!body) return;
     const fit = () => {
       const search = searchRef.current;
@@ -133,7 +133,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
       ro.disconnect();
       window.visualViewport?.removeEventListener("resize", fit);
     };
-  }, [open, isGroup, selectedUsers.length]);
+  }, [open, bodyEl, isGroup, selectedUsers.length]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -144,7 +144,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
           </DialogTitle>
         </DialogHeader>
 
-        <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+        <div ref={setBodyEl} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
           {/* Keep both mode buttons fully visible; the results list takes the remaining space. */}
           <div className="flex shrink-0 flex-col gap-2">
             <div className="flex shrink-0 flex-row gap-2">

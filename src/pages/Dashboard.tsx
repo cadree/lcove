@@ -62,7 +62,7 @@ export default function Dashboard() {
         className="sticky top-0 z-50 backdrop-blur-xl bg-background/95 border-b border-border/30"
         style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 0px)" }}
       >
-        <div className="flex items-center justify-between px-4 h-14">
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2">
           <div className="flex items-center gap-3">
             <BackButton label="Back" className="h-11 w-11" />
             <div>
