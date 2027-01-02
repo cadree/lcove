@@ -139,7 +139,7 @@ export function CoverCropDialog({ source, onCancel, onDone, busy = false, circul
     <Dialog open={!!source} onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
       <DialogContent className={circular ? "w-[calc(100%-1.5rem)] sm:max-w-md" : "sm:max-w-md"}>
         <DialogHeader>
-          <DialogTitle className="font-display">{circular ? "Frame your group photo" : "Frame your cover"}</DialogTitle>
+          <DialogTitle className="font-display">{circular ? "Group photo" : "Frame your cover"}</DialogTitle>
           <DialogDescription>Drag to move. Pinch or use the slider to zoom in or out.</DialogDescription>
         </DialogHeader>
         <div
