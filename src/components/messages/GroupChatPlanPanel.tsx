@@ -246,17 +246,16 @@ export function GroupChatPlanPanel({
         <div className="flex items-center gap-2.5 min-w-0">
           <LCIcon className="w-4 h-4 text-primary shrink-0" />
           <span className="font-semibold text-sm text-foreground truncate">Group Command Center</span>
-          {countdownText && (
-            <Badge variant="outline" className="text-[10px] shrink-0">
+          {isOrganizer && pendingRoleCount > 0 ? (
+            <Badge variant="secondary" className="text-[10px] px-1.5 shrink-0">
+              {pendingRoleCount} pending
+            </Badge>
+          ) : countdownText ? (
+            <Badge variant="outline" className="text-[10px] px-1.5 shrink-0">
               <Clock className="w-3 h-3 mr-1" />
               {countdownText}
             </Badge>
-          )}
-          {isOrganizer && pendingRoleCount > 0 && (
-            <Badge variant="secondary" className="text-[10px] shrink-0">
-              {pendingRoleCount} pending
-            </Badge>
-          )}
+          ) : null}
         </div>
         {expanded ? (
           <ChevronUp className="w-4 h-4 text-muted-foreground shrink-0" />
