@@ -218,7 +218,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
 
           {/* Helper text for group */}
           {isGroup && selectedUsers.length < 2 && (
-            <p className="shrink-0 text-xs text-muted-foreground">
+            <p className="new-chat-hint shrink-0 text-xs text-muted-foreground">
               Select at least 2 people to create a group chat
             </p>
           )}

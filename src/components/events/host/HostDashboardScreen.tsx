@@ -34,7 +34,7 @@ export function HostDashboardScreen({
   onCreate: () => void;
 }) {
   return (
-    <div className="min-h-screen bg-background px-4 pb-28 pt-6">
+    <div className="min-h-screen bg-background px-4 pb-44 pt-6">
       <label className="text-xs text-muted-foreground" htmlFor="host-account">Hosting as</label>
       <select
         id="host-account"
