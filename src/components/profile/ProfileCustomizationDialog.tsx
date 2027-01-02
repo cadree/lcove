@@ -304,7 +304,7 @@ export const ProfileCustomizationDialog = ({ open, onOpenChange }: ProfileCustom
             Cancel
           </Button>
           <Button
-            className="flex-1"
+            className="flex-1 !whitespace-nowrap max-sm:px-2"
             onClick={handleSave}
             disabled={!ready || saveCustomization.isPending || customizationLoading || layoutLoading}
           >
