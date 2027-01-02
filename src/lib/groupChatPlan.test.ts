@@ -128,3 +128,46 @@ describe("groupChatPlan", () => {
     );
   });
 });
+
+describe("groupChatPlan project-parity", () => {
+  it("countRoleFilledSlots counts filled role slots case-insensitively", async () => {
+  const { countRoleFilledSlots } = await import("./groupChatPlan.ts");
+  const participants = [
+    { user_id: "1", project_role_name: "Sound Designer" },
+    { user_id: "2", project_role_name: "sound designer" },
+    { user_id: "3", project_role_name: "Colorist" },
+    { user_id: "4", project_role_name: null },
+  ];
+  assert.equal(countRoleFilledSlots("Sound Designer", participants), 2);
+  assert.equal(countRoleFilledSlots("Colorist", participants), 1);
+  assert.equal(countRoleFilledSlots("Gaffer", participants), 0);
+});
+
+it("groupPlanProgressPercent computes checklist completion or null when empty", async () => {
+  const { groupPlanProgressPercent } = await import("./groupChatPlan.ts");
+  assert.equal(groupPlanProgressPercent([]), null);
+  const mk = (kind: "checklist" | "moodboard", done: boolean) => ({
+    id: "1", conversation_id: "c", kind, title: "x", detail: null, image_url: null, map_url: null,
+    done, claimed_by: null, claim_status: "none" as const, created_by: null, created_at: "", updated_at: "",
+  });
+  assert.equal(groupPlanProgressPercent([mk("moodboard", false)]), null);
+  assert.equal(groupPlanProgressPercent([mk("checklist", true), mk("checklist", false), mk("checklist", true)]), 67);
+});
+
+it("moodboard helpers parse YouTube IDs, hostnames, sizes, and item types", async () => {
+  const { getYouTubeId, hostnameFromUrl, formatFileSize, isImageFile, resolveMoodboardItemType } = await import("./groupChatPlan.ts");
+  assert.equal(getYouTubeId("https://youtu.be/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+  assert.equal(getYouTubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5"), "dQw4w9WgXcQ");
+  assert.equal(getYouTubeId("https://shotdeck.com/browse"), null);
+  assert.equal(hostnameFromUrl("https://www.shotdeck.com/browse"), "shotdeck.com");
+  assert.equal(formatFileSize(512), "512 B");
+  assert.equal(formatFileSize(24576), "24 KB");
+  assert.equal(formatFileSize(1572864), "1.5 MB");
+  assert.equal(isImageFile("frame.png", null), true);
+  assert.equal(isImageFile("callsheet.pdf", "application/pdf"), false);
+  assert.equal(resolveMoodboardItemType({ item_type: "link", link_url: "https://shotdeck.com", file_path: null, file_mime: null, file_name: null, image_url: null }), "link");
+  assert.equal(resolveMoodboardItemType({ item_type: "file", link_url: null, file_path: "u/group-board/c/a.pdf", file_mime: "application/pdf", file_name: "a.pdf", image_url: null }), "file");
+  assert.equal(resolveMoodboardItemType({ item_type: null, link_url: null, file_path: null, file_mime: null, file_name: null, image_url: "https://example.com/a.jpg" }), "image");
+});
+
+});
