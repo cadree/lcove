@@ -276,7 +276,6 @@ export function usePosts() {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       queryClient.invalidateQueries({ queryKey: ['profile-posts'] });
       refreshXp(queryClient);
-      toast.success('Post created!');
     },
     onError: (error, vars) => {
       if (vars.inlineError) return;

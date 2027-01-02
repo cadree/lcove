@@ -72,7 +72,6 @@ export function useCallSheets(projectId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['call-sheets', projectId] });
-      toast.success('Call sheet created');
     },
     onError: () => toast.error('Failed to create call sheet'),
   });

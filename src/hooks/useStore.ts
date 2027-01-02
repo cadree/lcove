@@ -405,7 +405,6 @@ export const useCreateStore = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-store'] });
-      toast.success('Store created successfully');
     },
     onError: (error) => {
       toast.error('Failed to create store: ' + error.message);

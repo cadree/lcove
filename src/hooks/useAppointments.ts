@@ -193,7 +193,6 @@ export function useCreateAppointment() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
-      toast.success('Appointment created');
     },
     onError: (error) => {
       toast.error('Failed to create appointment');
@@ -327,7 +326,6 @@ export function useCreateContact() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
-      toast.success('Contact created');
     },
     onError: (error) => {
       toast.error('Failed to create contact');
@@ -413,7 +411,6 @@ export function useCreateBookingPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['booking-pages'] });
-      toast.success('Booking page created');
     },
     onError: (error: unknown) => {
       if (errorCode(error) === '23505') {

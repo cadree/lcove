@@ -105,7 +105,6 @@ export function usePortfolioFolders(userId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio-folders', user?.id] });
-      toast.success('Folder created!');
     },
     onError: (error) => {
       console.error('Error creating folder:', error);

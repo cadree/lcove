@@ -93,7 +93,6 @@ export function useCreatePartner() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['partners'] });
-      toast.success('Partner profile created');
     },
     onError: () => {
       toast.error('Failed to create partner profile');

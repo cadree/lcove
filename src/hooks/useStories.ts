@@ -240,7 +240,6 @@ export function useStories() {
         }, { onConflict: 'story_id,user_id' });
     },
     onSuccess: () => {
-      toast.success('Reaction sent!');
     },
   });
 
