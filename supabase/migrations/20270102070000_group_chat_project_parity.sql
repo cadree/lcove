@@ -63,7 +63,7 @@ CREATE OR REPLACE FUNCTION public.guard_group_chat_role()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   me uuid := auth.uid();
-  clean text := regexp_replace(trim(COALESCE(NEW.role_name, '')), 's+', ' ', 'g');
+  clean text := regexp_replace(trim(COALESCE(NEW.role_name, '')), '\s+', ' ', 'g');
 BEGIN
   IF me IS NULL THEN
     RAISE EXCEPTION 'Sign in first' USING ERRCODE = '42501';
@@ -249,7 +249,7 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   me uuid := auth.uid();
   is_org boolean;
-  clean_title text := regexp_replace(trim(COALESCE(NEW.title, '')), 's+', ' ', 'g');
+  clean_title text := regexp_replace(trim(COALESCE(NEW.title, '')), '\s+', ' ', 'g');
 BEGIN
   IF length(clean_title) < 1 OR length(clean_title) > 160 THEN
     RAISE EXCEPTION 'Title must be between 1 and 160 characters' USING ERRCODE = '22023';
