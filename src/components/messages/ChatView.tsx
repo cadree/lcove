@@ -162,7 +162,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const [tripSubchatOpen, setTripSubchatOpen] = useState(false);
   const [tripInviteOpen, setTripInviteOpen] = useState(false);
   const [subchatAddOpen, setSubchatAddOpen] = useState(false);
-  const [showGroupPlan, setShowGroupPlan] = useState(false);
+  const [showGroupPlan, setShowGroupPlan] = useState(true);
   const [groupAddOpen, setGroupAddOpen] = useState(false);
   const [groupSubchatOpen, setGroupSubchatOpen] = useState(false);
   const [groupSubchatAddOpen, setGroupSubchatAddOpen] = useState(false);
@@ -192,7 +192,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   }, [conversationId]);
   const groupOrganizerIds = isRegularGroupChat ? groupChatOrganizerIds(groupRootChat) : [];
   const groupPlan = useGroupChatPlan(groupRootId, isRegularGroupChat);
-  const groupPlanSummary = summarizeGroupPlan(groupPlan.items, groupPlan.roleRequests, groupPlan.details);
+  const groupPlanSummary = summarizeGroupPlan(groupPlan.items, groupPlan.roleRequests, groupPlan.details, groupPlan.openRoles);
   const myPendingRole = isRegularGroupChat
     ? (groupPlan.roleRequests.find((r) => r.user_id === user?.id && r.status === 'pending')?.role_title ?? null)
     : null;
@@ -444,27 +444,38 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               onClick={() => openMembers(true)}
             >
               {isRegularGroupChat ? (
-                myRole ? (
-                  <>
-                    Your role:{' '}
-                    <span
-                      data-role-look={resolveRoleStyle(myRole, groupRoleStyles)}
-                      className={`gc-role-text gc-role-text--${resolveRoleStyle(myRole, groupRoleStyles)}`}
-                    >
-                      {myRole}
-                    </span>
-                    {isGroupOrganizer && groupPlanSummary.pendingRoleRequests > 0
-                      ? ` · ${groupPlanSummary.pendingRoleRequests} pending`
-                      : ''}
-                  </>
-                ) : (
-                  groupChatRoleSubtitle({
-                    myRole,
-                    myPendingRole,
-                    isOrganizer: isGroupOrganizer,
-                    pendingCount: groupPlanSummary.pendingRoleRequests,
-                  })
-                )
+                (() => {
+                  const participants = conversation?.participants || [];
+                  const onlineCount = participants.filter((p) => isOnline(p.user_id)).length;
+                  const onlineText = `${onlineCount} of ${participants.length} online`;
+                  return myRole ? (
+                    <>
+                      <span>{onlineText} · </span>
+                      <span
+                        data-testid="chat-header-approved-role"
+                        data-role-look={resolveRoleStyle(myRole, groupRoleStyles)}
+                        className={`gc-role-text gc-role-text--${resolveRoleStyle(myRole, groupRoleStyles)}`}
+                      >
+                        {myRole}
+                      </span>
+                      {isGroupOrganizer && groupPlanSummary.pendingRoleRequests > 0
+                        ? ` · ${groupPlanSummary.pendingRoleRequests} pending`
+                        : ''}
+                    </>
+                  ) : (
+                    <>
+                      <span>{onlineText} · </span>
+                      <span>
+                        {groupChatRoleSubtitle({
+                          myRole,
+                          myPendingRole,
+                          isOrganizer: isGroupOrganizer,
+                          pendingCount: groupPlanSummary.pendingRoleRequests,
+                        })}
+                      </span>
+                    </>
+                  );
+                })()
               ) : myRole ? (
                 `Your role: ${myRole}`
               ) : (
@@ -700,8 +711,8 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
 
       <ListeningStrip participantIds={conversation?.participants?.map((p) => p.user_id) ?? []} />
 
-      {/* Presence Bar for Project Chats */}
-      {isProjectChat && conversation?.participants && conversation.participants.length > 0 && (
+      {/* Presence Bar for Project & Standalone Group Chats */}
+      {(isProjectChat || isRegularGroupChat) && conversation?.participants && conversation.participants.length > 0 && (
         <div className="ether-project-panel flex items-center gap-1.5 px-4 py-2 border-b border-border/30 bg-card/20 overflow-x-auto">
           {conversation.participants.map(p => (
             <div key={p.user_id} className="relative shrink-0">
@@ -775,31 +786,59 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           You can read this sub chat as a group organizer.
         </p>
       )}
-      {showGroupPlan && isRegularGroupChat && (
-        <GroupChatPlanPanel
-          me={user?.id}
-          isOrganizer={isGroupOrganizer}
-          canEdit={isParticipant || isGroupOrganizer}
-          people={Object.fromEntries(
-            (groupRootChat?.participants || conversation?.participants || []).map((p) => [
-              p.user_id,
-              p.profile?.display_name || 'Member',
-            ]),
-          )}
-          details={groupPlan.details}
-          items={groupPlan.items}
-          pendingRoleCount={groupPlanSummary.pendingRoleRequests}
-          onOpenRoles={() => openMembers(false)}
-          onSaveDetails={(patch) => groupPlan.saveDetails.mutate(patch)}
-          savingDetails={groupPlan.saveDetails.isPending}
-          onAddBoardItem={(row) => groupPlan.addBoardItem.mutate(row)}
-          onUploadMoodboard={(file, caption) => groupPlan.uploadMoodboardPhoto.mutate({ file, caption })}
-          uploadingPhoto={groupPlan.uploadMoodboardPhoto.isPending}
-          onUpdateItem={(id, patch) => groupPlan.updateBoardItem.mutate({ id, patch })}
-          onDeleteItem={(id) => groupPlan.deleteBoardItem.mutate(id)}
-          busy={groupPlan.addBoardItem.isPending || groupPlan.updateBoardItem.isPending || groupPlan.deleteBoardItem.isPending}
-          onClose={() => setShowGroupPlan(false)}
-        />
+      {isRegularGroupChat && (
+        <div className="ether-project-panel">
+          <GroupChatPlanPanel
+            me={user?.id}
+            isOrganizer={isGroupOrganizer}
+            canEdit={isParticipant || isGroupOrganizer}
+            expanded={showGroupPlan}
+            onToggleExpanded={() => setShowGroupPlan((v) => !v)}
+            people={Object.fromEntries(
+              (groupRootChat?.participants || conversation?.participants || []).map((p) => [
+                p.user_id,
+                p.profile?.display_name || 'Member',
+              ]),
+            )}
+            participants={groupRootChat?.participants || conversation?.participants || []}
+            details={groupPlan.details}
+            items={groupPlan.items}
+            signedUrls={groupPlan.signedUrls}
+            openRoles={groupPlan.openRoles}
+            roleRequests={groupPlan.roleRequests}
+            roleStyles={groupRoleStyles}
+            pendingRoleCount={groupPlanSummary.pendingRoleRequests}
+            onOpenRoles={() => openMembers(false)}
+            onSaveDetails={(patch) => groupPlan.saveDetails.mutate(patch)}
+            savingDetails={groupPlan.saveDetails.isPending}
+            onAddBoardItem={(row) => groupPlan.addBoardItem.mutate(row)}
+            onUploadMoodboard={(file, caption, forceType) =>
+              groupPlan.uploadMoodboardAsset.mutate({ file, caption, forceType })
+            }
+            onAddMoodboardLink={(url, title) => groupPlan.addMoodboardLink.mutate({ url, title })}
+            uploadingPhoto={groupPlan.uploadMoodboardAsset.isPending}
+            onUpdateItem={(id, patch) => groupPlan.updateBoardItem.mutate({ id, patch })}
+            onDeleteItem={(id) => groupPlan.deleteBoardItem.mutate(id)}
+            onCreateRole={(input) => groupPlan.createRole.mutate(input)}
+            onDeleteRole={(roleId) => groupPlan.deleteRole.mutate(roleId)}
+            onApplyForRole={(roleId) => groupPlan.applyForRole.mutate(roleId)}
+            onCancelRoleRequest={(requestId) => groupPlan.cancelRoleRequest.mutate(requestId)}
+            onReviewRoleRequest={(requestId, approve, style) =>
+              groupPlan.reviewRoleRequest.mutate({ requestId, approve, style })
+            }
+            busy={
+              groupPlan.addBoardItem.isPending ||
+              groupPlan.updateBoardItem.isPending ||
+              groupPlan.deleteBoardItem.isPending ||
+              groupPlan.addMoodboardLink.isPending ||
+              groupPlan.createRole.isPending ||
+              groupPlan.deleteRole.isPending ||
+              groupPlan.applyForRole.isPending ||
+              groupPlan.cancelRoleRequest.isPending ||
+              groupPlan.reviewRoleRequest.isPending
+            }
+          />
+        </div>
       )}
 
       {isSubgroup && travelTripId && (
