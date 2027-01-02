@@ -5,7 +5,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { isQueryablePostId } from "@/lib/postId";
 import { recentLikers, savedIdSet, tallyComments, tallyPostLikes, type LikeTally } from "@/lib/feedEngagement";
 import { notifyPostLike } from "@/lib/notifications";
-import { toast } from "sonner";
 import { FeedEngagementContext, type FeedEngagementValue, type LikeTarget } from "@/hooks/feedEngagementContext";
 
 const CHUNK = 80;
@@ -159,12 +158,10 @@ export function FeedEngagementProvider({ postIds, children }: { postIds: string[
       if (saved.has(postId)) {
         const { error } = await supabase.from("saved_posts").delete().eq("post_id", postId).eq("user_id", user.id);
         if (error) throw error;
-        toast.success("Removed from saved");
         return;
       }
       const { error } = await supabase.from("saved_posts").insert({ post_id: postId, user_id: user.id });
       if (error) throw error;
-      toast.success("Saved");
     },
     onMutate: async (postId) => {
       await queryClient.cancelQueries({ queryKey: ["feed-saves"] });

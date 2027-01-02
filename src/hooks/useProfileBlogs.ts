@@ -115,7 +115,6 @@ export function useProfileBlogs(userId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-blogs', targetUserId] });
-      toast.success('Blog saved!');
     },
     onError: (error) => {
       toast.error(errorMessage(error, 'Failed to save blog'));
@@ -158,7 +157,6 @@ export function useProfileBlogs(userId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-blogs', targetUserId] });
-      toast.success('Blog updated!');
     },
     onError: () => {
       toast.error('Failed to update blog');
@@ -179,7 +177,6 @@ export function useProfileBlogs(userId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-blogs', targetUserId] });
-      toast.success('Blog deleted');
     },
     onError: () => {
       toast.error('Failed to delete blog');

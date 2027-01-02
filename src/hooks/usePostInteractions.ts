@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserBlocks } from '@/hooks/useUserBlocks';
-import { toast } from 'sonner';
 import { notifyPostComment, notifyPostLike } from '@/lib/notifications';
 import { isQueryablePostId } from '@/lib/postId';
 import { assertCleanText } from '@/lib/objectionableText';
@@ -194,7 +193,6 @@ export function usePostInteractions(postId: string, options?: { loadComments?: b
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['post-comments', postId] });
-      toast.success('Comment added');
     },
   });
 
@@ -213,7 +211,6 @@ export function usePostInteractions(postId: string, options?: { loadComments?: b
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['post-comments', postId] });
-      toast.success('Comment deleted');
     },
   });
 
@@ -236,7 +233,6 @@ export function usePostInteractions(postId: string, options?: { loadComments?: b
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['post-saved', postId, user?.id] });
-      toast.success(isSaved ? 'Removed from saved' : 'Saved');
     },
   });
 

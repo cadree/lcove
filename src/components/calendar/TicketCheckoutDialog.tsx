@@ -93,7 +93,6 @@ export function TicketCheckoutDialog({ eventId, eventTitle, open, onOpenChange }
       }
       if (error) throw error;
       if (data?.free && data?.url) {
-        toast.success("Registered!");
         window.location.href = data.url;
         return;
       }

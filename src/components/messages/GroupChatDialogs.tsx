@@ -75,7 +75,6 @@ export function AddGroupMembersDialog({
       setSelected([]);
       setSearch("");
       await queryClient.invalidateQueries({ queryKey: ["conversations"] });
-      toast.success(count === 1 ? "Added 1 person" : `Added ${count} people`);
       onOpenChange(false);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -307,7 +306,6 @@ export function AddGroupSubchatMembersDialog({
         queryClient.invalidateQueries({ queryKey: ["conversations"] }),
         queryClient.invalidateQueries({ queryKey: ["group-chat-subchats", parentConversationId] }),
       ]);
-      toast.success(count === 1 ? "Added 1 person" : `Added ${count} people`);
       onOpenChange(false);
     },
     onError: (e: Error) => toast.error(e.message),

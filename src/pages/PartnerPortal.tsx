@@ -120,7 +120,6 @@ export default function PartnerPortal() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-partnership'] });
       queryClient.invalidateQueries({ queryKey: ['brand-partnerships'] });
-      toast.success('Profile updated successfully!');
     },
     onError: (error: unknown) => {
       toast.error('Failed to update: ' + errorMessage(error));
@@ -244,7 +243,6 @@ export default function PartnerPortal() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-partnership'] });
       queryClient.invalidateQueries({ queryKey: ['brand-partnerships'] });
-      toast.success('Partnership removed successfully');
       navigate('/brand-partners');
     },
     onError: (error: unknown) => {

@@ -83,13 +83,6 @@ export function ContentReportsTab() {
         p_reason: report.reason,
         p_confirm: confirm ?? null,
       });
-      toast.success(
-        action === "dismiss" ? "Dismissed" :
-        action === "resolve" ? "Resolved" :
-        action === "hide" ? "Hidden" :
-        action === "hard_delete" ? "Permanently deleted" :
-        "Removed"
-      );
       refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update the report");

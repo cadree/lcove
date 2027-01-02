@@ -248,7 +248,6 @@ export function useConversations() {
     },
     onSuccess: (_, { muted }) => {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success(muted ? 'Conversation muted' : 'Conversation unmuted');
     },
   });
 
@@ -267,7 +266,6 @@ export function useConversations() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success('You left the group');
     },
     onError: () => {
       toast.error('Failed to leave group');
@@ -289,7 +287,6 @@ export function useConversations() {
         Array.isArray(old) ? old.filter((conversation) => conversation.id !== conversationId) : old,
       );
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success('Chat removed from your list');
     },
     onError: (error) => {
       toast.error('Failed to delete conversation', {

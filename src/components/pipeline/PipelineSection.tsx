@@ -21,7 +21,6 @@ export function PipelineSection() {
     try {
       await createItem({ stageId: createDialogStageId, name });
       setCreateDialogStageId(null);
-      toast.success("Contact added to pipeline");
     } catch (err) {
       toast.error("Failed to create contact");
     }

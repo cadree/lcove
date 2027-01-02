@@ -91,7 +91,6 @@ export function useCreateChecklistItem() {
     },
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['project-checklist', vars.project_id] });
-      toast.success('Item added to checklist');
     },
     onError: () => toast.error('Failed to add item'),
   });
@@ -125,7 +124,6 @@ export function useClaimChecklistItem() {
     },
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['project-checklist', vars.projectId] });
-      toast.success('You claimed this item');
     },
     onError: () => toast.error('Failed to claim item'),
   });
@@ -143,7 +141,6 @@ export function useCompleteChecklistItem() {
     },
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['project-checklist', vars.projectId] });
-      toast.success('Item completed');
     },
     onError: () => toast.error('Failed to complete item'),
   });
@@ -161,7 +158,6 @@ export function useDeleteChecklistItem() {
     },
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['project-checklist', vars.projectId] });
-      toast.success('Item removed');
     },
     onError: () => toast.error('Failed to remove item'),
   });

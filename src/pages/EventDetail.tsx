@@ -231,7 +231,6 @@ export default function EventDetail() {
     try {
       const { error } = await supabase.from("events").delete().eq("id", eventId);
       if (error) throw error;
-      toast.success("Event deleted");
       queryClient.invalidateQueries({ queryKey: ["dashboard-events"] });
       queryClient.invalidateQueries({ queryKey: ["events"] });
       navigate("/dashboard/events");
@@ -803,7 +802,6 @@ function AttendeesTab({ attendees, attendeeProfiles, isLoading, eventTitle }: At
       }));
       const { error: partErr } = await supabase.from("conversation_participants").insert(participants);
       if (partErr) throw partErr;
-      toast.success(`Group chat created with ${selectedRegisteredUserIds.length} attendees`);
       navigate(`/messages?conversation=${conv.id}`);
     } catch (err: unknown) {
       toast.error(errorMessage(err, "Failed to create group chat"));

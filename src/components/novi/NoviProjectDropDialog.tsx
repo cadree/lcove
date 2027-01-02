@@ -394,7 +394,6 @@ function ProjectDrop({ open, onOpenChange, navigateOnPosted = false }: Props) {
           toast.error("Your project was posted, but its attachments couldn't be saved. Add them from the project page.");
         }
       }
-      toast.success("Project posted");
       onOpenChange(false);
       if (navigateOnPosted) navigate("/projects?open=" + encodeURIComponent(project.id));
     } catch (e) {

@@ -157,7 +157,6 @@ export const useExclusiveTracks = (artistUserId?: string) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["exclusive-tracks", user?.id] });
-      toast.success("Track added!");
     },
     // The upload form shows the error with its own message.
   });
@@ -187,7 +186,6 @@ export const useExclusiveTracks = (artistUserId?: string) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["exclusive-tracks", user?.id] });
-      toast.success("Track updated!");
     },
     onError: (error) => toast.error(error instanceof Error && error.message ? error.message : "Failed to update track"),
   });
@@ -209,7 +207,6 @@ export const useExclusiveTracks = (artistUserId?: string) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["exclusive-tracks", user?.id] });
-      toast.success("Track deleted");
     },
     onError: () => toast.error("Failed to delete track"),
   });
@@ -304,7 +301,6 @@ export const useAccessRules = (artistUserId?: string) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["access-rules", user?.id] });
-      toast.success("Rule removed");
     },
     onError: () => toast.error("Failed to remove rule"),
   });

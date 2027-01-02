@@ -219,7 +219,6 @@ export const useProjects = (status?: string) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       queryClient.invalidateQueries({ queryKey: ['my-projects'] });
-      toast({ title: 'Cover image updated' });
     },
     onError: (error: unknown) => {
       toast({ title: 'Failed to update cover image', description: errorMessage(error), variant: 'destructive' });
@@ -367,7 +366,6 @@ export const useProjects = (status?: string) => {
     onSuccess: async (project) => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       queryClient.invalidateQueries({ queryKey: ['my-projects'] });
-      toast({ title: 'Project created successfully!' });
       
       // Award energy points for creating a project
       try {
@@ -415,7 +413,6 @@ export const useProjects = (status?: string) => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       queryClient.invalidateQueries({ queryKey: ['my-projects'] });
       queryClient.invalidateQueries({ queryKey: ['public-project'] });
-      toast({ title: 'Project updated successfully!' });
     },
     onError: (error: unknown) => {
       toast({ title: 'Failed to update project', description: errorMessage(error), variant: 'destructive' });
@@ -466,7 +463,6 @@ export const useProjects = (status?: string) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       queryClient.invalidateQueries({ queryKey: ['my-projects'] });
-      toast({ title: 'Project deleted successfully' });
     },
     onError: (error) => {
       console.error('Delete project error:', error);
@@ -685,7 +681,6 @@ export const useProjectApplications = (projectId?: string) => {
       queryClient.invalidateQueries({ queryKey: ['my-projects'] });
       queryClient.invalidateQueries({ queryKey: ['joined-projects'] });
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast({ title: status === 'accepted' ? 'Application accepted!' : 'Application rejected' });
       if (status === 'accepted') refreshXp(queryClient);
       
       // Award energy points to the applicant when their application is accepted

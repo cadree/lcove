@@ -46,7 +46,6 @@ export function ChatBackgroundDialog({ open, onOpenChange, api, isGroup }: ChatB
   const pickPreset = async (preset: ChatBackgroundPreset) => {
     try {
       await api.setPreset.mutateAsync({ preset, dim, blur });
-      toast.success('Chat background updated');
     } catch (e) {
       fail(e);
     }
@@ -56,7 +55,6 @@ export function ChatBackgroundDialog({ open, onOpenChange, api, isGroup }: ChatB
     if (!file) return;
     try {
       await api.setPhoto.mutateAsync({ file, dim, blur });
-      toast.success('Chat background updated');
     } catch (e) {
       fail(e);
     } finally {
@@ -67,7 +65,6 @@ export function ChatBackgroundDialog({ open, onOpenChange, api, isGroup }: ChatB
   const saveLook = async () => {
     try {
       await api.updateLook.mutateAsync({ dim, blur });
-      toast.success('Chat background updated');
     } catch (e) {
       fail(e);
     }
@@ -76,7 +73,6 @@ export function ChatBackgroundDialog({ open, onOpenChange, api, isGroup }: ChatB
   const reset = async (plain: boolean) => {
     try {
       await api.reset.mutateAsync({ plain });
-      toast.success(plain ? 'Chat background removed' : 'Back to the main chat background');
     } catch (e) {
       fail(e);
     }

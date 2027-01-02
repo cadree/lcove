@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { callRpc } from '@/lib/rpc';
-import { toast } from 'sonner';
 
 export function useUserBlocks() {
   const { user } = useAuth();
@@ -53,7 +52,6 @@ export function useUserBlocks() {
     },
     onSuccess: () => {
       invalidateBlockViews(queryClient);
-      toast.success('User blocked');
     },
   });
 
@@ -71,7 +69,6 @@ export function useUserBlocks() {
     },
     onSuccess: () => {
       invalidateBlockViews(queryClient);
-      toast.success('User unblocked');
     },
   });
 

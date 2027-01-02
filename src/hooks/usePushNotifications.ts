@@ -267,7 +267,6 @@ export const usePushNotifications = () => {
       }
 
       setState({ status: 'subscribed', error: null, isLoading: false });
-      toast.success('Push notifications enabled!');
       return true;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to enable notifications';
@@ -302,7 +301,6 @@ export const usePushNotifications = () => {
       }
 
       setState({ status: 'not_subscribed', error: null, isLoading: false });
-      toast.success('Push notifications disabled');
       return true;
     } catch (error) {
       console.error('Error unsubscribing:', error);

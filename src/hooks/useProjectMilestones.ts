@@ -64,7 +64,6 @@ export function useCreateMilestone() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['project-milestones', variables.project_id] });
-      toast({ title: 'Milestone created' });
     },
     onError: (error) => {
       toast({
@@ -113,7 +112,6 @@ export function useUpdateMilestoneStatus() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['project-milestones', variables.projectId] });
-      toast({ title: 'Milestone updated' });
     },
     onError: (error) => {
       toast({

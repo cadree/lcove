@@ -256,7 +256,6 @@ export const BoardCanvas = memo(function BoardCanvas({
           mediaType: isVideo ? 'video' : 'image',
         }, dropX, dropY);
 
-        toast.success(`${isVideo ? 'Video' : 'Image'} added to board`);
       } catch (error) {
         console.error('Upload error:', error);
         toast.error(errorMessage(error, `Failed to upload ${file.name}`));

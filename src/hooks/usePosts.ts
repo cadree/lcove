@@ -369,7 +369,6 @@ export function usePosts() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       queryClient.invalidateQueries({ queryKey: ['profile-posts'] });
-      toast.success('Post deleted');
     },
     onError: () => {
       toast.error('Failed to delete post');
@@ -418,7 +417,6 @@ export function usePosts() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       queryClient.invalidateQueries({ queryKey: ['profile-posts'] });
-      toast.success('Post updated');
     },
     onError: (error, vars) => {
       if (vars.inlineError) return;

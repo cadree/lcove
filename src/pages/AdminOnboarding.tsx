@@ -191,7 +191,6 @@ const AdminOnboarding: React.FC = () => {
       // Update local state
       setSelectedUser({ ...selectedUser, passions: editedPassions });
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-      toast.success('Passions updated successfully');
     } catch (error) {
       console.error('Error saving passions:', error);
       toast.error('Failed to save passions');

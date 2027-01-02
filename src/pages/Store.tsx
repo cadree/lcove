@@ -255,8 +255,7 @@ const Store = () => {
     setImporting(true);
     const result = await importStoreCatalog(store.id, url);
     setImportResult(result);
-    if (result.ok) toast.success(result.message);
-    else toast.error(result.message);
+    if (!result.ok) toast.error(result.message);
     await queryClient.invalidateQueries({ queryKey: ['my-store'] });
     await queryClient.invalidateQueries({ queryKey: ['store'] });
     await queryClient.invalidateQueries({ queryKey: ['store-items'] });

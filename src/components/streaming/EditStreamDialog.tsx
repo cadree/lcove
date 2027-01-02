@@ -144,7 +144,6 @@ export const EditStreamDialog: React.FC<EditStreamDialogProps> = ({
       
       if (error) throw error;
       
-      toast.success('Stream updated successfully');
       onClose();
     } catch (error) {
       console.error('Error saving stream:', error);

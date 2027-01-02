@@ -63,7 +63,6 @@ function OpenToSheet({ open, onOpenChange, userId, row }: { open: boolean; onOpe
   const save = useMutation({
     mutationFn: () => openToApi.save(picked, until || null),
     onSuccess: (saved) => {
-      toast.success(saved.tags.length ? "Saved. People can see what you're open to." : "Cleared");
       void cache.invalidateQueries({ queryKey: ["open-to", userId] });
       void cache.invalidateQueries({ queryKey: ["people-members"] });
       onOpenChange(false);

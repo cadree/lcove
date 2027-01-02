@@ -24,7 +24,6 @@ export async function shareLink(opts: ShareLinkOptions): Promise<void> {
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
       await navigator.share({ title, text, url });
-      if (!silentOnNative) toast.success('Shared!');
       return;
     } catch (err: unknown) {
       // User cancelled — do nothing, do not fall through to copy.

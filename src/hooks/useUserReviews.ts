@@ -82,7 +82,6 @@ export function useCreateReview() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['user-reviews', variables.reviewed_user_id] });
       queryClient.invalidateQueries({ queryKey: ['reputation', variables.reviewed_user_id] });
-      toast.success('Review submitted');
     },
     onError: (error: Error) => {
       if (error.message.includes('duplicate')) {
@@ -115,7 +114,6 @@ export function useUpdateReview() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['user-reviews', variables.reviewed_user_id] });
-      toast.success('Review updated');
     },
   });
 }
@@ -134,7 +132,6 @@ export function useDeleteReview() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['user-reviews', variables.reviewed_user_id] });
-      toast.success('Review deleted');
     },
   });
 }

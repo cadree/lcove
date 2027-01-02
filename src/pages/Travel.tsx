@@ -624,7 +624,6 @@ function TripDetail({ trip, onLeave }: { trip: Trip; onLeave: () => void }) {
     mutationFn: () => discovery.tripSetVisibility(trip.id, isPrivate ? "public" : "private"),
     onSuccess: async () => {
       await Promise.all(["trip", "trips"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
-      toast.success(isPrivate ? "Trip is public. People can ask to join." : "Trip is private. Only people you invite can join.");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -643,7 +642,6 @@ function TripDetail({ trip, onLeave }: { trip: Trip; onLeave: () => void }) {
         cache.invalidateQueries({ queryKey: ["conversations"] }),
       ]);
       if (variables.action === "leave") onLeave();
-      else toast.success("Trip updated");
     },
     onError: (e: Error) => toast.error(e.message),
   });

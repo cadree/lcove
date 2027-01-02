@@ -208,7 +208,6 @@ export function EditProfileDetailsDialog({
       queryClient.invalidateQueries({ queryKey: ['user-passions', user.id] });
       queryClient.invalidateQueries({ queryKey: ['user-creative-roles', user.id] });
 
-      toast.success('Profile updated!');
       onOpenChange(false);
     } catch (error) {
       console.error('Error saving profile details:', error);

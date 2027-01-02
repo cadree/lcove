@@ -71,7 +71,6 @@ export function CalendarFeedSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['calendar-feed'] });
-      toast.success('Calendar feed created!');
     },
     onError: (error) => {
       console.error('Error creating feed:', error);
@@ -101,7 +100,6 @@ export function CalendarFeedSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['calendar-feed'] });
-      toast.success('New feed URL generated!');
     },
     onError: (error) => {
       console.error('Error regenerating feed:', error);

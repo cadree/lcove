@@ -27,7 +27,6 @@ export function MessageRequests({ onOpenChat }: { onOpenChat: (conversationId: s
       await refresh();
       void cache.invalidateQueries({ queryKey: ["conversations"] });
       if (result.matched && result.conversation_id) onOpenChat(result.conversation_id);
-      else toast.success(`Connected with ${r.display_name || "them"}.`);
     },
     onError: (e: Error) => toast.error(e.message),
   });

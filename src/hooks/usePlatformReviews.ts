@@ -122,7 +122,6 @@ export function useUpdatePlatformReview() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['platform-reviews'] });
       queryClient.invalidateQueries({ queryKey: ['my-platform-review'] });
-      toast.success('Review updated!');
     },
     onError: () => {
       toast.error('Failed to update review');
@@ -146,7 +145,6 @@ export function useDeletePlatformReview() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['platform-reviews'] });
       queryClient.invalidateQueries({ queryKey: ['my-platform-review'] });
-      toast.success('Review deleted');
     },
     onError: () => {
       toast.error('Failed to delete review');

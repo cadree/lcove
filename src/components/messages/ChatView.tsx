@@ -555,7 +555,6 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                 <DropdownMenuItem 
                   onClick={() => {
                     toggleMute.mutate({ conversationId, muted: !isMuted });
-                    toast.success(isMuted ? 'Notifications unmuted' : 'Notifications muted');
                   }}
                 >
                   {isMuted ? 'Unmute notifications' : 'Mute notifications'}
@@ -651,7 +650,6 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           queryClient.invalidateQueries({ queryKey }),
                         ),
                       );
-                      toast.success('You left the sub chat');
                       onBack();
                     } catch (e) {
                       toast.error(e instanceof Error ? e.message : 'Could not leave sub chat');
@@ -673,7 +671,6 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           queryClient.invalidateQueries({ queryKey }),
                         ),
                       );
-                      toast.success('You left the sub chat');
                       onBack();
                     } catch (e) {
                       toast.error(e instanceof Error ? e.message : 'Could not leave sub chat');

@@ -84,7 +84,6 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
       if (isUnread) onRead(notification.id);
       await queryClient.invalidateQueries({ queryKey: ["notifications"] });
       if (accept) navigate(result.path ?? itemInvite.path);
-      else toast.success("Invite declined");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not answer that invite");
     } finally {
@@ -98,10 +97,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
       if (isUnread) onRead(notification.id);
       await queryClient.invalidateQueries({ queryKey: ["notifications"] });
       if (accept && result?.conversation_id) {
-        toast.success("Chat opened");
         navigate(`/messages?chat=${result.conversation_id}`);
-      } else {
-        toast.success(accept ? "Invite accepted" : "Invite declined");
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not answer that invite");

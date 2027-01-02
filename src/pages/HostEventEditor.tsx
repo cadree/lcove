@@ -251,7 +251,6 @@ export default function HostEventEditor() {
         await supabase.from("ticket_tiers").insert(tier);
       }
 
-      toast.success(editing ? "Event updated." : "Event saved.");
       navigate(`/dashboard/events/${id}`);
     } catch (error) {
       const detail = error as { code?: string; message?: string };

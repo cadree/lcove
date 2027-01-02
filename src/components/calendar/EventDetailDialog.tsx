@@ -249,7 +249,6 @@ export function EventDetailDialog({ eventId, open, onOpenChange }: EventDetailDi
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      toast.success('Ticket purchased with credits!');
       refetch();
     } catch (error) {
       console.error('Error using credits:', error);
@@ -337,14 +336,12 @@ export function EventDetailDialog({ eventId, open, onOpenChange }: EventDetailDi
     try {
       if (isEventInMyDay) {
         await removeByReference.mutateAsync({ eventId: event.id });
-        toast.success('Removed from My Day');
       } else {
         await addEventToMyDay.mutateAsync({
           eventId: event.id,
           title: event.title,
           dueAt: event.start_date,
         });
-        toast.success('Added to My Day!');
       }
     } catch (error) {
       toast.error('Failed to update My Day');

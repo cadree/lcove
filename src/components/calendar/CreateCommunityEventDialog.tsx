@@ -153,7 +153,7 @@ const TIMEZONES = [
         .getPublicUrl(filePath);
 
       setImageUrl(publicUrl);
-      toast.success('Image uploaded!', { id: toastId });
+      toast.dismiss(toastId);
     } catch (error: unknown) {
       console.error('Upload error:', error);
       toast.error(errorMessage(error, 'Failed to upload image'), { id: toastId });
@@ -246,7 +246,6 @@ const TIMEZONES = [
       status: 'published',
     }, {
       onSuccess: (created) => {
-        toast.success('Event created! Add a moodboard or finish.');
         setCreatedEventId(created?.id || null);
       }
     });

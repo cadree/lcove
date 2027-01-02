@@ -228,7 +228,6 @@ const Portfolios = () => {
       setShowCreateDialog(false);
       if (result && 'queued' in result) return;
       queryClient.invalidateQueries({ queryKey: ["community-portfolio-posts"] });
-      toast.success('Portfolio work shared!');
     },
     onError: (error, variables) => {
       if (variables.inlineError) return;

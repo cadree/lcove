@@ -81,7 +81,6 @@ export const ProjectAcceptedDialog: React.FC<ProjectAcceptedDialogProps> = ({
       event_reminders_enabled: enabled,
       application_updates_enabled: enabled,
     });
-    toast.success(enabled ? 'Reminders turned on' : 'Reminders turned off');
   };
 
   const hasTimeline = project?.timeline_start;

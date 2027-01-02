@@ -536,7 +536,6 @@ export const WebRTCStreamHost: React.FC<WebRTCStreamHostProps> = ({
       void queryClient.invalidateQueries({ queryKey: ["stream", streamId] });
 
       setIsStreaming(true);
-      toast({ title: "You are now live!" });
     } catch (err: unknown) {
       roomRef.current?.disconnect();
       roomRef.current = null;

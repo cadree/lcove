@@ -98,9 +98,6 @@ export function ContactGallerySection({ pipelineItemId }: ContactGallerySectionP
       setUploadingCount(0);
     }, 1500);
     
-    if (successCount > 0) {
-      toast.success(`${successCount} file(s) uploaded`);
-    }
     if (failCount > 0) {
       toast.error(failureMessage || `${failCount} file(s) failed`);
     }
@@ -111,7 +108,6 @@ export function ContactGallerySection({ pipelineItemId }: ContactGallerySectionP
     try {
       await updateNotes({ mediaId: selectedMedia.id, notes: editingNotes });
       setSelectedMedia({ ...selectedMedia, notes: editingNotes });
-      toast.success("Notes saved");
     } catch (error) {
       toast.error("Failed to save notes");
     }
@@ -121,7 +117,6 @@ export function ContactGallerySection({ pipelineItemId }: ContactGallerySectionP
     try {
       await deleteMedia(mediaId);
       setSelectedMedia(null);
-      toast.success("Media deleted");
     } catch (error) {
       toast.error("Failed to delete media");
     }

@@ -42,7 +42,6 @@ export function PipelineSelector({ currentPipeline, onPipelineChange }: Pipeline
       onPipelineChange(pipeline);
       setShowCreateDialog(false);
       setNewName("");
-      toast.success("Pipeline created");
     } catch (error) {
       toast.error("Failed to create pipeline");
     }
@@ -56,7 +55,6 @@ export function PipelineSelector({ currentPipeline, onPipelineChange }: Pipeline
       setShowEditDialog(false);
       setEditingPipeline(null);
       setEditName("");
-      toast.success("Pipeline renamed");
     } catch (error) {
       toast.error("Failed to rename pipeline");
     }
@@ -74,7 +72,6 @@ export function PipelineSelector({ currentPipeline, onPipelineChange }: Pipeline
         const remaining = pipelines.find(p => p.id !== pipeline.id);
         if (remaining) onPipelineChange(remaining);
       }
-      toast.success("Pipeline deleted");
     } catch (error) {
       toast.error("Failed to delete pipeline");
     }

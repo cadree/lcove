@@ -136,7 +136,6 @@ export const useProfileLayout = (userId?: string) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile-layout", user?.id] });
       queryClient.invalidateQueries({ queryKey: ["profile-customization", user?.id] });
-      toast.success("Layout saved!");
     },
     onError: () => {
       toast.error("Failed to save layout");

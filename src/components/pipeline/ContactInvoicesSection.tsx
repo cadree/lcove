@@ -91,7 +91,6 @@ export function ContactInvoicesSection({ pipelineItemId, contactEmail, contactPh
         ...newInvoice,
         attached_images: [...newInvoice.attached_images, urlData.publicUrl],
       });
-      toast.success("Image attached");
     } catch (error) {
       toast.error(errorMessage(error, "Failed to upload image"));
     }
@@ -141,7 +140,6 @@ export function ContactInvoicesSection({ pipelineItemId, contactEmail, contactPh
         currency: 'USD',
         due_date: '',
       });
-      toast.success("Invoice created");
     } catch (error) {
       toast.error("Failed to create invoice");
     }
@@ -195,7 +193,6 @@ export function ContactInvoicesSection({ pipelineItemId, contactEmail, contactPh
         invoiceId: invoice.id,
         updates: { status: 'paid', paid_at: new Date().toISOString() },
       });
-      toast.success("Invoice marked as paid");
     } catch (error) {
       toast.error("Failed to update invoice");
     }
@@ -204,7 +201,6 @@ export function ContactInvoicesSection({ pipelineItemId, contactEmail, contactPh
   const handleDelete = async (invoiceId: string) => {
     try {
       await deleteInvoice(invoiceId);
-      toast.success("Invoice deleted");
     } catch (error) {
       toast.error("Failed to delete invoice");
     }

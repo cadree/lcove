@@ -17,7 +17,6 @@ export function TripRequestsPanel({ tripId, organizer }: { tripId: string; organ
     mutationFn: ({ user, approve }: { user: string; approve: boolean }) => discovery.tripAnswer(tripId, user, approve),
     onSuccess: async (_, { approve }) => {
       await Promise.all(["trip-requests", "trip", "trips", "conversations"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
-      toast.success(approve ? "Approved. They're in the group chat now." : "Declined.");
     },
     onError: (e: Error) => toast.error(e.message),
   });

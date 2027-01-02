@@ -63,7 +63,7 @@ export function GroupInviteSheet({ open, onOpenChange, conversationId, chatName 
         await navigator.clipboard.writeText(inviteUrl(link.token));
         toast.success('Invite link created and copied');
       } catch {
-        toast.success('Invite link created');
+        // The invite link remains visible for manual copying.
       }
     },
     onError: (err: Error) => toast.error(err.message),
@@ -83,7 +83,7 @@ export function GroupInviteSheet({ open, onOpenChange, conversationId, chatName 
         await navigator.clipboard.writeText(inviteUrl(link.token));
         toast.success('New invite link copied');
       } catch {
-        toast.success('Invite link regenerated');
+        // The invite link remains visible for manual copying.
       }
     },
     onError: (err: Error) => toast.error(err.message),

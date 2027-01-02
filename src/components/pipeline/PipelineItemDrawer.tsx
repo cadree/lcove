@@ -99,7 +99,6 @@ export function PipelineItemDrawer({
         avatar_url: editAvatarUrl.trim() || null,
       });
       setIsEditing(false);
-      toast.success("Contact updated");
     } catch (error) {
       toast.error("Failed to update contact");
     } finally {
@@ -111,7 +110,6 @@ export function PipelineItemDrawer({
     setIsDeleting(true);
     try {
       await onDelete(item.id);
-      toast.success("Contact deleted");
     } catch (error) {
       toast.error("Failed to delete contact");
       setIsDeleting(false);
@@ -142,7 +140,6 @@ export function PipelineItemDrawer({
     if (newStageId === item.stage_id) return;
     try {
       await onMove(item.id, newStageId);
-      toast.success("Contact moved");
     } catch (error) {
       toast.error("Failed to move contact");
     }

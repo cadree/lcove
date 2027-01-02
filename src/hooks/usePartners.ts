@@ -116,7 +116,6 @@ export function useUpdatePartner() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['partners'] });
       queryClient.invalidateQueries({ queryKey: ['partner', variables.id] });
-      toast.success('Partner profile updated');
     },
   });
 }

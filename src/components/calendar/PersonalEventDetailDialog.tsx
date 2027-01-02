@@ -141,7 +141,6 @@ export function PersonalEventDetailDialog({
       if (!data || data.length === 0) throw new Error('That event did not save');
 
       queryClient.invalidateQueries({ queryKey: ['personal-calendar-items'] });
-      toast.success('Event updated');
       setIsEditing(false);
     } catch (error) {
       console.error('Error updating event:', error);

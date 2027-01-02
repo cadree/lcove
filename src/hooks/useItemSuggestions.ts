@@ -146,7 +146,6 @@ export function useReviewSuggestion() {
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['item-suggestions', vars.projectId] });
       queryClient.invalidateQueries({ queryKey: ['project-checklist', vars.projectId] });
-      toast.success('Suggestion reviewed');
     },
     onError: () => toast.error('Failed to review suggestion'),
   });

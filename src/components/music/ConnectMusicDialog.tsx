@@ -249,9 +249,7 @@ export const ConnectMusicDialog = ({ open, onOpenChange, defaultName }: ConnectM
 
       extractedUrlsRef.current.add(url);
 
-      if (appliedSomething) {
-        toast.success("Filled in from your link");
-      } else {
+      if (!appliedSomething) {
         setExtractError({
           index,
           message: "Link is valid but no extra info was found. Fill in the details manually.",
@@ -327,7 +325,6 @@ export const ConnectMusicDialog = ({ open, onOpenChange, defaultName }: ConnectM
       const { data: publicUrl } = supabase.storage.from("media").getPublicUrl(filePath);
       setArtistImage(publicUrl.publicUrl);
       userEditedRef.current.image = true;
-      toast.success("Artist image uploaded!");
     } catch (error) {
       console.error("Upload error:", error);
       toast.error(errorMessage(error, "Failed to upload image"));

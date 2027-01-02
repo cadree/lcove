@@ -165,7 +165,6 @@ const Today = () => {
 
       queryClient.invalidateQueries({ queryKey: ['my-day-tasks'] });
       queryClient.invalidateQueries({ queryKey: ['contact-tasks'] });
-      toast.success("Task completed!");
     } catch (err) {
       toast.error("Failed to complete task");
     } finally {
@@ -202,7 +201,6 @@ const Today = () => {
 
       queryClient.invalidateQueries({ queryKey: ['my-day-tasks'] });
       queryClient.invalidateQueries({ queryKey: ['contact-tasks', selectedContact] });
-      toast.success("Task added!");
       setShowAddTask(false);
       setSelectedContact("");
       setTaskTitle("");

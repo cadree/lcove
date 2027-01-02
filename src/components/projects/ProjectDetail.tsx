@@ -161,7 +161,6 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({ project, open, onC
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['project-client-status'] });
       queryClient.invalidateQueries({ queryKey: ['client-projects'] });
-      toast({ title: 'Client invitation accepted!' });
     },
   });
 

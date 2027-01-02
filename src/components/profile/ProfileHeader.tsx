@@ -138,7 +138,6 @@ export function ProfileHeader({
     try {
       const publicUrl = await uploadAvatar(userId, file);
       onAvatarUpdate(publicUrl);
-      toast.success('Profile picture updated!');
     } catch (error) {
       console.error('Avatar upload error:', error);
       toast.error(errorMessage(error, 'Failed to upload profile picture'));

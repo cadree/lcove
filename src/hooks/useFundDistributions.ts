@@ -131,7 +131,6 @@ export function useCreateDistribution() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['fund-distributions'] });
       queryClient.invalidateQueries({ queryKey: ['fund-stats'] });
-      toast.success('Distribution recorded successfully');
     },
     onError: (error) => {
       console.error('Error creating distribution:', error);
@@ -158,7 +157,6 @@ export function useUpdateDistribution() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['fund-distributions'] });
       queryClient.invalidateQueries({ queryKey: ['fund-stats'] });
-      toast.success('Distribution updated');
     },
     onError: (error) => {
       console.error('Error updating distribution:', error);
@@ -182,7 +180,6 @@ export function useDeleteDistribution() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['fund-distributions'] });
       queryClient.invalidateQueries({ queryKey: ['fund-stats'] });
-      toast.success('Distribution deleted');
     },
     onError: (error) => {
       console.error('Error deleting distribution:', error);

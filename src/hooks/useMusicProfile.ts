@@ -120,7 +120,6 @@ export const useMusicProfile = (userId?: string) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["music-profile", user?.id] });
-      toast.success("Music profile saved!");
     },
     onError: (error) => {
       const detail = error instanceof Error && error.message ? `: ${error.message}` : "";
@@ -156,7 +155,6 @@ export const useMusicProfile = (userId?: string) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["music-profile", user?.id] });
-      toast.success("Name saved");
     },
     onError: (error) => {
       const detail = error instanceof Error && error.message ? `: ${error.message}` : "";
@@ -175,7 +173,6 @@ export const useMusicProfile = (userId?: string) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["music-profile", user?.id] });
-      toast.success("Music profile removed");
     },
     onError: (error) => {
       toast.error("Failed to remove music profile");

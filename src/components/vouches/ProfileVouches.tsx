@@ -24,7 +24,6 @@ export function ProfileVouches({ userId, viewerId, isOwner }: { userId: string; 
   const remove = useMutation({
     mutationFn: (id: string) => vouchesApi.remove(id),
     onSuccess: () => {
-      toast.success("Vouch removed");
       void cache.invalidateQueries({ queryKey: ["profile-vouches", userId] });
       void cache.invalidateQueries({ queryKey: ["project-wrap-up"] });
     },

@@ -106,7 +106,6 @@ const ProjectCommandCenter = ({ project, isOwner }: ProjectCommandCenterProps) =
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['project-chat-data', project.id] });
       setEditingTimeline(false);
-      toast.success('Timeline updated');
     },
     onError: () => toast.error('Failed to update timeline'),
   });
