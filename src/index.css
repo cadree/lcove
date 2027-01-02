@@ -2180,3 +2180,25 @@ html.ether-webview-inset .add-contact-dialog {
   .new-chat-hint { display: none; }
   .ether-overlay-frame > [role="dialog"] { padding-left: 0.75rem; padding-right: 0.75rem; }
 }
+
+/* Add Contact on a very short keyboard viewport: compact the chrome so the focused field and submit both fit. */
+@container (max-height: 340px) {
+  .ether-overlay-frame > .add-contact-dialog > .add-contact-header {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem;
+  }
+  .ether-overlay-frame > .add-contact-dialog > .add-contact-header > p {
+    display: none;
+  }
+  .ether-overlay-frame > .add-contact-dialog > .add-contact-header > button {
+    top: 0.25rem;
+  }
+  .ether-overlay-frame > .add-contact-dialog > form > div:first-of-type {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .ether-overlay-frame > .add-contact-dialog > form > div:last-of-type {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}
