@@ -45,12 +45,13 @@ export function CoverCropDialog({ source, onCancel, onDone, busy = false, circul
   useEffect(() => {
     const el = frameRef.current;
     if (!el) return;
-    const measure = () => setFrame(el.getBoundingClientRect().width);
+    // offsetWidth ignores the dialog's opening zoom animation, which otherwise leaves gaps around the photo.
+    const measure = () => setFrame(circular ? el.offsetWidth : el.getBoundingClientRect().width);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [url]);
+  }, [url, circular]);
 
   useEffect(() => {
     if (!natural || !(frame > 0)) return;
