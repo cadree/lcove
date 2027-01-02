@@ -135,7 +135,6 @@ export default function EventsDashboard() {
         .single();
 
       if (error) throw error;
-      toast.success("Event duplicated!");
       navigate(`/dashboard/events/${data.id}`);
     } catch (error) {
       console.error('Duplicate error:', error);

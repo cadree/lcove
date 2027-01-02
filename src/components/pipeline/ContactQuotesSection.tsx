@@ -47,7 +47,6 @@ export function ContactQuotesSection({ pipelineItemId }: ContactQuotesSectionPro
       });
       setIsDialogOpen(false);
       setNewQuote({ title: '', description: '', amount: '', currency: 'USD' });
-      toast.success("Quote added");
     } catch (error) {
       toast.error("Failed to add quote");
     }
@@ -56,7 +55,6 @@ export function ContactQuotesSection({ pipelineItemId }: ContactQuotesSectionPro
   const handleStatusChange = async (quote: ContactQuote, status: ContactQuote['status']) => {
     try {
       await updateQuote({ quoteId: quote.id, updates: { status } });
-      toast.success(`Quote marked as ${status}`);
     } catch (error) {
       toast.error("Failed to update quote");
     }
@@ -65,7 +63,6 @@ export function ContactQuotesSection({ pipelineItemId }: ContactQuotesSectionPro
   const handleDelete = async (quoteId: string) => {
     try {
       await deleteQuote(quoteId);
-      toast.success("Quote deleted");
     } catch (error) {
       toast.error("Failed to delete quote");
     }

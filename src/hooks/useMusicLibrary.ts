@@ -120,7 +120,6 @@ export const useMusicLibraryMutations = () => {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["my-music-saves", user?.id] });
       qc.invalidateQueries({ queryKey: ["profile-saved-tracks", user?.id] });
-      toast.success(vars.addToProfile ? "Added to your profile" : "Saved to library");
     },
     onError: () => toast.error("Failed to save track"),
   });
@@ -138,7 +137,6 @@ export const useMusicLibraryMutations = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["my-music-saves", user?.id] });
       qc.invalidateQueries({ queryKey: ["profile-saved-tracks", user?.id] });
-      toast.success("Removed from library");
     },
     onError: () => toast.error("Failed to remove"),
   });
@@ -159,7 +157,6 @@ export const useMusicLibraryMutations = () => {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["my-music-saves", user?.id] });
       qc.invalidateQueries({ queryKey: ["profile-saved-tracks", user?.id] });
-      toast.success(vars.addToProfile ? "Now showing on your profile" : "Hidden from your profile");
     },
     onError: () => toast.error("Failed to update"),
   });

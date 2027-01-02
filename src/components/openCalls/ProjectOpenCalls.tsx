@@ -47,7 +47,6 @@ export function ProjectOpenCalls({
   const close = useMutation({
     mutationFn: (id: string) => openCallsApi.close(id),
     onSuccess: () => {
-      toast.success("Call closed");
       void cache.invalidateQueries({ queryKey: ["project-open-calls", projectId] });
     },
     onError: (e: Error) => toast.error(e.message),

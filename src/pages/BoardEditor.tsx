@@ -115,7 +115,6 @@ const BoardEditor = () => {
     });
     if (error) toast.error(error.message);
     else {
-      toast.success("Collaborator added");
       setInviteOpen(false);
       setInviteQuery("");
       setInviteMatches([]);
@@ -219,7 +218,6 @@ const BoardEditor = () => {
           stroke_style: 'solid',
           stroke_color: '#ffffff',
         });
-        toast.success("Connection created!");
       } catch (error) {
         console.error('Failed to create connector:', error);
         toast.error("Failed to create connection");

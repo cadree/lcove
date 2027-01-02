@@ -17,7 +17,7 @@ export function TripInviteAnswer({ tripId, onJoined, size }: { tripId: string; o
           toast.success("You're in. The group chat is open.");
         }
         onJoined();
-      } else toast("Invite declined.");
+      }
     },
     onError: (e: Error) => toast.error(e.message),
   });

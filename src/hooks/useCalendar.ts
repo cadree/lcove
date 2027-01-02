@@ -366,9 +366,7 @@ export function useRSVP() {
       queryClient.invalidateQueries({ queryKey: ['event-attendees-v2', eventId] });
       queryClient.invalidateQueries({ queryKey: ['event-seat-counts'] });
 
-      if (status === 'interested') {
-        toast.success('Marked as interested! Reminder enabled.');
-      } else if (status === 'waitlist') {
+      if (status === 'waitlist') {
         toast.success("You're on the waitlist. We'll email you if a seat opens.");
         if (rsvpId) {
           supabase.functions.invoke('send-rsvp-confirmation', {
@@ -376,7 +374,6 @@ export function useRSVP() {
           }).catch((err) => console.error('Failed to send waitlist email:', err));
         }
       } else if (status === 'going') {
-        toast.success("You're going!");
         refreshXp(queryClient);
 
         // Fire-and-forget confirmation email
@@ -396,10 +393,6 @@ export function useRSVP() {
         } catch (err) {
           console.error('Failed to award energy for event attendance:', err);
         }
-      } else if (status === 'not_going') {
-        toast.success('Status updated');
-      } else {
-        toast.success('RSVP updated!');
       }
     },
     onError: (error) => {
@@ -422,7 +415,6 @@ export function useRSVP() {
     },
     onSuccess: (_, { eventId, enabled }) => {
       queryClient.invalidateQueries({ queryKey: ['event', eventId] });
-      toast.success(enabled ? 'Reminder enabled!' : 'Reminder disabled');
     },
   });
 
@@ -451,7 +443,6 @@ export function useCreatePersonalItem() {
     },
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['personal-calendar-items'] });
-      toast.success('Personal event added to calendar');
       
       // Award energy for planning on calendar
       try {
@@ -485,7 +476,6 @@ export function useDeletePersonalItem() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['personal-calendar-items'] });
-      toast.success('Event removed from calendar');
     },
   });
 }

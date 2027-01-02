@@ -337,14 +337,12 @@ export function EventDetailDialog({ eventId, open, onOpenChange }: EventDetailDi
     try {
       if (isEventInMyDay) {
         await removeByReference.mutateAsync({ eventId: event.id });
-        toast.success('Removed from My Day');
       } else {
         await addEventToMyDay.mutateAsync({
           eventId: event.id,
           title: event.title,
           dueAt: event.start_date,
         });
-        toast.success('Added to My Day!');
       }
     } catch (error) {
       toast.error('Failed to update My Day');

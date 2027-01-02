@@ -51,7 +51,6 @@ export function EventMoodboardEditor({ eventId }: Props) {
         sort_order: items.length,
       });
       setTitle('');
-      toast.success('Image added');
     } catch (err: unknown) {
       console.error(err);
       toast.error(errorMessage(err, 'Upload failed'));
@@ -87,7 +86,6 @@ export function EventMoodboardEditor({ eventId }: Props) {
     setBody('');
     setLinkUrl('');
     setStartTime('');
-    toast.success('Added');
   };
 
   const TypeBtn = ({ t, icon, label }: { t: ItemType; icon: React.ReactNode; label: string }) => (

@@ -126,7 +126,6 @@ export function usePortfolioFolders(userId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio-folders', user?.id] });
-      toast.success('Folder updated!');
     },
     onError: (error) => {
       console.error('Error updating folder:', error);
@@ -154,7 +153,6 @@ export function usePortfolioFolders(userId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio-folders', user?.id] });
-      toast.success('Folder deleted!');
     },
     onError: (error) => {
       console.error('Error deleting folder:', error);
@@ -179,7 +177,6 @@ export function usePortfolioFolders(userId?: string) {
       queryClient.invalidateQueries({ queryKey: ['profile-posts'] });
       // The open folder lists its posts from this cache; without this it kept showing "0 items".
       queryClient.invalidateQueries({ queryKey: ['folder-posts'] });
-      toast.success('Post moved!');
     },
     onError: (error) => {
       console.error('Error moving post:', error);
@@ -307,7 +304,6 @@ export function useAddPortfolioItem(userId?: string) {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['folder-posts', variables.folder_id, targetUserId] });
       queryClient.invalidateQueries({ queryKey: ['portfolio-folders', targetUserId] });
-      toast.success('Item added to portfolio!');
     },
     onError: (error) => {
       console.error('Error adding portfolio item:', error);
@@ -335,7 +331,6 @@ export function useDeletePortfolioItem(userId?: string) {
     onSuccess: (folderId) => {
       queryClient.invalidateQueries({ queryKey: ['folder-posts', folderId, targetUserId] });
       queryClient.invalidateQueries({ queryKey: ['portfolio-folders', targetUserId] });
-      toast.success('Item deleted');
     },
     onError: () => {
       toast.error('Could not delete that item');

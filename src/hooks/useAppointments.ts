@@ -222,7 +222,6 @@ export function useUpdateAppointment() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
-      toast.success('Appointment updated');
     },
     onError: (error) => {
       toast.error('Failed to update appointment');
@@ -246,7 +245,6 @@ export function useDeleteAppointment() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
-      toast.success('Appointment deleted');
     },
     onError: (error) => {
       toast.error('Failed to delete appointment');
@@ -450,7 +448,6 @@ export function useUpdateBookingPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['booking-pages'] });
-      toast.success('Booking page updated');
     },
     onError: (error: unknown) => {
       if (errorCode(error) === '23505') {
@@ -478,7 +475,6 @@ export function useDeleteBookingPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['booking-pages'] });
-      toast.success('Booking page deleted');
     },
     onError: (error) => {
       toast.error('Failed to delete booking page');

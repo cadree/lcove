@@ -108,7 +108,6 @@ export const useBoardItems = (boardId: string | undefined) => {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["board-items", boardId] });
-      if (variables.content !== undefined) toast.success("Saved");
     },
     onError: () => {
       toast.error("Failed to update item");

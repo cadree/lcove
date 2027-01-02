@@ -158,7 +158,6 @@ export function ContactContractsSection({ pipelineItemId, contactName, contactEm
         client_email: contactEmail || '',
         client_phone: contactPhone || '',
       });
-      toast.success("Contract created");
     } catch (error) {
       toast.error("Failed to create contract");
     }
@@ -187,7 +186,6 @@ export function ContactContractsSection({ pipelineItemId, contactName, contactEm
   const handleDelete = async (contractId: string) => {
     try {
       await deleteContract(contractId);
-      toast.success("Contract deleted");
     } catch (error) {
       toast.error("Failed to delete contract");
     }

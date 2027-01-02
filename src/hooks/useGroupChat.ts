@@ -113,7 +113,6 @@ export function useCreateExpense() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['group-expenses', variables.conversation_id] });
-      toast.success('Expense added');
     },
     onError: () => {
       toast.error('Failed to add expense');
@@ -139,7 +138,6 @@ export function useUpdateContribution() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['group-expenses', variables.conversationId] });
-      toast.success('Payment recorded');
     },
   });
 }
@@ -221,7 +219,6 @@ export function useAddItineraryItem() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['group-itinerary', variables.conversationId] });
-      toast.success('Item added');
     },
   });
 }
@@ -259,7 +256,7 @@ export function useJoinGroup() {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['community-groups'] });
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success(result === 'requested' ? 'Join request sent' : 'Joined group');
+      if (result === 'requested') toast.success('Join request sent');
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not join'),
   });

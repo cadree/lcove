@@ -228,9 +228,8 @@ export function useJoinCollective() {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['collectives'] });
       queryClient.invalidateQueries({ queryKey: ['my-collectives'] });
-      if (result.type === 'joined') toast.success('You joined the collective!');
-      else if (result.type === 'member') toast.success("You're already in this collective");
-      else toast.success('Join request sent!');
+      if (result.type === 'member') toast.success("You're already in this collective");
+      else if (result.type !== 'joined') toast.success('Join request sent!');
     },
     onError: (error) => {
       toast.error('Failed to join: ' + error.message);
@@ -307,9 +306,6 @@ export function useManageJoinRequest() {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['join-requests'] });
       queryClient.invalidateQueries({ queryKey: ['collectives'] });
-      toast.success(
-        result.action === 'approve' ? 'Member approved!' : 'Request rejected'
-      );
     },
     onError: (error) => {
       toast.error('Failed to process request: ' + error.message);

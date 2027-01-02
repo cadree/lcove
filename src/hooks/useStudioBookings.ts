@@ -174,7 +174,6 @@ export const useUpdateBookingStatus = () => {
     },
     onSuccess: (_, { status }) => {
       queryClient.invalidateQueries({ queryKey: ['studio-bookings'] });
-      toast({ title: `Booking ${status}` });
     },
   });
 };
@@ -240,7 +239,6 @@ export const useSubmitReview = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['studio-reviews'] });
-      toast({ title: 'Review submitted!' });
     },
     onError: (error) => {
       toast({ title: 'Failed to submit review', description: error.message, variant: 'destructive' });

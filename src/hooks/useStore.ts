@@ -430,7 +430,6 @@ export const useUpdateStore = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-store'] });
-      toast.success('Store updated successfully');
     },
     onError: (error) => {
       toast.error('Failed to update store: ' + error.message);
@@ -475,7 +474,6 @@ export const useCreateStoreItem = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['store-items'] });
       queryClient.invalidateQueries({ queryKey: ['my-store-items'] });
-      toast.success('Item added successfully');
     },
     onError: (error) => {
       toast.error('Failed to add item: ' + error.message);
@@ -502,7 +500,6 @@ export const useUpdateStoreItem = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['store-items'] });
       queryClient.invalidateQueries({ queryKey: ['my-store-items'] });
-      toast.success('Item updated successfully');
     },
     onError: (error) => {
       toast.error('Failed to update item: ' + error.message);
@@ -526,7 +523,6 @@ export const useDeleteStoreItem = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['store-items'] });
       queryClient.invalidateQueries({ queryKey: ['my-store-items'] });
-      toast.success('Item deleted successfully');
     },
     onError: (error) => {
       toast.error('Failed to delete item: ' + error.message);

@@ -134,7 +134,6 @@ export const useProfileCustomization = (userId?: string) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile-customization", user?.id] });
-      toast.success("Profile customization saved!");
     },
     onError: (error) => {
       console.error('[ProfileCustomization] Mutation error:', error);

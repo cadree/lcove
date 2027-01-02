@@ -149,7 +149,6 @@ export function FolderDetailView({ folder, userId, isOwner, onBack, onPostClick 
         setUploadProgress({ done: index + 1, total: picked.length });
       }
 
-      toast.success(`${files.length} item${files.length > 1 ? 's' : ''} added!`);
       refetchFolderPosts();
       refetchAllPosts();
     } catch (error) {

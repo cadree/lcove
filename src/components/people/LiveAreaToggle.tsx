@@ -52,7 +52,6 @@ export function LiveAreaToggle({
   const turnOff = async () => {
     await refresh(await discovery.liveCity(null, null));
     onArea(null);
-    toast.success("Live location is off");
   };
   return (
     <label className="mt-3 flex items-start justify-between gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">

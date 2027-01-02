@@ -31,7 +31,6 @@ export function LiveCityControl({ settings, disabled }: { settings: DiscoverySet
       cache.setQueryData(["discovery-settings"], data);
       await cache.invalidateQueries({ queryKey: ["discovery-settings"] });
       await cache.invalidateQueries({ queryKey: ["discovery-globe"] });
-      toast.success(data.live_city_key ? `Live in ${placeForKey(data.live_city_key)?.label}` : "Live city is off");
     },
     onError: (e: Error) => toast.error(e.message),
   });

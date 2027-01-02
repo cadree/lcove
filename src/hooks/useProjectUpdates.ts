@@ -62,7 +62,6 @@ export function useProjectUpdates(projectId?: string) {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['project-updates', variables.projectId] });
-      toast({ title: 'Update posted' });
     },
     onError: (error) => {
       toast({ title: 'Failed to post update', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' });

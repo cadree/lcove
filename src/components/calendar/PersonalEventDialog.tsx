@@ -93,7 +93,6 @@ export function PersonalEventDialog({
         .getPublicUrl(filePath);
 
       setImageUrl(publicUrl);
-      toast.success('Image uploaded!');
     } catch (error) {
       console.error('Upload error:', error);
       toast.error(errorMessage(error, 'Failed to upload image'));

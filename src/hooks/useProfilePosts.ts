@@ -235,7 +235,6 @@ export function useProfilePosts(userId?: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-posts', targetUserId] });
       queryClient.invalidateQueries({ queryKey: ['posts'] }); // Also refresh global feed
-      toast.success('Post shared!');
     },
     onError: (error) => {
       toast.error(embedColumnMissing(error)
@@ -260,7 +259,6 @@ export function useProfilePosts(userId?: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-posts', targetUserId] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
-      toast.success('Post deleted');
     },
     onError: () => {
       toast.error('Failed to delete post');

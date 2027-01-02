@@ -344,7 +344,6 @@ export const useCreateStream = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['live-streams'] });
-      toast({ title: 'Stream created!' });
     },
     onError: (error) => {
       toast({ title: 'Error creating stream', description: error.message, variant: 'destructive' });
@@ -393,7 +392,6 @@ export const useGoLive = () => {
     },
     onSuccess: (_, { isLive }) => {
       queryClient.invalidateQueries({ queryKey: ['live-streams'] });
-      toast({ title: isLive ? 'You are now live!' : 'Stream ended' });
     },
   });
 };
@@ -488,7 +486,6 @@ export const useEndStream = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['live-streams'] });
-      toast({ title: 'Stream ended' });
     },
     onError: (error) => {
       toast({ title: 'Failed to end stream', description: error.message, variant: 'destructive' });
@@ -593,7 +590,6 @@ export const useDeleteStream = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['live-streams'] });
-      toast({ title: 'Stream deleted' });
     },
     onError: (error) => {
       toast({ title: 'Failed to delete stream', description: error.message, variant: 'destructive' });

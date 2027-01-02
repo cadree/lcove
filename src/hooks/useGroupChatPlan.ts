@@ -168,7 +168,6 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: stylesKey });
-      toast.success("Role style updated");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -191,7 +190,6 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: detailsKey });
-      toast.success("Details saved");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -254,7 +252,6 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: boardKey });
-      toast.success("Added to moodboard");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -281,7 +278,6 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: boardKey });
-      toast.success("Link added to moodboard");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -343,7 +339,6 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
         queryClient.invalidateQueries({ queryKey: openRolesKey }),
         queryClient.invalidateQueries({ queryKey: stylesKey }),
       ]);
-      toast.success("Role added");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -390,7 +385,6 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: rolesKey });
-      toast.success("Role request canceled");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -409,7 +403,6 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
         queryClient.invalidateQueries({ queryKey: stylesKey }),
         queryClient.invalidateQueries({ queryKey: ["conversations"] }),
       ]);
-      toast.success(vars.approve ? "Role approved" : "Role request declined");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -425,7 +418,6 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
     },
     onSuccess: async (_, vars) => {
       await queryClient.invalidateQueries({ queryKey: ["conversations"] });
-      toast.success(vars.promote ? "Promoted to co-organizer" : "Removed co-organizer");
     },
     onError: (e: Error) => toast.error(e.message),
   });

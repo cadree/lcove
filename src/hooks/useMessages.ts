@@ -319,9 +319,6 @@ export function useMessages(conversationId: string | null) {
       if (context?.previous) queryClient.setQueryData(['messages', conversationId], context.previous);
       toast.error(error instanceof Error ? error.message : 'Could not unsend the message');
     },
-    onSuccess: () => {
-      toast.success('Message unsent');
-    },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
     },

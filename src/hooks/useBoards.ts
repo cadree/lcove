@@ -112,7 +112,6 @@ export const useBoards = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["boards"] });
-      toast.success("Board moved to trash");
     },
     onError: () => {
       toast.error("Failed to delete board");

@@ -104,7 +104,6 @@ export function EventEmailIdentitySettings({ eventId, hostDisplayName }: Props) 
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
       if (error) throw error;
-      toast.success("Reply-to verified");
       setVerifyMode(false);
       setCode("");
       await refresh();
@@ -126,7 +125,6 @@ export function EventEmailIdentitySettings({ eventId, hostDisplayName }: Props) 
       if (upErr) throw upErr;
       const { data } = supabase.storage.from("media").getPublicUrl(path);
       setHeaderImageUrl(data.publicUrl);
-      toast.success("Header image uploaded");
     } catch (e: unknown) {
       toast.error(errorMessage(e, "Upload failed"));
     } finally {

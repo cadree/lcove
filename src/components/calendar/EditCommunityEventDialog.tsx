@@ -75,7 +75,6 @@ export function EditCommunityEventDialog({ eventId, open, onOpenChange }: EditCo
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["events"] });
       queryClient.invalidateQueries({ queryKey: ["event", eventId] });
-      toast.success("Event updated");
       onOpenChange(false);
     },
     onError: (error: Error) => toast.error(error.message),

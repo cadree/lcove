@@ -130,7 +130,6 @@ export function ProfileEventsDashboard() {
         .single();
 
       if (error) throw error;
-      toast.success("Event duplicated!");
       navigate(`/dashboard/events/${data.id}`);
     } catch (error) {
       console.error('Duplicate error:', error);
@@ -143,7 +142,6 @@ export function ProfileEventsDashboard() {
     try {
       const { error } = await supabase.from('events').delete().eq('id', event.id);
       if (error) throw error;
-      toast.success("Event deleted");
       queryClient.invalidateQueries({ queryKey: ['dashboard-events'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
     } catch (error) {

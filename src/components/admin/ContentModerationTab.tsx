@@ -68,7 +68,6 @@ export function ContentModerationTab() {
         p_reason: null,
         p_confirm: null,
       });
-      toast.success(action === "hide" ? "Hidden" : action === "remove" ? "Removed" : "Updated");
       refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not update that");
@@ -88,7 +87,6 @@ export function ContentModerationTab() {
         p_reason: "Permanently deleted by admin",
         p_confirm: confirmId,
       });
-      toast.success("Permanently deleted");
       setHardTarget(null);
       setConfirmId("");
       refresh();

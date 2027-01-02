@@ -143,7 +143,6 @@ export const ProfileCustomizationDialog = ({ open, onOpenChange }: ProfileCustom
       showTopFriends: sectionStateFromLayout(layout).showTopFriends,
       musicVisualizerEnabled: false,
     });
-    toast.success("Reset to default theme");
   };
 
   const handlePreview = () => {
@@ -176,7 +175,6 @@ export const ProfileCustomizationDialog = ({ open, onOpenChange }: ProfileCustom
         backgroundType: 'image',
         backgroundValue: publicUrl,
       }));
-      toast.success('Background image uploaded!');
     } catch (error) {
       console.error('Upload error:', error);
       toast.error(errorMessage(error, 'Failed to upload image'));

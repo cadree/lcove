@@ -85,7 +85,6 @@ export function BoardItemImage({ content, onChange }: BoardItemImageProps) {
       setMediaType(newMediaType);
       setShowUrlInput(false);
       onChange({ url: publicUrl, alt: file.name, mediaType: newMediaType } as unknown as Json);
-      toast.success(`${isVideo ? 'Video' : 'Image'} uploaded successfully`);
     } catch (error) {
       console.error('Upload error:', error);
       toast.error(errorMessage(error, "Failed to upload file"));

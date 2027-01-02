@@ -50,6 +50,7 @@ import { resolveRoleStyle, roleStyleMap } from '@/lib/groupChatRoleStyles';
 import { RolePill } from '@/components/messages/RolePill';
 import '@/components/messages/groupChatMotion.css';
 import { ChatBackgroundDialog } from './ChatBackgroundDialog';
+import { GroupChatPhotoDialog } from './GroupChatPhotoDialog';
 import { GroupInviteSheet } from './GroupInviteSheet';
 import { useChatBackground } from '@/hooks/useChatBackground';
 import { backgroundEventText, presetCss } from '@/lib/chatBackground';
@@ -123,6 +124,7 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
   const longPress = useLongPress(setMenuFor);
   const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null);
   const [backgroundOpen, setBackgroundOpen] = useState(false);
+  const [groupPhotoFor, setGroupPhotoFor] = useState<string | null>(null);
 
   // A reply belongs to one chat; switching chats drops it.
   useEffect(() => {
@@ -252,6 +254,9 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
     const otherParticipant = conversation.participants?.find(p => p.user_id !== user?.id);
     return otherParticipant?.profile?.avatar_url;
   };
+
+  const canSetGroupPhoto = !!user && conversation?.type === 'group' && !isSubgroup
+    && (checkGroupChatOrganizer(conversation, user.id) || isOwner);
 
   const getParticipantRole = (participant: { project_role_name?: string | null }) => {
     return participant.project_role_name || null;
@@ -399,6 +404,15 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
               {getConversationName().charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>
+          {canSetGroupPhoto && (
+            <button
+              type="button"
+              aria-label="Change group photo"
+              data-testid="group-photo-header-button"
+              className="absolute inset-0 rounded-full"
+              onClick={() => setGroupPhotoFor(conversationId)}
+            />
+          )}
           {/* Online indicator for direct messages */}
           {conversation?.type === 'direct' && otherUserId && (
             <OnlineIndicator 
@@ -555,7 +569,6 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                 <DropdownMenuItem 
                   onClick={() => {
                     toggleMute.mutate({ conversationId, muted: !isMuted });
-                    toast.success(isMuted ? 'Notifications unmuted' : 'Notifications muted');
                   }}
                 >
                   {isMuted ? 'Unmute notifications' : 'Mute notifications'}
@@ -569,6 +582,11 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
       {canSetBackground && (
                 <DropdownMenuItem onClick={() => setBackgroundOpen(true)} data-testid="chat-background-menu-item">
                   Chat background
+                </DropdownMenuItem>
+              )}
+              {canSetGroupPhoto && (
+                <DropdownMenuItem onClick={() => setGroupPhotoFor(conversationId)} data-testid="group-photo-menu-item">
+                  Group photo
                 </DropdownMenuItem>
               )}
               {conversation?.type === 'group' && (
@@ -651,7 +669,6 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           queryClient.invalidateQueries({ queryKey }),
                         ),
                       );
-                      toast.success('You left the sub chat');
                       onBack();
                     } catch (e) {
                       toast.error(e instanceof Error ? e.message : 'Could not leave sub chat');
@@ -673,7 +690,6 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
                           queryClient.invalidateQueries({ queryKey }),
                         ),
                       );
-                      toast.success('You left the sub chat');
                       onBack();
                     } catch (e) {
                       toast.error(e instanceof Error ? e.message : 'Could not leave sub chat');
@@ -1425,6 +1441,16 @@ const ChatView = ({ conversationId, onBack }: ChatViewProps) => {
           onOpenChange={setBackgroundOpen}
           api={chatBackground}
           isGroup={conversation?.type === 'group'}
+        />
+      )}
+      {canSetGroupPhoto && conversation && (
+        <GroupChatPhotoDialog
+          key={conversation.id}
+          open={groupPhotoFor === conversation.id}
+          onOpenChange={(next) => setGroupPhotoFor(next ? conversation.id : null)}
+          conversationId={conversation.id}
+          name={getConversationName()}
+          photoUrl={conversation.avatar_url || null}
         />
       )}
       <PhotoViewer photos={viewer?.photos ?? null} startIndex={viewer?.index ?? 0} onClose={() => setViewer(null)} />

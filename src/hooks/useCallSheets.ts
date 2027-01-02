@@ -90,7 +90,6 @@ export function useCallSheets(projectId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['call-sheets', projectId] });
-      toast.success('Call sheet updated');
     },
     onError: () => toast.error('Failed to update call sheet'),
   });
@@ -105,7 +104,6 @@ export function useCallSheets(projectId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['call-sheets', projectId] });
-      toast.success('Call sheet deleted');
     },
     onError: () => toast.error('Failed to delete call sheet'),
   });

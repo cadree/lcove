@@ -14,7 +14,6 @@ import { callRpc } from '@/lib/rpc';
 import { shotSessionEnabled } from '@/lib/shotSession';
 import { useBookProgress, useBookmarks, useHighlights, useBookNotes } from '@/hooks/useBookProgress';
 import { BOOK_PAGES, BOOK_CHAPTERS, TOTAL_PAGES, getChapterForPage, getPageByNumber } from '@/data/bookOfLcove';
-import { toast } from 'sonner';
 
 const BookOfLcove: React.FC = () => {
   const navigate = useNavigate();
@@ -82,10 +81,8 @@ const BookOfLcove: React.FC = () => {
     const existing = getBookmarkForPage(currentPage);
     if (existing) {
       removeBookmark(existing.id);
-      toast.success('Bookmark removed');
     } else {
       addBookmark({ pageNumber: currentPage, title: currentPageData?.title });
-      toast.success('Page bookmarked');
     }
   };
 
@@ -93,7 +90,6 @@ const BookOfLcove: React.FC = () => {
     if (noteText.trim()) {
       addNote({ pageNumber: currentPage, text: noteText });
       setNoteText('');
-      toast.success('Note saved');
     }
   };
 
@@ -102,7 +98,6 @@ const BookOfLcove: React.FC = () => {
     if (selection && selection.toString().trim().length > 0) {
       const text = selection.toString().trim();
       addHighlight({ pageNumber: currentPage, text });
-      toast.success('Text highlighted');
       selection.removeAllRanges();
     }
   };

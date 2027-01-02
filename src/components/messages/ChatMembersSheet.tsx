@@ -129,7 +129,6 @@ export function ChatMembersSheet({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['conversations'] });
       setEditing(null);
-      toast.success('Role saved');
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -145,11 +144,8 @@ export function ChatMembersSheet({
         ),
       );
       if (userId === me) {
-        toast.success('You left the sub chat');
         onOpenChange(false);
         onLeft?.();
-      } else {
-        toast.success('Removed from the sub chat');
       }
     },
     onError: (e: Error) => toast.error(e.message),

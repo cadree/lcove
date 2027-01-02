@@ -231,7 +231,6 @@ export default function EventDetail() {
     try {
       const { error } = await supabase.from("events").delete().eq("id", eventId);
       if (error) throw error;
-      toast.success("Event deleted");
       queryClient.invalidateQueries({ queryKey: ["dashboard-events"] });
       queryClient.invalidateQueries({ queryKey: ["events"] });
       navigate("/dashboard/events");

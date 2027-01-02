@@ -102,7 +102,6 @@ export function NewTripSubchatDialog({
     mutationFn: () => discovery.tripSubchatCreate(tripId, name.trim(), picked),
     onSuccess: async (id) => {
       await Promise.all(["trip-subchats", "conversations", "project-subgroups"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
-      toast.success("Sub chat created");
       setName("");
       setPicked([]);
       onOpenChange(false);
@@ -199,7 +198,6 @@ export function AddSubchatMembersDialog({
     mutationFn: () => discovery.tripSubchatAdd(subchatId, picked),
     onSuccess: async () => {
       await Promise.all(["trip-subchats", "conversations"].map((key) => cache.invalidateQueries({ queryKey: [key] })));
-      toast.success("Added to sub chat");
       setPicked([]);
       onOpenChange(false);
     },

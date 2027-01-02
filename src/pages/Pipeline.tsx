@@ -115,7 +115,6 @@ const PipelinePage = () => {
       });
       setShowAddDialog(false);
       setAddToStageId(null);
-      toast.success("Contact added to pipeline");
     } catch (err) {
       toast.error("Failed to add contact");
     }
@@ -176,7 +175,6 @@ const PipelinePage = () => {
 
     try {
       await updateStageName({ stageId: editingStageId, name: editingStageName.trim() });
-      toast.success("Stage renamed");
     } catch (err) {
       toast.error("Failed to rename stage");
     } finally {
@@ -209,11 +207,7 @@ const PipelinePage = () => {
     const itemId = String(active.id);
     const toStageId = dropStage(itemId, over ? String(over.id) : null, items, stages.map((stage) => stage.id));
     if (!toStageId) return;
-    const stageName = stages.find((stage) => stage.id === toStageId)?.name;
-    void handleMoveItem(itemId, toStageId).then(
-      () => toast.success(stageName ? `Moved to ${stageName}` : "Contact moved"),
-      () => undefined,
-    );
+    void handleMoveItem(itemId, toStageId).then(undefined, () => undefined);
   };
 
   const activeItem = activeId ? items.find((item) => item.id === activeId) ?? null : null;
@@ -691,9 +685,7 @@ function PipelineContactCard({ item, onClick, stages, onMove }: PipelineContactC
                   disabled={stage.id === item.stage_id}
                   onSelect={() => {
                     if (stage.id === item.stage_id) return;
-                    void onMove(item.id, stage.id).then(() => {
-                      toast.success(`Moved to ${stage.name}`);
-                    }, () => undefined);
+                    void onMove(item.id, stage.id).then(undefined, () => undefined);
                   }}
                 >
                   {stage.name}

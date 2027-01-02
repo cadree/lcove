@@ -54,7 +54,6 @@ export function ProfileCredits({ userId, isOwner }: { userId: string; isOwner: b
   const respond = useMutation({
     mutationFn: ({ id, show }: { id: string; show: boolean }) => workCreditsApi.respond(id, show),
     onSuccess: (status) => {
-      toast.success(status === "accepted" ? "Credit added to your profile" : "Credit hidden");
       void cache.invalidateQueries({ queryKey: ["profile-credits", userId] });
       void cache.invalidateQueries({ queryKey: ["notifications"] });
     },

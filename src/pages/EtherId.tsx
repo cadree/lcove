@@ -196,7 +196,6 @@ export default function EtherId() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["ether-id"] });
       if (setupMode) await queryClient.invalidateQueries({ queryKey: ['familcy-welcome', session?.user.id] });
-      toast.success(setupMode ? 'ETHER Card registered' : 'Ether ID updated');
       // Without Apple Wallet there is nothing left on this screen: go meet people,
       // after the one-time card intro has been shown and dismissed.
       const next = afterCardSave({
@@ -220,7 +219,6 @@ export default function EtherId() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["ether-id"] });
-      toast.success("Verification code refreshed");
     },
     onError: () => toast.error("Could not refresh the code"),
   });

@@ -198,7 +198,6 @@ const Settings = () => {
     setLoggingOut(true);
     try {
       await signOut();
-      toast.success("Logged out successfully");
       navigate("/");
     } catch (error) {
       toast.error("Failed to log out");
@@ -305,12 +304,10 @@ const Settings = () => {
       toast.error("Failed to update profile visibility");
       return;
     }
-    toast.success("Profile visibility updated");
   };
 
   const handleNotificationToggle = (key: string, value: boolean) => {
     updatePreferences({ [key]: value });
-    toast.success("Preferences updated");
   };
 
   const handleChangePassword = async () => {
@@ -867,7 +864,6 @@ const Settings = () => {
                   onCheckedChange={async (checked) => {
                     try {
                       await updatePreferencesAsync({ new_member_applications_push_enabled: checked });
-                      toast.success(checked ? "Application push alerts enabled" : "Application push alerts disabled");
                     } catch {
                       toast.error("Could not update application push alerts");
                     }

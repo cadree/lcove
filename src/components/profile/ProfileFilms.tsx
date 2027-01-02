@@ -76,7 +76,6 @@ export function ProfileFilms({ ownerId, isOwner }: { ownerId: string; isOwner: b
     }
     setTitle("");
     setUrl("");
-    toast.success("Film added");
     refresh();
   };
 
@@ -108,7 +107,6 @@ export function ProfileFilms({ ownerId, isOwner }: { ownerId: string; isOwner: b
                       const { error } = await fromUntyped("profile_films").delete().eq("id", film.id);
                       if (error) toast.error(error.message);
                       else {
-                        toast.success("Film removed");
                         refresh();
                       }
                     }}

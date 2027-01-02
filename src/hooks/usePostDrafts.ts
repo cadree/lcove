@@ -102,7 +102,7 @@ export function usePostDrafts() {
       const { error } = await supabase.from("post_drafts").delete().eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => { void refresh(); toast.success("Draft deleted"); },
+    onSuccess: () => { void refresh(); },
     onError: () => toast.error("Couldn't delete the draft"),
   });
 
@@ -126,7 +126,6 @@ export function usePostDrafts() {
       void queryClient.invalidateQueries({ queryKey: ["posts"] });
       void queryClient.invalidateQueries({ queryKey: ["profile-posts"] });
       refreshXp(queryClient);
-      toast.success("Post shared");
     },
   });
 

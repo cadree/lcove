@@ -143,7 +143,6 @@ export const ClientInviteDialog: React.FC<ClientInviteDialogProps> = ({
       queryClient.invalidateQueries({ queryKey: ['project-clients', projectId] });
       const link = `${window.location.origin}/client/${token}`;
       setGeneratedLink(link);
-      toast.success('Client link generated!');
     },
     onError: (err: unknown) => toast.error(errorMessage(err, 'Failed to generate link')),
   });
@@ -155,7 +154,6 @@ export const ClientInviteDialog: React.FC<ClientInviteDialogProps> = ({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['project-clients', projectId] });
-      toast.success('Client removed');
     },
   });
 

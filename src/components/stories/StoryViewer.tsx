@@ -381,7 +381,6 @@ const StoryViewer = ({ stories, onClose, onNextUser, onPrevUser, initialStoryId 
       toast.error('Could not delete story');
       return;
     }
-    toast.success('Story deleted');
     await queryClient.invalidateQueries({ queryKey: ['stories'] });
     setConfirmDelete(false);
     onClose();

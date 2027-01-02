@@ -49,7 +49,6 @@ export function useFavorites() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['favorite-friends', user?.id] });
       queryClient.invalidateQueries({ queryKey: ['novi-board', user?.id] });
-      toast.success('Added to favorites');
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : 'Failed to add favorite');
@@ -70,7 +69,6 @@ export function useFavorites() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['favorite-friends', user?.id] });
-      toast.success('Removed from favorites');
     },
     onError: () => {
       toast.error('Failed to remove favorite');

@@ -550,7 +550,6 @@ function TripRatingCard({ trip, onRated }: { trip: Trip; onRated: () => void }) 
   const submit = useMutation({
     mutationFn: () => discovery.tripRate(trip.id, rating, comment),
     onSuccess: () => {
-      toast.success("Thanks for rating the organizer.");
       onRated();
     },
     onError: (e: Error) => toast.error(e.message),

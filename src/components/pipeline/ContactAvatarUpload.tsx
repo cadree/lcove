@@ -52,7 +52,6 @@ export function ContactAvatarUpload({
       const url = await uploadAvatar(file, pipelineItemId);
       onAvatarChange(url);
       setPreviewUrl(null);
-      toast.success("Photo updated");
     } catch (error) {
       setPreviewUrl(null);
       toast.error(errorMessage(error, "Failed to upload photo"));

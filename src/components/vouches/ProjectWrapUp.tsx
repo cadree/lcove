@@ -29,7 +29,6 @@ export function ProjectWrapUp({ projectId, projectTitle }: { projectId: string; 
   const undo = useMutation({
     mutationFn: (m: WrapUpMember) => vouchesApi.remove(m.vouch_id!),
     onSuccess: (_, m) => {
-      toast.success("Vouch removed");
       refresh(m.user_id);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -107,7 +106,6 @@ function VouchSheet({
   const send = useMutation({
     mutationFn: (m: WrapUpMember) => vouchesApi.vouch(projectId, m.user_id, cleanVouchNote(note)),
     onSuccess: (_, m) => {
-      toast.success(`You vouched for ${m.name || "them"}`);
       setNote("");
       onDone(m);
       onClose();

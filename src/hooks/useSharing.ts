@@ -265,7 +265,6 @@ export function useSharingActions() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success('Repost removed');
       refresh();
     },
     onError: (err) => toast.error(errorText(err, 'Could not remove repost')),
