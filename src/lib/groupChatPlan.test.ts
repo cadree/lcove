@@ -158,14 +158,14 @@ it("moodboard helpers parse YouTube IDs, hostnames, sizes, and item types", asyn
   const { getYouTubeId, hostnameFromUrl, formatFileSize, isImageFile, resolveMoodboardItemType } = await import("./groupChatPlan.ts");
   assert.equal(getYouTubeId("https://youtu.be/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
   assert.equal(getYouTubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5"), "dQw4w9WgXcQ");
-  assert.equal(getYouTubeId("https://shotdeck.com/browse"), null);
-  assert.equal(hostnameFromUrl("https://www.shotdeck.com/browse"), "shotdeck.com");
+  assert.equal(getYouTubeId("https://example.com/browse"), null);
+  assert.equal(hostnameFromUrl("https://www.example.com/browse"), "example.com");
   assert.equal(formatFileSize(512), "512 B");
   assert.equal(formatFileSize(24576), "24 KB");
   assert.equal(formatFileSize(1572864), "1.5 MB");
   assert.equal(isImageFile("frame.png", null), true);
-  assert.equal(isImageFile("callsheet.pdf", "application/pdf"), false);
-  assert.equal(resolveMoodboardItemType({ item_type: "link", link_url: "https://shotdeck.com", file_path: null, file_mime: null, file_name: null, image_url: null }), "link");
+  assert.equal(isImageFile("document.pdf", "application/pdf"), false);
+  assert.equal(resolveMoodboardItemType({ item_type: "link", link_url: "https://example.com", file_path: null, file_mime: null, file_name: null, image_url: null }), "link");
   assert.equal(resolveMoodboardItemType({ item_type: "file", link_url: null, file_path: "u/group-board/c/a.pdf", file_mime: "application/pdf", file_name: "a.pdf", image_url: null }), "file");
   assert.equal(resolveMoodboardItemType({ item_type: null, link_url: null, file_path: null, file_mime: null, file_name: null, image_url: "https://example.com/a.jpg" }), "image");
 });
