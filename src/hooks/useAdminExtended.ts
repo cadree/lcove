@@ -290,6 +290,7 @@ export function useAdjustUserCredits() {
       queryClient.invalidateQueries({ queryKey: ["admin-members"] });
       queryClient.invalidateQueries({ queryKey: ["people-members"] });
       queryClient.invalidateQueries({ queryKey: ["admin-actions"] });
+      toast.success("Credits adjusted successfully");
     },
     onError: (error: Error) => {
       toast.error(`Failed to adjust credits: ${error.message}`);
@@ -426,6 +427,7 @@ export function useToggleAdminRole() {
       queryClient.invalidateQueries({ queryKey: ["people-members"] });
       queryClient.invalidateQueries({ queryKey: ["user-roles"] });
       queryClient.invalidateQueries({ queryKey: ["admin-actions"] });
+      toast.success(data.makeAdmin ? "Admin role granted" : "Admin role revoked");
     },
     onError: (error: Error) => {
       console.error("Toggle admin role error:", error);

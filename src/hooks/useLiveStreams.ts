@@ -540,6 +540,7 @@ export const useSaveReplay = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['live-streams'] });
+      toast({ title: 'Replay saved!', description: 'Viewers can now watch your stream replay.' });
     },
     onError: (error) => {
       toast({ title: 'Failed to save replay', description: error.message, variant: 'destructive' });

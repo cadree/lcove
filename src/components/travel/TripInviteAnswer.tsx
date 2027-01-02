@@ -13,6 +13,8 @@ export function TripInviteAnswer({ tripId, onJoined, size }: { tripId: string; o
       if (accept) {
         if (result && "status" in result && result.status === "pledge_required") {
           toast.success("Invite accepted. Save a card and pledge your share to enter the group chat.");
+        } else {
+          toast.success("You're in. The group chat is open.");
         }
         onJoined();
       }

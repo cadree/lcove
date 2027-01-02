@@ -45,6 +45,7 @@ export function GoldInterestForm() {
       onSuccess: () => {
         setJoined(true);
         setStatus("You're on the list.");
+        toast.success("You're on the list.");
       },
       onError: (error) => {
         if (error instanceof NuanceInterestError && error.alreadyJoined) {

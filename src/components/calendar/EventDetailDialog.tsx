@@ -249,6 +249,7 @@ export function EventDetailDialog({ eventId, open, onOpenChange }: EventDetailDi
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
+      toast.success('Ticket purchased with credits!');
       refetch();
     } catch (error) {
       console.error('Error using credits:', error);

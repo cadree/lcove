@@ -68,6 +68,10 @@ export function useRefreshAIMatches() {
     },
     onSuccess: (data) => {
       queryClient.setQueryData(['ai-project-matches', user?.id], data);
+      toast({
+        title: 'Matches updated',
+        description: `Found ${data.length} project recommendations for you.`,
+      });
     },
     onError: (error) => {
       const message = error instanceof Error ? error.message : 'Failed to refresh matches';

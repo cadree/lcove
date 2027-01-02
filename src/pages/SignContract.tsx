@@ -153,6 +153,7 @@ export default function SignContract() {
       if (error) throw error;
     },
     onSuccess: () => {
+      toast.success("Contract signed successfully!");
       refetch();
     },
     onError: () => {

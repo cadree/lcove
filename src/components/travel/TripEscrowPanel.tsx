@@ -103,6 +103,7 @@ export function TripEscrowPanel({ trip }: { trip: Trip }) {
       if (res.onboarding_url) {
         window.location.href = res.onboarding_url;
       } else {
+        toast.success(res.connect_verified ? "Stripe Connect verified for payouts." : "Stripe Connect account created.");
         await refresh();
       }
     },
@@ -362,6 +363,8 @@ function EscrowReceiptCard({
         toast.success("2/3 sign-off reached — funds transferred to organizer.");
       } else if (res.receipt_status === "disputed") {
         toast("Receipt flagged as disputed. Transfer frozen.");
+      } else {
+        toast.success("Vote recorded.");
       }
       onChanged();
     },

@@ -358,6 +358,7 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
     mutationFn: async (roleId: string) => callRpc<string>("group_chat_apply_for_role", { p_role_id: roleId }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: rolesKey });
+      toast.success("Applied — waiting on organizer approval");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -372,6 +373,7 @@ export function useGroupChatPlan(rootConversationId: string | null | undefined, 
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: rolesKey });
+      toast.success("Role requested — waiting on organizer approval");
     },
     onError: (e: Error) => toast.error(e.message),
   });

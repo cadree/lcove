@@ -185,6 +185,7 @@ const Settings = () => {
         return;
       }
       await signOut();
+      toast.success("Account deleted");
       navigate("/");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete the account");

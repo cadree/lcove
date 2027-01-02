@@ -146,6 +146,7 @@ export function useSuspendUser() {
       queryClient.invalidateQueries({ queryKey: ['admin-members'] });
       queryClient.invalidateQueries({ queryKey: ['people-members'] });
       queryClient.invalidateQueries({ queryKey: ['admin-actions'] });
+      toast.success('User suspended');
     },
     onError: (error: Error) => {
       console.error('Failed to suspend user:', error);
@@ -171,6 +172,7 @@ export function useUnsuspendUser() {
       queryClient.invalidateQueries({ queryKey: ['admin-members'] });
       queryClient.invalidateQueries({ queryKey: ['people-members'] });
       queryClient.invalidateQueries({ queryKey: ['admin-actions'] });
+      toast.success('User unsuspended');
     },
     onError: (error: Error) => {
       console.error('Failed to unsuspend user:', error);
@@ -218,6 +220,7 @@ export function useApproveOnboarding() {
       queryClient.invalidateQueries({ queryKey: ['admin-members'] });
       queryClient.invalidateQueries({ queryKey: ['people-members'] });
       queryClient.invalidateQueries({ queryKey: ['admin-actions'] });
+      toast.success('Onboarding approved');
     },
     onError: (error: Error) => {
       console.error('Failed to approve onboarding:', error);
@@ -244,6 +247,7 @@ export function useChangeAccessStatus() {
       queryClient.invalidateQueries({ queryKey: ['admin-members'] });
       queryClient.invalidateQueries({ queryKey: ['people-members'] });
       queryClient.invalidateQueries({ queryKey: ['admin-actions'] });
+      toast.success(`User status changed to ${variables.status}`);
     },
     onError: () => {
       toast.error('Failed to change user status');
@@ -409,6 +413,7 @@ export function useRestoreUser() {
       queryClient.invalidateQueries({ queryKey: ['people-members'] });
       queryClient.invalidateQueries({ queryKey: ['admin-users-detailed'] });
       queryClient.invalidateQueries({ queryKey: ['admin-actions'] });
+      toast.success('Account restored');
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to restore user');
@@ -435,6 +440,7 @@ export function useHardDeleteUser() {
       queryClient.invalidateQueries({ queryKey: ['people-members'] });
       queryClient.invalidateQueries({ queryKey: ['admin-users-detailed'] });
       queryClient.invalidateQueries({ queryKey: ['admin-actions'] });
+      toast.success('Account permanently deleted');
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to delete user');

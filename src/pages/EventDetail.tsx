@@ -802,6 +802,7 @@ function AttendeesTab({ attendees, attendeeProfiles, isLoading, eventTitle }: At
       }));
       const { error: partErr } = await supabase.from("conversation_participants").insert(participants);
       if (partErr) throw partErr;
+      toast.success(`Group chat created with ${selectedRegisteredUserIds.length} attendees`);
       navigate(`/messages?conversation=${conv.id}`);
     } catch (err: unknown) {
       toast.error(errorMessage(err, "Failed to create group chat"));

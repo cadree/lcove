@@ -53,6 +53,7 @@ export function FinalCTA({ onOpenCreatorApplication }: FinalCTAProps) {
       setIsSubscribed(true);
       setName("");
       setEmail("");
+      toast.success("Welcome to the community! Check your inbox soon.");
     } catch (error) {
       console.error("Newsletter signup error:", error);
       toast.error("Something went wrong. Please try again.");

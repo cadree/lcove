@@ -151,6 +151,7 @@ const PublicBookingPage = () => {
       if (apptError) throw apptError;
 
       setIsConfirmed(true);
+      toast.success("Booking confirmed!");
     } catch (error: unknown) {
       console.error("Booking error:", error);
       toast.error(errorMessage(error, "Failed to create booking"));
