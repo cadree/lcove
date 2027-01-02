@@ -5,7 +5,7 @@
       "bundles": {}
     },
     "202611222244": {
-      "current": "1.0.5-web.32",
+      "current": "1.0.5-web.33",
       "bundles": {
         "1.0.5-web.1": {
           "url": "https://etherbylcove.com/native-updates/bundles/202611222244-1.0.5-web.1.zip",
@@ -134,11 +134,15 @@
         "1.0.5-web.32": {
           "url": "https://etherbylcove.com/native-updates/bundles/202611222244-1.0.5-web.32.zip",
           "checksum": "aa882a1f1e6e9236c7d78e041e812742443b0f589d7617b50b9e692dd5f9b55f"
+        },
+        "1.0.5-web.33": {
+          "url": "https://etherbylcove.com/native-updates/bundles/202611222244-1.0.5-web.33.zip",
+          "checksum": "dd3a3fb3c2473f0bd8b8aa85b163c59d7d2e425b66120ff197fc3536cbc89542"
         }
       }
     },
     "202611231300": {
-      "current": "1.0.6-web.29",
+      "current": "1.0.6-web.30",
       "bundles": {
         "1.0.6-web.1": {
           "url": "https://etherbylcove.com/native-updates/bundles/202611231300-1.0.6-web.1.zip",
@@ -255,6 +259,10 @@
         "1.0.6-web.29": {
           "url": "https://etherbylcove.com/native-updates/bundles/202611231300-1.0.6-web.29.zip",
           "checksum": "aa882a1f1e6e9236c7d78e041e812742443b0f589d7617b50b9e692dd5f9b55f"
+        },
+        "1.0.6-web.30": {
+          "url": "https://etherbylcove.com/native-updates/bundles/202611231300-1.0.6-web.30.zip",
+          "checksum": "dd3a3fb3c2473f0bd8b8aa85b163c59d7d2e425b66120ff197fc3536cbc89542"
         }
       }
     }
