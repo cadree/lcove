@@ -68,7 +68,6 @@ export function useCreateCommunityUpdate() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community-updates'] });
-      toast.success('Update published');
     },
     onError: () => {
       toast.error('Failed to publish update');
@@ -91,7 +90,6 @@ export function useUpdateCommunityUpdate() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community-updates'] });
-      toast.success('Update saved');
     },
   });
 }
@@ -110,7 +108,6 @@ export function useDeleteCommunityUpdate() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community-updates'] });
-      toast.success('Update deleted');
     },
   });
 }

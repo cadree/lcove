@@ -42,7 +42,6 @@ export function PipelineSelector({ currentPipeline, onPipelineChange }: Pipeline
       onPipelineChange(pipeline);
       setShowCreateDialog(false);
       setNewName("");
-      toast.success("Pipeline created");
     } catch (error) {
       toast.error("Failed to create pipeline");
     }
@@ -56,7 +55,6 @@ export function PipelineSelector({ currentPipeline, onPipelineChange }: Pipeline
       setShowEditDialog(false);
       setEditingPipeline(null);
       setEditName("");
-      toast.success("Pipeline renamed");
     } catch (error) {
       toast.error("Failed to rename pipeline");
     }
@@ -74,7 +72,6 @@ export function PipelineSelector({ currentPipeline, onPipelineChange }: Pipeline
         const remaining = pipelines.find(p => p.id !== pipeline.id);
         if (remaining) onPipelineChange(remaining);
       }
-      toast.success("Pipeline deleted");
     } catch (error) {
       toast.error("Failed to delete pipeline");
     }
@@ -90,9 +87,9 @@ export function PipelineSelector({ currentPipeline, onPipelineChange }: Pipeline
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="gap-2 font-display text-xl font-semibold px-2">
-            {currentPipeline?.name || "Pipeline"}
-            <ChevronDown className="w-4 h-4 text-muted-foreground" />
+          <Button variant="ghost" className="h-auto min-w-0 max-w-[12rem] gap-1 px-1 font-display text-lg font-semibold sm:max-w-[16rem] sm:text-xl">
+            <span className="truncate">{currentPipeline?.name || "Pipeline"}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { httpStatusForError } from "../_shared/http-error.mjs";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const TWILIO_ACCOUNT_SID = Deno.env.get("TWILIO_ACCOUNT_SID");
@@ -45,7 +46,7 @@ const getEmailTemplate = (title: string, body: string) => {
                 <tr>
                   <td style="padding: 40px; text-align: center;">
                     <div style="width: 60px; height: 60px; background: #E91E63; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center;">
-                      <span style="color: white; font-size: 24px;">✦</span>
+                      <img src="https://etherbylcove.com/lc-logo-white.png" alt="LC" width="24" height="24" style="width: 24px; height: 24px; display: inline-block; vertical-align: middle;" />
                     </div>
                     <h1 style="color: #ffffff; font-size: 24px; margin: 0 0 16px; font-weight: 600;">
                       ${title}
@@ -338,7 +339,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ error: errorMessage }),
       { 
-        status: errorMessage === "Unauthorized" ? 401 : 400,
+        status: httpStatusForError(error),
         headers: { ...corsHeaders, "Content-Type": "application/json" } 
       }
     );

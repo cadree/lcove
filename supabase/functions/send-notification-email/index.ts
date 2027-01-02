@@ -1,6 +1,9 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { requireUserOrService } from "../_shared/require-caller.ts";
+import { getBearerUser, requestRole, requireUserOrService } from "../_shared/require-caller.ts";
+import { escapeHtml, noticeForUser } from "../_shared/notification-auth.mjs";
+import { buildNotificationEmailHtml, resolveNotificationPrefs } from "../_shared/notification-dispatcher.mjs";
+import { httpStatusForError } from "../_shared/http-error.mjs";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const EMAIL_FROM = "ETHER <notifications@etherbylcove.com>";
@@ -31,6 +34,7 @@ const getEmailTemplate = (type: string, title: string, body: string) => {
     like: "#E91E63",
     comment: "#2196F3",
     project_invite: "#4CAF50",
+    item_invite: "#4CAF50",
     event_reminder: "#FF9800",
     live_stream: "#F44336",
   };
@@ -52,13 +56,13 @@ const getEmailTemplate = (type: string, title: string, body: string) => {
                 <tr>
                   <td style="padding: 40px; text-align: center;">
                     <div style="width: 60px; height: 60px; background: ${color}; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center;">
-                      <span style="color: white; font-size: 24px;">✦</span>
+                      <img src="https://etherbylcove.com/lc-logo-white.png" alt="LC" width="24" height="24" style="width: 24px; height: 24px; display: inline-block; vertical-align: middle;" />
                     </div>
                     <h1 style="color: #ffffff; font-size: 24px; margin: 0 0 16px; font-weight: 600;">
-                      ${title}
+                      ${escapeHtml(title)}
                     </h1>
                     <p style="color: #a0a0a0; font-size: 16px; line-height: 1.6; margin: 0 0 30px;">
-                      ${body}
+                      ${escapeHtml(body)}
                     </p>
                     <a href="https://etherbylcove.com/notifications" 
                        style="display: inline-block; background: ${color}; color: white; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 14px;">
@@ -94,15 +98,43 @@ serve(async (req) => {
   if (denied) return denied;
 
   try {
-    // Validate sender email before processing
-    validateSenderEmail(EMAIL_FROM);
-    
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
     );
 
-    const { user_id, notification_type, title, body, data }: NotificationEmailRequest = await req.json();
+    const requestBody: NotificationEmailRequest = await req.json();
+    const { user_id, notification_type } = requestBody;
+    let { title, body, data } = requestBody;
+
+    const role = requestRole(req);
+    if (role !== "service_role") {
+      const callerId = await getBearerUser(req.headers.get("Authorization"), supabaseClient);
+      const notice = await noticeForUser(supabaseClient, {
+        callerId,
+        recipientId: user_id,
+        notificationType: notification_type,
+        data,
+      });
+      if (!notice.ok) {
+        return new Response(JSON.stringify({ error: notice.error }), {
+          status: notice.status,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      title = notice.title;
+      body = notice.body;
+      data = notice.data;
+    }
+
+    if (!user_id || !title) {
+      return new Response(JSON.stringify({ error: "user_id and title are required" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    validateSenderEmail(EMAIL_FROM);
 
     console.log("Sending notification email for user:", user_id, "type:", notification_type);
 
@@ -117,18 +149,38 @@ serve(async (req) => {
       );
     }
 
-    // Check if email notifications are enabled and notification type is enabled
+    // Check suppression list
+    const recipientEmail = userData.user.email.trim().toLowerCase();
+    const { data: suppressed } = await supabaseClient
+      .from("suppressed_emails")
+      .select("id")
+      .eq("email", recipientEmail)
+      .maybeSingle();
+    if (suppressed) {
+      return new Response(
+        JSON.stringify({ message: "Recipient email is suppressed" }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Check if email notifications are enabled (default true when no preferences row exists)
     const { data: prefs } = await supabaseClient
       .from("notification_preferences")
       .select("*")
       .eq("user_id", user_id)
-      .single();
+      .maybeSingle();
+    const resolved = resolveNotificationPrefs(prefs);
 
-    // Check if email delivery is enabled
-    if (!prefs?.email_enabled) {
+    if (!resolved.emailEnabled) {
       console.log("Email notifications disabled for user:", user_id);
       return new Response(
         JSON.stringify({ message: "Email notifications disabled" }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (!resolved.isTypeEnabled(notification_type)) {
+      return new Response(
+        JSON.stringify({ message: `${notification_type} notifications disabled` }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -139,6 +191,7 @@ serve(async (req) => {
       like: "likes_enabled",
       comment: "comments_enabled",
       project_invite: "project_invites_enabled",
+        item_invite: "project_invites_enabled",
       event_reminder: "event_reminders_enabled",
       live_stream: "live_streams_enabled",
       admin: "admin_enabled",
@@ -153,7 +206,24 @@ serve(async (req) => {
       );
     }
 
-    const html = getEmailTemplate(notification_type, title, body);
+    const { data: existingToken } = await supabaseClient
+      .from("email_unsubscribe_tokens")
+      .select("token")
+      .eq("email", recipientEmail)
+      .is("used_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    let unsubToken = existingToken?.token as string | undefined;
+    if (!unsubToken) {
+      const bytes = new Uint8Array(24);
+      crypto.getRandomValues(bytes);
+      unsubToken = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      await supabaseClient.from("email_unsubscribe_tokens").insert({ token: unsubToken, email: recipientEmail });
+    }
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
+    const unsubscribeUrl = supabaseUrl ? `${supabaseUrl}/functions/v1/handle-email-unsubscribe?token=${unsubToken}` : undefined;
+    const html = buildNotificationEmailHtml({ type: notification_type, title, body, unsubscribeUrl });
 
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -163,9 +233,13 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         from: EMAIL_FROM,
-        to: [userData.user.email],
+        to: [recipientEmail],
         subject: title,
         html,
+        headers: unsubscribeUrl ? {
+          "List-Unsubscribe": `<${unsubscribeUrl}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        } : undefined,
       }),
     });
 
@@ -190,7 +264,7 @@ serve(async (req) => {
     console.error("Error sending notification email:", errorMessage);
     return new Response(
       JSON.stringify({ error: errorMessage }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: httpStatusForError(error), headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
 });

@@ -1,15 +1,19 @@
+import { callRpc } from '@/lib/rpc';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserBlocks } from '@/hooks/useUserBlocks';
 import { toast } from 'sonner';
+import { shotConversations, shotSessionEnabled } from '@/lib/shotSession';
+import { isHiddenForMe } from '@/lib/conversationHidden';
 
 interface Participant {
   user_id: string;
   joined_at: string;
   last_read_at: string | null;
   is_muted: boolean;
+  role?: 'owner' | 'moderator' | 'member' | null;
   project_role_name?: string | null;
   profile?: {
     display_name: string | null;
@@ -36,6 +40,8 @@ interface Conversation {
   created_at: string;
   updated_at: string;
   project_id?: string | null;
+  parent_conversation_id?: string | null;
+  oversight?: boolean;
   project?: ProjectInfo | null;
   participants?: Participant[];
   last_message?: {
@@ -56,6 +62,7 @@ export function useConversations() {
     queryKey: ['conversations', user?.id],
     queryFn: async () => {
       if (!user) return [];
+      if (shotSessionEnabled()) return shotConversations(user.id);
 
       // Get all conversations user is part of
       const { data: participations, error: partError } = await supabase
@@ -64,9 +71,21 @@ export function useConversations() {
         .eq('user_id', user.id);
 
       if (partError) throw partError;
-      if (!participations?.length) return [];
 
-      const conversationIds = participations.map(p => p.conversation_id);
+      const participationIds = new Set((participations ?? []).map((row) => row.conversation_id));
+      // Chats I can read without being in them: project chats I own, and sub chats of a
+      // trip I organize. RLS decides; this only asks for chats that can be oversight.
+      const { data: projectChats, error: projectChatError } = await supabase
+        .from('conversations')
+        .select('id')
+        .or('project_id.not.is.null,parent_conversation_id.not.is.null');
+      if (projectChatError) throw projectChatError;
+
+      const oversightIds = (projectChats ?? [])
+        .map((row) => row.id)
+        .filter((id) => !participationIds.has(id));
+      const conversationIds = [...participationIds, ...oversightIds];
+      if (conversationIds.length === 0) return [];
 
       // Get conversation details
       const { data: convos, error: convError } = await supabase
@@ -80,7 +99,7 @@ export function useConversations() {
       // Get all participants for these conversations
       const { data: allParticipants } = await supabase
         .from('conversation_participants')
-        .select('conversation_id, user_id, joined_at, last_read_at, is_muted, project_role_name')
+        .select('conversation_id, user_id, joined_at, last_read_at, is_muted, role, project_role_name')
         .in('conversation_id', conversationIds);
 
       // Fetch project details for project-linked conversations
@@ -136,10 +155,32 @@ export function useConversations() {
         })
       );
 
+      // Chats this member removed from their list. Tolerate a missing table so
+      // the list still loads if the web ships before the migration.
+      const hiddenClient = supabase as unknown as {
+        from: (table: string) => {
+          select: (columns: string) => {
+            eq: (column: string, value: string) => Promise<{
+              data: { conversation_id: string; hidden_at: string }[] | null;
+              error: unknown;
+            }>;
+          };
+        };
+      };
+      const { data: hiddenRows, error: hiddenError } = await hiddenClient
+        .from('conversation_hidden')
+        .select('conversation_id, hidden_at')
+        .eq('user_id', user.id);
+      const hiddenMap = new Map(
+        hiddenError ? [] : (hiddenRows ?? []).map((row) => [row.conversation_id, row.hidden_at]),
+      );
+
       const unreadMap = new Map(unreadCounts.map(uc => [uc.convId, uc.count]));
       const mutedMap = new Map(participations.map(p => [p.conversation_id, p.is_muted]));
 
-      return (convos || []).map(conv => {
+      return (convos || [])
+        .filter((conv) => !isHiddenForMe(hiddenMap.get(conv.id), lastMessageMap.get(conv.id)?.created_at))
+        .map(conv => {
         const projectId = conv.project_id;
         return {
           ...conv,
@@ -155,6 +196,7 @@ export function useConversations() {
           last_message: lastMessageMap.get(conv.id),
           unread_count: unreadMap.get(conv.id) || 0,
           is_muted: mutedMap.get(conv.id) || false,
+          oversight: !participationIds.has(conv.id),
         };
       }) as Conversation[];
     },
@@ -166,55 +208,9 @@ export function useConversations() {
     mutationFn: async (otherUserId: string) => {
       if (!user) throw new Error('Must be logged in');
 
-      // Check if conversation already exists
-      const { data: existingParticipations } = await supabase
-        .from('conversation_participants')
-        .select('conversation_id')
-        .eq('user_id', user.id);
-
-      const myConvIds = existingParticipations?.map(p => p.conversation_id) || [];
-
-      if (myConvIds.length > 0) {
-        const { data: otherParticipations } = await supabase
-          .from('conversation_participants')
-          .select('conversation_id')
-          .eq('user_id', otherUserId)
-          .in('conversation_id', myConvIds);
-
-        if (otherParticipations?.length) {
-          // Check if it's a direct conversation
-          for (const op of otherParticipations) {
-            const { data: conv } = await supabase
-              .from('conversations')
-              .select('*')
-              .eq('id', op.conversation_id)
-              .eq('type', 'direct')
-              .maybeSingle();
-            
-            if (conv) return conv;
-          }
-        }
-      }
-
-      // Create new conversation
-      const { data: conv, error: convError } = await supabase
-        .from('conversations')
-        .insert({ type: 'direct', created_by: user.id })
-        .select()
-        .single();
-
-      if (convError) throw convError;
-
-      // Add participants
-      const { error: partError } = await supabase
-        .from('conversation_participants')
-        .insert([
-          { conversation_id: conv.id, user_id: user.id },
-          { conversation_id: conv.id, user_id: otherUserId },
-        ]);
-
-      if (partError) throw partError;
-
+      const id = await callRpc<string>('get_or_create_direct_conversation', { p_other: otherUserId });
+      const { data: conv, error } = await supabase.from('conversations').select('*').eq('id', id).single();
+      if (error) throw error;
       return conv;
     },
     onSuccess: () => {
@@ -227,30 +223,13 @@ export function useConversations() {
     mutationFn: async ({ name, participantIds }: { name: string; participantIds: string[] }) => {
       if (!user) throw new Error('Must be logged in');
 
-      const { data: conv, error: convError } = await supabase
-        .from('conversations')
-        .insert({ type: 'group', name, created_by: user.id })
-        .select()
-        .single();
-
-      if (convError) throw convError;
-
-      const participants = [user.id, ...participantIds].map(uid => ({
-        conversation_id: conv.id,
-        user_id: uid,
-      }));
-
-      const { error: partError } = await supabase
-        .from('conversation_participants')
-        .insert(participants);
-
-      if (partError) throw partError;
-
+      const id = await callRpc<string>('create_group_with_privacy', { p_name: name, p_members: participantIds });
+      const { data: conv, error } = await supabase.from('conversations').select('*').eq('id', id).single();
+      if (error) throw error;
       return conv;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success('Group created');
     },
   });
 
@@ -269,7 +248,6 @@ export function useConversations() {
     },
     onSuccess: (_, { muted }) => {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success(muted ? 'Conversation muted' : 'Conversation unmuted');
     },
   });
 
@@ -288,48 +266,32 @@ export function useConversations() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success('You left the group');
     },
     onError: () => {
       toast.error('Failed to leave group');
     },
   });
 
-  // Delete entire conversation (remove all messages then conversation)
+  // "Delete Chat" removes the chat from this member's list only. It never
+  // deletes the conversation, its messages or anyone's membership, so a
+  // project chat, a creative-trip chat and the other members' history stay
+  // intact. The chat comes back when someone sends a newer message.
   const deleteConversation = useMutation({
     mutationFn: async (conversationId: string) => {
       if (!user) throw new Error('Must be logged in');
-
-      // Delete all messages in conversation
-      const { error: msgError } = await supabase
-        .from('messages')
-        .delete()
-        .eq('conversation_id', conversationId);
-
-      if (msgError) throw msgError;
-
-      // Delete all participants
-      const { error: partError } = await supabase
-        .from('conversation_participants')
-        .delete()
-        .eq('conversation_id', conversationId);
-
-      if (partError) throw partError;
-
-      // Delete the conversation itself
-      const { error: convError } = await supabase
-        .from('conversations')
-        .delete()
-        .eq('id', conversationId);
-
-      if (convError) throw convError;
+      await callRpc<string>('hide_conversation_for_me', { p_conversation_id: conversationId });
     },
-    onSuccess: () => {
+    onSuccess: (_data, conversationId) => {
+      // Drop it from the list now; the refetch can take a moment on a slow phone.
+      queryClient.setQueriesData<{ id: string }[]>({ queryKey: ['conversations'] }, (old) =>
+        Array.isArray(old) ? old.filter((conversation) => conversation.id !== conversationId) : old,
+      );
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success('Conversation deleted');
     },
-    onError: () => {
-      toast.error('Failed to delete conversation');
+    onError: (error) => {
+      toast.error('Failed to delete conversation', {
+        description: error instanceof Error ? error.message : undefined,
+      });
     },
   });
 

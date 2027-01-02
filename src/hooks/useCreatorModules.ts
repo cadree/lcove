@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { toast } from 'sonner';
 
 export type CreatorRoleType = 'model' | 'chef' | 'dj' | 'dancer' | 'filmmaker' | 'photographer' | 'musician' | 'artist';
 
@@ -117,7 +116,6 @@ export function useToggleCreatorRole() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['creator-roles'] });
-      toast.success('Role updated');
     },
   });
 }
@@ -154,7 +152,6 @@ export function useAddPortfolioItem() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-      toast.success('Portfolio item added');
     },
   });
 }
@@ -191,7 +188,6 @@ export function useAddMenuItem() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['menu'] });
-      toast.success('Menu item added');
     },
   });
 }
@@ -228,7 +224,6 @@ export function useAddDJMix() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dj-mixes'] });
-      toast.success('Mix added');
     },
   });
 }
@@ -265,7 +260,6 @@ export function useAddDanceVideo() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dance-videos'] });
-      toast.success('Video added');
     },
   });
 }

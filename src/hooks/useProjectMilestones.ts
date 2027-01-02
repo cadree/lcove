@@ -64,7 +64,6 @@ export function useCreateMilestone() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['project-milestones', variables.project_id] });
-      toast({ title: 'Milestone created' });
     },
     onError: (error) => {
       toast({
@@ -92,7 +91,11 @@ export function useUpdateMilestoneStatus() {
     }) => {
       const updates: TablesUpdate<"project_milestones"> = { status };
       
-      if (status === 'submitted') {
+      if (status === 'pending') {
+        updates.submitted_at = null;
+        updates.approved_at = null;
+        updates.paid_at = null;
+      } else if (status === 'submitted') {
         updates.submitted_at = new Date().toISOString();
       } else if (status === 'approved') {
         updates.approved_at = new Date().toISOString();
@@ -109,7 +112,6 @@ export function useUpdateMilestoneStatus() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['project-milestones', variables.projectId] });
-      toast({ title: 'Milestone updated' });
     },
     onError: (error) => {
       toast({

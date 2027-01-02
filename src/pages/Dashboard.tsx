@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { BackButton } from "@/components/navigation/BackButton";
 import { motion } from "framer-motion";
 import { format, formatDistanceToNow } from "date-fns";
+import { formatEventDate } from "@/lib/eventTime";
 import {
-  ArrowLeft,
   Calendar,
   DollarSign,
   Users,
@@ -14,8 +15,8 @@ import {
   Coins,
   BarChart3,
   CalendarPlus,
-  Sparkles,
 } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -61,16 +62,9 @@ export default function Dashboard() {
         className="sticky top-0 z-50 backdrop-blur-xl bg-background/95 border-b border-border/30"
         style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 0px)" }}
       >
-        <div className="flex items-center justify-between px-4 h-14">
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2">
           <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate(-1)}
-              className="h-9 w-9"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
+            <BackButton label="Back" className="h-11 w-11" />
             <div>
               <h1 className="text-lg font-display font-semibold">Event Dashboard</h1>
               <p className="text-xs text-muted-foreground">Your hosting overview</p>
@@ -266,7 +260,7 @@ export default function Dashboard() {
         <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-medium flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-500" />
+              <LCIcon className="h-4 w-4 text-amber-500" />
               Upcoming Events
             </CardTitle>
           </CardHeader>
@@ -300,7 +294,7 @@ export default function Dashboard() {
                       <div className="min-w-0">
                         <p className="text-sm font-medium truncate">{event.title}</p>
                         <p className="text-xs text-muted-foreground">
-                          {format(new Date(event.start_date), "MMM d, h:mm a")}
+                          {formatEventDate(event.start_date, event.timezone, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                         </p>
                         <div className="flex items-center gap-2 mt-1">
                           <Badge variant="secondary" className="text-[10px] px-1.5 py-0">

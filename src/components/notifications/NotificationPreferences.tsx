@@ -1,11 +1,15 @@
 import React from 'react';
-import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Bell, Mail, Smartphone, FolderKanban, CalendarPlus, CheckCircle } from 'lucide-react';
+import { MessageSquare, Heart, MessageCircle, Users, Calendar, Radio, Bell, Mail, FolderKanban, CalendarPlus, CheckCircle, Briefcase, AtSign, ShieldCheck, Plane } from 'lucide-react';
+import { IosPushInstallSteps } from '@/components/settings/IosPushInstallSteps';
 import { useNotificationPreferences } from '@/hooks/useNotifications';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { isIosApp } from '@/lib/platform';
+import { useIsAdmin } from '@/hooks/useAdmin';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import { iconFills } from '@/components/world/SquircleIcon';
 
 interface PreferenceItemProps {
   icon: React.ReactNode;
@@ -26,7 +30,10 @@ const PreferenceItem: React.FC<PreferenceItemProps> = ({
 }) => (
   <div className="flex items-center justify-between py-3">
     <div className="flex items-center gap-3">
-      <div className="flex-shrink-0 w-9 h-9 rounded-full bg-muted flex items-center justify-center">
+      <div
+        className="squircle-icon shrink-0 text-[#0A0A0A] [&_svg]:!h-4 [&_svg]:!w-4 [&_svg]:!text-current"
+        style={{ width: 36, height: 36, backgroundImage: iconFills.bone }}
+      >
         {icon}
       </div>
       <div>
@@ -40,7 +47,8 @@ const PreferenceItem: React.FC<PreferenceItemProps> = ({
 
 export const NotificationPreferences: React.FC = () => {
   const { preferences, isLoading, updatePreferences } = useNotificationPreferences();
-  const { isSupported, permission, requestPermission } = usePushNotifications();
+  const { isAdmin } = useIsAdmin();
+  const { isSupported, permission, requestPermission, status } = usePushNotifications();
 
   const handlePushToggle = async (checked: boolean) => {
     if (checked && permission !== 'granted') {
@@ -72,7 +80,13 @@ export const NotificationPreferences: React.FC = () => {
     );
   }
 
-  const pushDescription = !isSupported 
+  const needsHomeScreen = status === 'needs_home_screen';
+  const iosPushOff = status === 'permission_denied' && isIosApp();
+  const pushDescription = needsHomeScreen
+    ? 'Add Ether to your Home Screen, then turn push on'
+    : iosPushOff
+    ? 'Notifications are off: turn on in iPhone Settings'
+    : !isSupported
     ? 'Not supported in this browser'
     : permission === 'denied'
     ? 'Permission denied - enable in browser settings'
@@ -80,7 +94,7 @@ export const NotificationPreferences: React.FC = () => {
 
   return (
     <div className="p-4 pb-24 sm:pb-8">
-      <h3 className="text-lg font-semibold mb-1">Notification Preferences</h3>
+      <h3 className="text-lg font-semibold mb-1 pr-12">Notification Preferences</h3>
       <p className="text-sm text-muted-foreground mb-4">
         Choose what you want to be notified about
       </p>
@@ -89,9 +103,33 @@ export const NotificationPreferences: React.FC = () => {
         <PreferenceItem
           icon={<MessageSquare className="h-4 w-4" />}
           label="Messages"
-          description="New direct messages and group chats"
+          description="New direct messages, group chats and sub-chats"
           checked={preferences.messages_enabled ?? true}
           onCheckedChange={(checked) => updatePreferences({ messages_enabled: checked })}
+        />
+
+        <PreferenceItem
+          icon={<AtSign className="h-4 w-4" />}
+          label="Mentions"
+          description="When someone @mentions you in a chat"
+          checked={preferences.mentions_enabled ?? true}
+          onCheckedChange={(checked) => updatePreferences({ mentions_enabled: checked })}
+        />
+
+        <PreferenceItem
+          icon={<ShieldCheck className="h-4 w-4" />}
+          label="Group Roles & Tasks"
+          description="Role requests, approvals and task claims"
+          checked={preferences.group_roles_enabled ?? true}
+          onCheckedChange={(checked) => updatePreferences({ group_roles_enabled: checked })}
+        />
+
+        <PreferenceItem
+          icon={<Plane className="h-4 w-4" />}
+          label="Travel & Escrow"
+          description="Trip invites, pledges, payment alerts, receipts and refunds"
+          checked={preferences.travel_escrow_enabled ?? true}
+          onCheckedChange={(checked) => updatePreferences({ travel_escrow_enabled: checked })}
         />
 
         <PreferenceItem
@@ -159,11 +197,19 @@ export const NotificationPreferences: React.FC = () => {
       </p>
       <div className="space-y-1 pb-4">
         <PreferenceItem
-          icon={<FolderKanban className="h-4 w-4 text-green-500" />}
+          icon={<FolderKanban className="h-4 w-4 text-primary" />}
           label="New Projects"
-          description="When new collaboration projects are posted"
-          checked={preferences.new_projects_enabled ?? false}
+          description="When a new project idea is posted. Turn this off to stop those alerts."
+          checked={preferences.new_projects_enabled ?? true}
           onCheckedChange={(checked) => updatePreferences({ new_projects_enabled: checked })}
+        />
+
+        <PreferenceItem
+          icon={<Briefcase className="h-4 w-4 text-primary" />}
+          label="New Gigs"
+          description="When a new gig is posted. Turn this off to stop those alerts."
+          checked={preferences.new_gigs_enabled ?? true}
+          onCheckedChange={(checked) => updatePreferences({ new_gigs_enabled: checked })}
         />
 
         <PreferenceItem
@@ -175,6 +221,20 @@ export const NotificationPreferences: React.FC = () => {
         />
       </div>
 
+      {isAdmin && (
+        <>
+          <Separator className="my-6" />
+          <h4 className="text-sm font-semibold mb-3">Admin Review Alerts</h4>
+          <PreferenceItem
+            icon={<Bell className="h-4 w-4" />}
+            label="New member applications"
+            description="Push alerts for new creator applications. Off by default; the review Gmail remains enabled."
+            checked={preferences.new_member_applications_push_enabled ?? false}
+            onCheckedChange={(checked) => updatePreferences({ new_member_applications_push_enabled: checked })}
+          />
+        </>
+      )}
+
       <Separator className="my-6" />
 
       <h4 className="text-sm font-semibold mb-3">Delivery Methods</h4>
@@ -183,26 +243,20 @@ export const NotificationPreferences: React.FC = () => {
           icon={<Bell className="h-4 w-4" />}
           label="Push Notifications"
           description={pushDescription}
-          checked={(preferences.push_enabled ?? false) && permission === 'granted'}
+          checked={(preferences.push_enabled ?? false) && (isIosApp() ? status === 'subscribed' : permission === 'granted')}
           onCheckedChange={handlePushToggle}
-          disabled={!isSupported || permission === 'denied'}
+          disabled={!isSupported || permission === 'denied' || needsHomeScreen || iosPushOff}
         />
+        {needsHomeScreen && <IosPushInstallSteps />}
 
         <PreferenceItem
           icon={<Mail className="h-4 w-4" />}
-          label="Email Notifications"
-          description="Get important updates via email"
-          checked={preferences.email_enabled ?? false}
+          label="Email Fallback"
+          description="Email when push is off or unavailable (batched every 15 min)"
+          checked={preferences.email_enabled ?? true}
           onCheckedChange={(checked) => updatePreferences({ email_enabled: checked })}
         />
 
-        <PreferenceItem
-          icon={<Smartphone className="h-4 w-4" />}
-          label="SMS Notifications"
-          description="Get text messages for new DMs"
-          checked={preferences.sms_enabled ?? false}
-          onCheckedChange={(checked) => updatePreferences({ sms_enabled: checked })}
-        />
       </div>
     </div>
   );

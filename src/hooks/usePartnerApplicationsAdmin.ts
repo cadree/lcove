@@ -100,11 +100,7 @@ export function useAcceptPartnerApplication() {
 
       // Send acceptance email via edge function
       const { error: emailError } = await supabase.functions.invoke('notify-partner-accepted', {
-        body: {
-          applicationId,
-          email: application.contact_email,
-          businessName: application.business_name,
-        },
+        body: { applicationId },
       });
 
       if (emailError) {
@@ -149,7 +145,6 @@ export function useRejectPartnerApplication() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['partner-applications'] });
-      toast.success('Partner application rejected');
     },
     onError: (error: unknown) => {
       toast.error('Failed to reject application: ' + errorMessage(error));
@@ -173,7 +168,6 @@ export function useRemovePartnership() {
       queryClient.invalidateQueries({ queryKey: ['brand-partnerships'] });
       queryClient.invalidateQueries({ queryKey: ['partner-applications'] });
       queryClient.invalidateQueries({ queryKey: ['my-partnership'] });
-      toast.success('Partnership removed successfully');
     },
     onError: (error: unknown) => {
       toast.error('Failed to remove partnership: ' + errorMessage(error));

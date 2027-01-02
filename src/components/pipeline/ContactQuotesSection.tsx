@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useContactQuotes, ContactQuote } from "@/hooks/useContactQuotes";
 import { toast } from "sonner";
+import { readNumber } from "@/lib/numberField";
 
 interface ContactQuotesSectionProps {
   pipelineItemId: string;
@@ -31,16 +32,21 @@ export function ContactQuotesSection({ pipelineItemId }: ContactQuotesSectionPro
       return;
     }
 
+    const amount = readNumber(newQuote.amount, { label: "Amount", min: 0, decimals: 2 });
+    if (amount.error || amount.value === null) {
+      toast.error(amount.error ?? "Enter amount");
+      return;
+    }
+
     try {
       await createQuote({
         title: newQuote.title.trim(),
         description: newQuote.description.trim() || undefined,
-        amount: parseFloat(newQuote.amount),
+        amount: amount.value,
         currency: newQuote.currency,
       });
       setIsDialogOpen(false);
       setNewQuote({ title: '', description: '', amount: '', currency: 'USD' });
-      toast.success("Quote added");
     } catch (error) {
       toast.error("Failed to add quote");
     }
@@ -49,7 +55,6 @@ export function ContactQuotesSection({ pipelineItemId }: ContactQuotesSectionPro
   const handleStatusChange = async (quote: ContactQuote, status: ContactQuote['status']) => {
     try {
       await updateQuote({ quoteId: quote.id, updates: { status } });
-      toast.success(`Quote marked as ${status}`);
     } catch (error) {
       toast.error("Failed to update quote");
     }
@@ -58,7 +63,6 @@ export function ContactQuotesSection({ pipelineItemId }: ContactQuotesSectionPro
   const handleDelete = async (quoteId: string) => {
     try {
       await deleteQuote(quoteId);
-      toast.success("Quote deleted");
     } catch (error) {
       toast.error("Failed to delete quote");
     }
@@ -130,6 +134,9 @@ export function ContactQuotesSection({ pipelineItemId }: ContactQuotesSectionPro
                   <Input
                     id="quote-amount"
                     type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
                     value={newQuote.amount}
                     onChange={(e) => setNewQuote({ ...newQuote, amount: e.target.value })}
                     placeholder="0.00"

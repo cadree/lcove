@@ -418,7 +418,6 @@ export const usePayoutMethods = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payout-methods'] });
-      toast({ title: 'Default payment method updated' });
     },
   });
 
@@ -433,7 +432,6 @@ export const usePayoutMethods = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payout-methods'] });
-      toast({ title: 'Payment method removed' });
     },
   });
 

@@ -55,7 +55,6 @@ export function TaskDetailSheet({
     try {
       await onUpdate(task.id, editTitle.trim(), editDueDate?.toISOString() || null);
       setIsEditing(false);
-      toast.success("Task updated");
     } catch {
       toast.error("Failed to update task");
     } finally {
@@ -190,6 +189,7 @@ export function TaskDetailSheet({
                     Cancel
                   </Button>
                   <Button
+                    type="button"
                     size="sm"
                     onClick={handleSave}
                     disabled={isSaving}

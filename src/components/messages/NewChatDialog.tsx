@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { X, Search, Users, Check } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +11,6 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { OnlineIndicator } from '@/components/ui/online-indicator';
-import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -32,11 +31,18 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
   const { isOnline } = usePresence();
   const [search, setSearch] = useState('');
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [selectedProfiles, setSelectedProfiles] = useState<Record<string, {
+    user_id: string;
+    display_name: string | null;
+    avatar_url: string | null;
+  }>>({});
   const [groupName, setGroupName] = useState('');
   const [isGroup, setIsGroup] = useState(false);
+  const [page, setPage] = useState(0);
+  const [validation, setValidation] = useState('');
 
-  const { data: users = [], isLoading } = useQuery({
-    queryKey: ['all-users', search],
+  const { data: users = [], isLoading, isError } = useQuery({
+    queryKey: ['all-users', user?.id, search, page, blockedIds],
     queryFn: async () => {
       if (!user) return [];
 
@@ -45,7 +51,8 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
         .from('profiles_public')
         .select('user_id, display_name, avatar_url')
         .neq('user_id', user.id)
-        .limit(20);
+        .order('display_name').order('user_id')
+        .range(page * 50, page * 50 + 49);
 
       if (search) {
         query = query.ilike('display_name', `%${search}%`);
@@ -53,7 +60,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
 
       const { data, error } = await query;
       if (error) throw error;
-      return (data || []).filter((person) => !blockedIds.includes(person.user_id));
+      return data || [];
     },
     enabled: open && !!user,
   });
@@ -68,7 +75,15 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
   };
 
   const handleCreate = async () => {
-    if (selectedUsers.length === 0) return;
+    const missing = [];
+    const required = isGroup ? 2 : 1;
+    if (selectedUsers.length < required) missing.push(`Pick ${required - selectedUsers.length} more ${required - selectedUsers.length === 1 ? 'person' : 'people'}`);
+    if (isGroup && !groupName.trim()) missing.push('Add a group name');
+    if (missing.length) {
+      setValidation(missing.join('. '));
+      return;
+    }
+    setValidation('');
 
     try {
       if (selectedUsers.length === 1 && !isGroup) {
@@ -76,37 +91,76 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
         onConversationCreated(conv.id);
       } else {
         const conv = await createGroupConversation.mutateAsync({
-          name: groupName || 'New Group',
+          name: groupName.trim() || 'New Group',
           participantIds: selectedUsers,
         });
         onConversationCreated(conv.id);
       }
       onOpenChange(false);
       setSelectedUsers([]);
+      setSelectedProfiles({});
       setGroupName('');
       setIsGroup(false);
     } catch (error) {
       console.error('Failed to create conversation:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to start conversation');
+      const message = error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' ? error.message : '';
+      setValidation(message || 'Failed to start conversation. Please try again.');
     }
   };
 
+  const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // When the keyboard shrinks the dialog, scroll the middle so the search field and
+  // at least two people rows stay in view, letting the mode buttons scroll away.
+  useEffect(() => {
+    if (!open) return;
+    const body = bodyEl;
+    if (!body) return;
+    const fit = () => {
+      const search = searchRef.current;
+      const list = listRef.current;
+      if (!search || !list) return;
+      // Keep the mode buttons intact on full-height screens; move them only for a short keyboard viewport.
+      const visibleHeight = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
+      if (visibleHeight > 500 && !document.documentElement.hasAttribute("data-keyboard-open")) return;
+      const bodyBox = body.getBoundingClientRect();
+      const need = Math.min(list.getBoundingClientRect().height, 136);
+      const listBottom = list.getBoundingClientRect().top + need;
+      const overflow = listBottom - bodyBox.bottom;
+      if (overflow <= 1) return;
+      const room = search.getBoundingClientRect().top - bodyBox.top;
+      body.scrollTop += Math.min(overflow, Math.max(0, room));
+    };
+    const raf = requestAnimationFrame(fit);
+    const ro = new ResizeObserver(fit);
+    ro.observe(body);
+    window.visualViewport?.addEventListener("resize", fit);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.visualViewport?.removeEventListener("resize", fit);
+    };
+  }, [open, bodyEl, isGroup, selectedUsers.length]);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-card border-border">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-md bg-card border-border flex flex-col overflow-hidden">
+        <DialogHeader className="shrink-0">
           <DialogTitle className="font-display text-xl">
             {isGroup ? 'New Group Chat' : 'New Message'}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* Toggle between DM and Group */}
-          <div className="flex gap-2">
+        <div ref={setBodyEl} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+          {/* Keep both mode buttons fully visible; the results list takes the remaining space. */}
+          <div className="flex shrink-0 flex-col gap-2">
+            <div className="flex shrink-0 flex-row gap-2 max-[360px]:gap-1">
             <Button
               variant={!isGroup ? 'default' : 'outline'}
               size="sm"
-              className="flex-1"
+              className="flex-1 !whitespace-nowrap px-2 max-[360px]:flex-auto max-[360px]:px-1 max-[360px]:tracking-normal"
               onClick={() => {
                 setIsGroup(false);
                 if (selectedUsers.length > 1) {
@@ -119,13 +173,13 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
             <Button
               variant={isGroup ? 'default' : 'outline'}
               size="sm"
-              className="flex-1 gap-2"
+              className="flex-1 gap-2 !whitespace-nowrap px-2 max-[360px]:flex-auto max-[360px]:gap-1 max-[360px]:px-1 max-[360px]:tracking-normal"
               onClick={() => setIsGroup(true)}
             >
               <Users className="w-4 h-4" />
               Group Chat
             </Button>
-          </div>
+            </div>
 
           {/* Group Name Input */}
           {isGroup && (
@@ -133,26 +187,27 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
               placeholder="Group name (required)"
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
-              className="bg-muted/30 border-border/50"
+              className="shrink-0 bg-muted/30 border-border/50"
             />
           )}
+          </div>
 
           {/* Search */}
-          <div className="relative">
+          <div ref={searchRef} className="relative shrink-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search users..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(0); }}
               className="pl-10 bg-muted/30 border-border/50"
             />
           </div>
 
           {/* Selected Users */}
           {selectedUsers.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex max-h-20 shrink-0 flex-wrap gap-2 overflow-y-auto">
               {selectedUsers.map(userId => {
-                const selectedUser = users.find(u => u.user_id === userId);
+                const selectedUser = selectedProfiles[userId];
                 return (
                   <motion.div
                     key={userId}
@@ -172,15 +227,18 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
 
           {/* Helper text for group */}
           {isGroup && selectedUsers.length < 2 && (
-            <p className="text-xs text-muted-foreground">
+            <p className="new-chat-hint shrink-0 text-xs text-muted-foreground">
               Select at least 2 people to create a group chat
             </p>
           )}
 
-          {/* User List */}
-          <div className="max-h-[300px] overflow-y-auto space-y-1">
+          {/* User List: the only shrinking scroller so a short keyboard viewport still shows a tappable row. */}
+          {/* Never shorter than two rows; when the keyboard leaves less room, the body above scrolls instead. */}
+          <div ref={listRef} className="min-h-[8.5rem] flex-1 overflow-y-auto space-y-1">
             {isLoading ? (
               <div className="py-8 text-center text-muted-foreground">Loading...</div>
+            ) : isError ? (
+              <p role="alert">Could not load people. Please try again.</p>
             ) : visibleUsers.length === 0 ? (
               <div className="py-8 text-center text-muted-foreground">
                 {search ? 'No users found' : 'No users available'}
@@ -190,6 +248,10 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
                 <button
                   key={u.user_id}
                   onClick={() => {
+                    setSelectedProfiles(prev => ({
+                      ...prev,
+                      [u.user_id]: { user_id: u.user_id, display_name: u.display_name, avatar_url: u.avatar_url },
+                    }));
                     if (!isGroup && selectedUsers.length === 1 && !selectedUsers.includes(u.user_id)) {
                       // For DM, replace selection
                       setSelectedUsers([u.user_id]);
@@ -230,23 +292,26 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
                 </button>
               ))
             )}
+            <div className="flex justify-between">
+              <Button variant="ghost" disabled={page === 0 || isLoading} onClick={() => setPage(p => p - 1)}>Previous</Button>
+              <Button variant="ghost" disabled={users.length < 50 || isLoading} onClick={() => setPage(p => p + 1)}>More people</Button>
+            </div>
           </div>
-
+        </div>
+          {validation && <p role="alert" className="shrink-0 text-sm text-destructive">{validation}</p>}
           {/* Actions */}
-          <div className="flex gap-2">
+          <div className="shrink-0 flex gap-2 bg-card py-2 max-sm:gap-1">
             <Button
               variant="outline"
-              className="flex-1"
+              className="flex-1 !whitespace-nowrap max-sm:px-3"
               onClick={() => onOpenChange(false)}
             >
               Cancel
             </Button>
             <Button
-              className="flex-1"
+              className="flex-1 !whitespace-nowrap max-sm:px-3"
               onClick={handleCreate}
               disabled={
-                selectedUsers.length === 0 || 
-                (isGroup && (selectedUsers.length < 2 || !groupName.trim())) ||
                 createDirectConversation.isPending || 
                 createGroupConversation.isPending
               }
@@ -254,7 +319,6 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
               {isGroup ? 'Create Group' : 'Start Chat'}
             </Button>
           </div>
-        </div>
       </DialogContent>
     </Dialog>
   );

@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import { Link } from "react-router-dom";
 
 interface HomeHeroCardProps {
@@ -40,7 +41,7 @@ const HomeHeroCard = ({
             transition={{ delay: 0.3 }}
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20"
           >
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
+            <LCIcon className="w-3.5 h-3.5 text-primary" />
             <span className="text-xs font-medium text-primary">Creator Platform</span>
           </motion.div>
 

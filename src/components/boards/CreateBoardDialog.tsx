@@ -69,10 +69,10 @@ export function CreateBoardDialog({ open, onOpenChange }: CreateBoardDialogProps
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" className="!whitespace-nowrap max-sm:px-3" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!title.trim() || createBoard.isPending}>
+            <Button type="submit" className="!whitespace-nowrap max-sm:px-3" disabled={!title.trim() || createBoard.isPending}>
               Create Board
             </Button>
           </div>

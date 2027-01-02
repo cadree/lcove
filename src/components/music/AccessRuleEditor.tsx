@@ -11,13 +11,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Trash2, GripVertical, Sparkles, DollarSign, Share2, Heart } from "lucide-react";
+import { Plus, Trash2, GripVertical, DollarSign, Share2, Heart } from "lucide-react";
+import { LCIcon } from "@/components/brand/LCIcon";
 import type { ExclusiveAccessRule } from "@/hooks/useExclusiveMusic";
 
 const RULE_TYPE_CONFIG = {
   purchase: { icon: DollarSign, label: "One-Time Purchase", color: "text-green-500" },
   subscription: { icon: Heart, label: "Page Subscription", color: "text-pink-500" },
-  tip_goal: { icon: Sparkles, label: "Tip Goal", color: "text-purple-500" },
+  tip_goal: { icon: LCIcon, label: "Tip Goal", color: "text-purple-500" },
   share_unlock: { icon: Share2, label: "Share to Unlock", color: "text-blue-500" },
 };
 

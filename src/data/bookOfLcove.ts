@@ -426,7 +426,7 @@ export const BOOK_PAGES: BookPage[] = [
   },
   {
     pageNumber: 22,
-    title: "Amendments Three Through Six",
+    title: "Amendments Three Through Four",
     content: [
       "3. Create harmony within your self-interest so that it benefits others.",
       "We naturally operate within self-interest. This is not wrong. It is human.",

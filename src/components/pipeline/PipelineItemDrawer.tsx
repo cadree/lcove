@@ -99,7 +99,6 @@ export function PipelineItemDrawer({
         avatar_url: editAvatarUrl.trim() || null,
       });
       setIsEditing(false);
-      toast.success("Contact updated");
     } catch (error) {
       toast.error("Failed to update contact");
     } finally {
@@ -111,7 +110,6 @@ export function PipelineItemDrawer({
     setIsDeleting(true);
     try {
       await onDelete(item.id);
-      toast.success("Contact deleted");
     } catch (error) {
       toast.error("Failed to delete contact");
       setIsDeleting(false);
@@ -142,7 +140,6 @@ export function PipelineItemDrawer({
     if (newStageId === item.stage_id) return;
     try {
       await onMove(item.id, newStageId);
-      toast.success("Contact moved");
     } catch (error) {
       toast.error("Failed to move contact");
     }
@@ -163,7 +160,7 @@ export function PipelineItemDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md">
+      <SheetContent hideClose className="w-full sm:max-w-md">
         <SheetHeader className="pb-4">
           {/* Back Button for iOS */}
           <Button
@@ -452,7 +449,7 @@ export function PipelineItemDrawer({
               <Button variant="outline" onClick={handleCancel} disabled={isSaving} className="flex-1">
                 Cancel
               </Button>
-              <Button onClick={handleSave} disabled={isSaving} className="flex-1">
+              <Button type="button" onClick={handleSave} disabled={isSaving} className="flex-1">
                 {isSaving ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (

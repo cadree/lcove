@@ -1,8 +1,7 @@
 import { motion } from "framer-motion";
+import { revealMotion } from "@/lib/reveal";
 import { Link } from "react-router-dom";
-import { Users, FolderKanban, Calendar, Coins, Store, Music, Heart, ArrowRight, Film, Handshake, Radio, Megaphone } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useFundStats } from "@/hooks/useFundStats";
+import { Users, FolderKanban, Calendar, Coins, Store, Music, Handshake, Radio, Megaphone } from "lucide-react";
 
 const features = [
   {
@@ -16,12 +15,6 @@ const features = [
     title: "Project Calls",
     description: "Structured collaboration. Post roles, find talent, build together. No mass DMs.",
     link: "/projects",
-  },
-  {
-    icon: Film,
-    title: "Creator Networks",
-    description: "Launch your own streaming network. Share films, series, and content with subscribers.",
-    link: "/cinema",
   },
   {
     icon: Calendar,
@@ -38,7 +31,7 @@ const features = [
   {
     icon: Handshake,
     title: "Partners",
-    description: "Studios, venues, and businesses offering exclusive benefits to LC members.",
+    description: "Studios, venues, and businesses offering exclusive benefits to Ether members.",
     link: "/partners",
   },
   {
@@ -61,25 +54,13 @@ const features = [
   },
 ];
 
-const formatCurrency = (value: number): string => {
-  if (value >= 1000) {
-    return `$${(value / 1000).toFixed(0)}K+`;
-  }
-  return `$${value}`;
-};
-
 const FeaturesSection = () => {
-  const { data: fundStats, isLoading } = useFundStats();
-
   return (
     <section className="py-24 px-6">
       <div className="max-w-6xl mx-auto">
         {/* Section Header */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
+          {...revealMotion({ y: 20, duration: 0.6 })}
           className="text-center mb-16"
         >
           <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-medium text-foreground mb-4">
@@ -95,10 +76,7 @@ const FeaturesSection = () => {
           {features.map((feature, index) => (
             <motion.div
               key={feature.title}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: index * 0.1 }}
+              {...revealMotion({ y: 20, delay: index * 0.1 })}
             >
               <Link to={feature.link} className="block h-full">
                 <div className="glass-strong rounded-2xl p-6 hover:bg-accent/30 transition-all duration-300 group h-full cursor-pointer">
@@ -116,72 +94,6 @@ const FeaturesSection = () => {
             </motion.div>
           ))}
         </div>
-
-        {/* Community Fund Highlight Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.3 }}
-          className="mt-12"
-        >
-          <Link to="/fund" className="block">
-            <div className="glass-strong rounded-2xl p-8 bg-gradient-to-br from-primary/10 via-transparent to-ether-tan/10 hover:from-primary/15 hover:to-ether-tan/15 transition-all duration-300 group">
-              <div className="flex flex-col md:flex-row items-center gap-6">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center flex-shrink-0">
-                  <Heart className="w-8 h-8 text-primary-foreground fill-primary-foreground" />
-                </div>
-                <div className="flex-1 text-center md:text-left">
-                  <h3 className="font-display text-2xl font-medium text-foreground mb-2">
-                    Community Fund
-                  </h3>
-                  <p className="text-muted-foreground max-w-xl">
-                    100% transparent. Every dollar, every decision, fully visible. See how member contributions 
-                    fund grants, events, and creative opportunities.
-                  </p>
-                </div>
-                <Button variant="outline" className="group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-                  View Fund
-                  <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                </Button>
-              </div>
-              
-              {/* Mini Stats - Real-time data */}
-              <div className="grid grid-cols-3 gap-4 mt-6 pt-6 border-t border-border/50">
-                <div className="text-center">
-                  <p className="text-2xl font-display font-medium text-foreground">
-                    {isLoading ? (
-                      <span className="animate-pulse">—</span>
-                    ) : (
-                      formatCurrency(fundStats?.lifetime.totalCollected || 0)
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Raised</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-display font-medium text-foreground">
-                    {isLoading ? (
-                      <span className="animate-pulse">—</span>
-                    ) : (
-                      fundStats?.lifetime.grantsAwarded || 0
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Grants Awarded</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-display font-medium text-foreground">
-                    {isLoading ? (
-                      <span className="animate-pulse">—</span>
-                    ) : (
-                      fundStats?.lifetime.creatorsSupported || 0
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Creators Supported</p>
-                </div>
-              </div>
-            </div>
-          </Link>
-        </motion.div>
       </div>
     </section>
   );

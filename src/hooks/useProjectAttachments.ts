@@ -78,7 +78,6 @@ export function useProjectAttachments(projectId?: string) {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['project-attachments', variables.projectId] });
-      toast({ title: 'File uploaded' });
     },
     onError: (error) => {
       toast({ title: 'Upload failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' });
@@ -89,6 +88,7 @@ export function useProjectAttachments(projectId?: string) {
     mutationFn: async ({ projectId, url, name }: { projectId: string; url: string; name: string }) => {
       if (!user?.id) throw new Error('Not authenticated');
 
+      const isYoutube = /(?:youtu\.be\/|youtube\.com\/)/i.test(url);
       const { data, error } = await supabase
         .from('project_attachments')
         .insert({
@@ -96,7 +96,7 @@ export function useProjectAttachments(projectId?: string) {
           uploaded_by: user.id,
           file_url: url,
           file_name: name,
-          file_type: 'link',
+          file_type: isYoutube ? 'video' : 'link',
           file_size: null,
         })
         .select()
@@ -107,7 +107,6 @@ export function useProjectAttachments(projectId?: string) {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['project-attachments', variables.projectId] });
-      toast({ title: 'Link added' });
     },
     onError: (error) => {
       toast({ title: 'Failed to add link', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' });
@@ -125,7 +124,6 @@ export function useProjectAttachments(projectId?: string) {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['project-attachments', variables.projectId] });
-      toast({ title: 'Attachment removed' });
     },
   });
 

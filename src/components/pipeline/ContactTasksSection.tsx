@@ -261,7 +261,6 @@ export function ContactTasksSection({ pipelineItemId }: ContactTasksSectionProps
       });
       setNewTaskTitle("");
       setNewTaskDueDate(undefined);
-      toast.success("Task added");
     } catch (err) {
       toast.error("Failed to add task");
     }
@@ -277,13 +276,11 @@ export function ContactTasksSection({ pipelineItemId }: ContactTasksSectionProps
 
   const handleUpdate = async (taskId: string, title: string, dueAt: string | null) => {
     await updateTask({ taskId, title, dueAt });
-    toast.success("Task updated");
   };
 
   const handleDelete = async (taskId: string) => {
     try {
       await deleteTask(taskId);
-      toast.success("Task deleted");
     } catch (err) {
       toast.error("Failed to delete task");
     }
@@ -292,7 +289,6 @@ export function ContactTasksSection({ pipelineItemId }: ContactTasksSectionProps
   const handleArchiveCompleted = async () => {
     try {
       await archiveCompletedTasks();
-      toast.success("Completed tasks archived");
     } catch {
       toast.error("Failed to archive tasks");
     }
@@ -301,7 +297,6 @@ export function ContactTasksSection({ pipelineItemId }: ContactTasksSectionProps
   const handleClearCompleted = async () => {
     try {
       await clearCompletedTasks();
-      toast.success("Completed tasks cleared");
     } catch {
       toast.error("Failed to clear tasks");
     }

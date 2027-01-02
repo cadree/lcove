@@ -1,4 +1,5 @@
 import React from "react";
+import { reportClientError } from "@/lib/clientErrors";
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -11,8 +12,9 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error) {
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error("App error", error);
+    reportClientError("react", error, info.componentStack ?? undefined);
   }
 
   render() {

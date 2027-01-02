@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { errorMessage } from '@/lib/errorMessage';
 
 export interface BlogPost {
   id: string;
@@ -114,10 +115,9 @@ export function useProfileBlogs(userId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-blogs', targetUserId] });
-      toast.success('Blog saved!');
     },
     onError: (error) => {
-      toast.error('Failed to save blog');
+      toast.error(errorMessage(error, 'Failed to save blog'));
       console.error(error);
     },
   });
@@ -157,7 +157,6 @@ export function useProfileBlogs(userId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-blogs', targetUserId] });
-      toast.success('Blog updated!');
     },
     onError: () => {
       toast.error('Failed to update blog');
@@ -178,7 +177,6 @@ export function useProfileBlogs(userId?: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-blogs', targetUserId] });
-      toast.success('Blog deleted');
     },
     onError: () => {
       toast.error('Failed to delete blog');

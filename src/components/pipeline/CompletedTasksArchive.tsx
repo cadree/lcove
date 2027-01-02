@@ -60,7 +60,6 @@ export function CompletedTasksArchive({
     setRestoringId(taskId);
     try {
       await onRestore(taskId);
-      toast.success("Task restored");
     } catch {
       toast.error("Failed to restore task");
     } finally {
@@ -72,7 +71,6 @@ export function CompletedTasksArchive({
     setDeletingId(taskId);
     try {
       await onDelete(taskId);
-      toast.success("Task deleted permanently");
     } catch {
       toast.error("Failed to delete task");
     } finally {
@@ -83,7 +81,6 @@ export function CompletedTasksArchive({
   const handleClearAll = async () => {
     try {
       await onClearAll();
-      toast.success("All archived tasks cleared");
     } catch {
       toast.error("Failed to clear tasks");
     }

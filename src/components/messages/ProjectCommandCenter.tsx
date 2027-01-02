@@ -1,23 +1,26 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format, formatDistanceToNow, isPast } from 'date-fns';
+import { parseCalendarDate } from '@/lib/calendarDate';
 import {
   ChevronDown, ChevronUp, MapPin, Wrench, Package, DollarSign,
-  Target, Calendar, Users, Image as ImageIcon, FileText, Play,
-  ExternalLink, Clock, CheckCircle2, Circle, AlertCircle, Sparkles,
+  Target, Calendar, Users, Image as ImageIcon,
+  Clock, CheckCircle2, Circle, AlertCircle,
   Edit2, Plus, ClipboardList
 } from 'lucide-react';
+import { LCIcon } from '@/components/brand/LCIcon';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ProjectChatData } from '@/hooks/useProjectChatData';
-import { useCreateMilestone, useUpdateMilestoneStatus, type ProjectMilestone } from '@/hooks/useProjectMilestones';
+import { useCreateMilestone, useUpdateMilestoneStatus } from '@/hooks/useProjectMilestones';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import ProjectChecklist from './ProjectChecklist';
+import { CommandCenterInfoRow as InfoRow, CommandCenterSection as Section, MoodboardTile } from './CommandCenterPrimitives';
 
 type DeliverableEntry = string | { title?: string; name?: string };
 
@@ -31,10 +34,19 @@ interface ProjectCommandCenterProps {
   isOwner: boolean;
 }
 
-function getYouTubeId(url: string): string | null {
-  const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
-  return match ? match[1] : null;
+function timelineRange(start: string | null, end: string | null) {
+  const label = (value: string | null, pattern: string) => {
+    if (!value) return null;
+    const date = parseCalendarDate(value);
+    if (Number.isNaN(date.getTime())) return null;
+    return format(date, pattern);
+  };
+  const startLabel = label(start, 'MMM d');
+  const endLabel = label(end, 'MMM d, yyyy');
+  if (startLabel && endLabel) return `${startLabel} → ${endLabel}`;
+  return startLabel || endLabel;
 }
+
 
 function getNextMilestone(milestones: ProjectChatData['milestones']) {
   const upcoming = milestones
@@ -94,7 +106,6 @@ const ProjectCommandCenter = ({ project, isOwner }: ProjectCommandCenterProps) =
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['project-chat-data', project.id] });
       setEditingTimeline(false);
-      toast.success('Timeline updated');
     },
     onError: () => toast.error('Failed to update timeline'),
   });
@@ -118,11 +129,8 @@ const ProjectCommandCenter = ({ project, isOwner }: ProjectCommandCenterProps) =
 
   const cycleMilestoneStatus = (ms: ProjectChatData['milestones'][0]) => {
     if (!isOwner) return;
-    const order: ProjectMilestone['status'][] = ['pending', 'in_progress', 'submitted', 'approved', 'paid'];
-    const current = order.find((status) => status === ms.status);
-    const idx = current ? order.indexOf(current) : -1;
-    const next = order[Math.min(idx + 1, order.length - 1)];
-    if (next === ms.status) return;
+    const completed = ms.status === 'in_progress' || ms.status === 'submitted' || ms.status === 'approved' || ms.status === 'paid';
+    const next = completed ? 'pending' : 'approved';
     updateMilestoneStatus.mutate({
       milestoneId: ms.id,
       status: next,
@@ -148,7 +156,7 @@ const ProjectCommandCenter = ({ project, isOwner }: ProjectCommandCenterProps) =
         className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/20 transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <Sparkles className="w-4 h-4 text-primary shrink-0" />
+          <LCIcon className="w-4 h-4 text-primary shrink-0" />
           <span className="font-semibold text-sm text-foreground truncate">Project Command Center</span>
           {countdownText && (
             <Badge variant="outline" className="text-[10px] shrink-0">
@@ -188,7 +196,7 @@ const ProjectCommandCenter = ({ project, isOwner }: ProjectCommandCenterProps) =
                 <Section icon={<ImageIcon className="w-4 h-4 text-primary" />} title={`Moodboard (${project.attachments.length})`}>
                   <div className="grid grid-cols-3 gap-2">
                     {visibleAttachments.map(att => (
-                      <AttachmentThumbnail key={att.id} attachment={att} />
+                      <MoodboardTile key={att.id} item={{ id: att.id, title: att.file_name, kind: att.file_type === 'image' ? 'image' : att.file_type === 'pdf' ? 'pdf' : att.file_type === 'doc' ? 'doc' : att.file_type === 'video' ? 'video' : 'link', url: att.file_url, fileName: att.file_name }} />
                     ))}
                   </div>
                   {project.attachments.length > 6 && !showAllAttachments && (
@@ -241,7 +249,7 @@ const ProjectCommandCenter = ({ project, isOwner }: ProjectCommandCenterProps) =
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      {project.timeline_start ? format(new Date(project.timeline_start), 'MMM d') : '?'} → {project.timeline_end ? format(new Date(project.timeline_end), 'MMM d, yyyy') : '?'}
+                      {timelineRange(project.timeline_start, project.timeline_end) || (isOwner ? 'Add dates' : '')}
                     </p>
                   )}
                 </Section>
@@ -318,106 +326,6 @@ const ProjectCommandCenter = ({ project, isOwner }: ProjectCommandCenterProps) =
         )}
       </AnimatePresence>
     </div>
-  );
-};
-
-/* ─── Sub-components ───────────────────────── */
-
-const Section = ({ icon, title, children, action }: { icon: React.ReactNode; title: string; children: React.ReactNode; action?: React.ReactNode }) => (
-  <div>
-    <div className="flex items-center gap-2 mb-2">
-      {icon}
-      <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground flex-1">{title}</h4>
-      {action}
-    </div>
-    {children}
-  </div>
-);
-
-const InfoRow = ({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) => (
-  <div className="flex items-start gap-2 text-sm">
-    <span className="text-muted-foreground mt-0.5">{icon}</span>
-    <span className="text-muted-foreground">{label}:</span>
-    <span className="text-foreground">{value}</span>
-  </div>
-);
-
-const AttachmentThumbnail = ({ attachment }: { attachment: ProjectChatData['attachments'][0] }) => {
-  const [showEmbed, setShowEmbed] = useState(false);
-  const ytId = getYouTubeId(attachment.file_url);
-
-  if (ytId) {
-    return (
-      <div className="relative aspect-video rounded-lg overflow-hidden bg-muted">
-        {showEmbed ? (
-          <iframe
-            src={`https://www.youtube.com/embed/${ytId}?autoplay=1`}
-            className="w-full h-full"
-            allowFullScreen
-            allow="autoplay; encrypted-media"
-            title={attachment.file_name}
-          />
-        ) : (
-          <button onClick={() => setShowEmbed(true)} className="block w-full h-full group">
-            <img src={`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`} alt={attachment.file_name} className="w-full h-full object-cover" />
-            <div className="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/40 transition-colors">
-              <Play className="w-8 h-8 text-white" />
-            </div>
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  if (attachment.file_type === 'pdf' || attachment.file_type === 'doc') {
-    const viewerUrl = `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(attachment.file_url)}`;
-    return (
-      <div className="relative aspect-square rounded-lg overflow-hidden bg-muted/50 border border-border/50 group">
-        {/* Inline preview iframe */}
-        <iframe
-          src={viewerUrl}
-          className="w-full h-full border-0 pointer-events-none"
-          title={attachment.file_name}
-        />
-        {/* Clickable overlay */}
-        <div
-          className="absolute inset-0 z-10 flex flex-col items-end justify-end p-1.5 cursor-pointer bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity"
-          onClick={() => window.open(viewerUrl, '_blank', 'noopener,noreferrer')}
-        >
-          <span className="text-[10px] text-white font-medium bg-primary/90 px-2 py-1 rounded-md flex items-center gap-1">
-            <ExternalLink className="w-3 h-3" /> Open
-          </span>
-        </div>
-        {/* Always-visible file name label */}
-        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent px-1.5 py-1 group-hover:opacity-0 transition-opacity">
-          <span className="text-[9px] text-white truncate block">{attachment.file_name}</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (attachment.file_type === 'image') {
-    return (
-      <a href={attachment.file_url} target="_blank" rel="noopener noreferrer" className="block aspect-square rounded-lg overflow-hidden bg-muted">
-        <img src={attachment.file_url} alt={attachment.file_name} className="w-full h-full object-cover hover:scale-105 transition-transform" />
-      </a>
-    );
-  }
-
-  if (attachment.file_type === 'video') {
-    return (
-      <div className="aspect-video rounded-lg overflow-hidden bg-muted">
-        <video src={attachment.file_url} controls className="w-full h-full object-cover" />
-      </div>
-    );
-  }
-
-  return (
-    <a href={attachment.file_url} target="_blank" rel="noopener noreferrer"
-      className="flex flex-col items-center justify-center aspect-square rounded-lg bg-muted/50 border border-border/50 hover:bg-muted transition-colors p-2">
-      <ExternalLink className="w-5 h-5 text-muted-foreground mb-1" />
-      <span className="text-[10px] text-muted-foreground text-center truncate w-full">{attachment.file_name}</span>
-    </a>
   );
 };
 

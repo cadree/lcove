@@ -68,7 +68,6 @@ export function useUpsertTicketTier() {
     },
     onSuccess: (_d, vars) => {
       qc.invalidateQueries({ queryKey: ["ticket-tiers", vars.event_id] });
-      toast.success("Tier saved");
     },
     onError: (e: Error) => toast.error(e.message || "Failed to save tier"),
   });
@@ -84,7 +83,6 @@ export function useDeleteTicketTier() {
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["ticket-tiers", data.event_id] });
-      toast.success("Tier removed");
     },
     onError: (e: Error) => toast.error(e.message || "Failed to delete tier"),
   });

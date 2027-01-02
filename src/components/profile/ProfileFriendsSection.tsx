@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Users } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
+import { ContactsCircleSheet } from "@/components/people/ContactsCircleSheet";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -71,9 +72,15 @@ export function ProfileFriendsSection() {
     <div className="flex items-center justify-between mb-3">
       <h3 className="font-medium text-foreground flex items-center gap-2">
         <Users className="w-4 h-4" />
-        Friends
+        Top Friends
         {typeof count === "number" ? <span className="text-xs text-muted-foreground">({count})</span> : null}
       </h3>
+      <ContactsCircleSheet>
+        <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+          <UserPlus className="h-3.5 w-3.5" />
+          Contacts
+        </Button>
+      </ContactsCircleSheet>
     </div>
   );
 

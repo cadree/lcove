@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { callRpc } from '@/lib/rpc';
+import type { GroupJoinResult } from '@/hooks/useCollectives';
 
 export interface GroupExpense {
   id: string;
@@ -111,7 +113,6 @@ export function useCreateExpense() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['group-expenses', variables.conversation_id] });
-      toast.success('Expense added');
     },
     onError: () => {
       toast.error('Failed to add expense');
@@ -137,7 +138,6 @@ export function useUpdateContribution() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['group-expenses', variables.conversationId] });
-      toast.success('Payment recorded');
     },
   });
 }
@@ -188,7 +188,6 @@ export function useCreateItinerary() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['group-itinerary', variables.conversation_id] });
-      toast.success('Itinerary created');
     },
   });
 }
@@ -220,7 +219,6 @@ export function useAddItineraryItem() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['group-itinerary', variables.conversationId] });
-      toast.success('Item added');
     },
   });
 }
@@ -251,20 +249,15 @@ export function useJoinGroup() {
 
   return useMutation({
     mutationFn: async (conversationId: string) => {
-      const { error } = await supabase
-        .from('conversation_participants')
-        .insert({
-          conversation_id: conversationId,
-          user_id: user?.id,
-          role: 'member',
-        });
-
-      if (error) throw error;
+      if (!user) throw new Error('Sign in to join');
+      // Private groups only take invites or approved requests; the database enforces it.
+      return callRpc<GroupJoinResult>('join_group', { p_conversation_id: conversationId });
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['community-groups'] });
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success('Joined group');
+      if (result === 'requested') toast.success('Join request sent');
     },
+    onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not join'),
   });
 }

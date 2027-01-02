@@ -1,0 +1,10 @@
+BEGIN;
+DROP POLICY IF EXISTS group_chat_photo_insert ON storage.objects;
+DROP POLICY IF EXISTS group_chat_photo_delete ON storage.objects;
+DROP POLICY IF EXISTS group_chat_photo_insert_guard ON storage.objects;
+DROP POLICY IF EXISTS group_chat_photo_update_guard ON storage.objects;
+DROP POLICY IF EXISTS group_chat_photo_delete_guard ON storage.objects;
+DROP FUNCTION IF EXISTS public.group_chat_set_photo(uuid, text, text);
+DROP FUNCTION IF EXISTS public.can_write_group_chat_photo_object(text);
+DROP FUNCTION IF EXISTS public.can_set_group_chat_photo(uuid);
+COMMIT;
