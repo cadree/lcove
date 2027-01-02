@@ -34,7 +34,7 @@ export function HostDashboardScreen({
   onCreate: () => void;
 }) {
   return (
-    <div className="min-h-screen bg-background px-4 pb-44 pt-6">
+    <div className="min-h-screen bg-background px-4 pb-28 pt-6">
       <label className="text-xs text-muted-foreground" htmlFor="host-account">Hosting as</label>
       <select
         id="host-account"
@@ -68,7 +68,7 @@ export function HostDashboardScreen({
       <button
         type="button"
         onClick={onCreate}
-        className="fixed bottom-6 right-5 z-20 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-lg"
+        className="mt-4 ml-auto flex w-fit items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-lg"
       >
         <Plus className="h-4 w-4" /> Create Event
       </button>
