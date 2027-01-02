@@ -79,7 +79,6 @@ export function CreateSubgroupDialog({
       if (memberError) throw memberError;
 
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      toast.success('Subgroup created');
       setName('');
       setSelected([]);
       onOpenChange(false);

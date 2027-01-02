@@ -269,7 +269,6 @@ export const useAccessRules = (artistUserId?: string) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["access-rules", user?.id] });
-      toast.success("Access rule created!");
     },
     onError: () => toast.error("Failed to create rule"),
   });

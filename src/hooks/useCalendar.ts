@@ -519,7 +519,6 @@ export function useCreateEvent() {
     },
     onSuccess: async (createdEvent) => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
-      toast.success('Event created!');
       
       // Award energy for creating an event
       try {

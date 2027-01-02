@@ -205,7 +205,6 @@ export function useCreateCollective() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['collectives'] });
       queryClient.invalidateQueries({ queryKey: ['my-collectives'] });
-      toast.success('Collective created successfully!');
     },
     onError: (error) => {
       toast.error('Failed to create collective: ' + error.message);

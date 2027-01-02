@@ -190,7 +190,6 @@ export function useCreateItinerary() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['group-itinerary', variables.conversation_id] });
-      toast.success('Itinerary created');
     },
   });
 }

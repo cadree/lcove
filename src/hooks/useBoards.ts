@@ -73,7 +73,6 @@ export const useBoards = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["boards"] });
-      toast.success("Board created!");
     },
     onError: (error) => {
       console.error("Failed to create board:", error);
