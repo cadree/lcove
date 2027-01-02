@@ -31,6 +31,11 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
   const { isOnline } = usePresence();
   const [search, setSearch] = useState('');
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [selectedProfiles, setSelectedProfiles] = useState<Record<string, {
+    user_id: string;
+    display_name: string | null;
+    avatar_url: string | null;
+  }>>({});
   const [groupName, setGroupName] = useState('');
   const [isGroup, setIsGroup] = useState(false);
   const [page, setPage] = useState(0);
@@ -93,6 +98,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
       }
       onOpenChange(false);
       setSelectedUsers([]);
+      setSelectedProfiles({});
       setGroupName('');
       setIsGroup(false);
     } catch (error) {
@@ -201,7 +207,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
           {selectedUsers.length > 0 && (
             <div className="flex max-h-20 shrink-0 flex-wrap gap-2 overflow-y-auto">
               {selectedUsers.map(userId => {
-                const selectedUser = users.find(u => u.user_id === userId);
+                const selectedUser = selectedProfiles[userId];
                 return (
                   <motion.div
                     key={userId}
@@ -242,6 +248,10 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
                 <button
                   key={u.user_id}
                   onClick={() => {
+                    setSelectedProfiles(prev => ({
+                      ...prev,
+                      [u.user_id]: { user_id: u.user_id, display_name: u.display_name, avatar_url: u.avatar_url },
+                    }));
                     if (!isGroup && selectedUsers.length === 1 && !selectedUsers.includes(u.user_id)) {
                       // For DM, replace selection
                       setSelectedUsers([u.user_id]);
