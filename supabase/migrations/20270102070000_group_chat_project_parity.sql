@@ -402,4 +402,8 @@ CREATE POLICY group_board_delete ON storage.objects
     )
   );
 
+
+REVOKE ALL ON FUNCTION public.group_board_path_conversation(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.group_board_path_conversation(text) TO authenticated, service_role;
+
 COMMIT;
