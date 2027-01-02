@@ -299,12 +299,12 @@ export const ProfileCustomizationDialog = ({ open, onOpenChange }: ProfileCustom
           </div>
         </Tabs>
 
-        <div className="flex gap-3 pt-4 border-t border-border/50 mt-4">
-          <Button variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
+        <div className="flex gap-3 max-sm:gap-2 pt-4 border-t border-border/50 mt-4">
+          <Button variant="outline" className="flex-1 max-sm:flex-none max-sm:px-3 max-[360px]:tracking-[0.04em]" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
-            className="flex-1"
+            className="flex-1 !whitespace-nowrap max-sm:px-2 max-[360px]:tracking-[0.04em]"
             onClick={handleSave}
             disabled={!ready || saveCustomization.isPending || customizationLoading || layoutLoading}
           >

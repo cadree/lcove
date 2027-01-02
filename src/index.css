@@ -1993,7 +1993,8 @@ html.ether-webview-inset {
   padding-bottom: 0;
 }
 /* The inset WebView already starts below the status bar. Don't add that inset again. */
-html.ether-webview-inset header.safe-header,
+/* div.safe-header (Today, Store, Pipeline, folder view) was missed by the header-only selector. */
+html.ether-webview-inset .safe-header,
 html.ether-webview-inset .add-contact-header.safe-header {
   padding-top: 1rem !important;
 }
@@ -2161,5 +2162,43 @@ html.ether-webview-inset .add-contact-dialog {
 @media (prefers-reduced-motion: reduce) {
   :where(button, [role="button"], .press):not(:disabled):not([aria-disabled="true"]):not([data-press="none"]):active {
     scale: none;
+  }
+}
+
+
+/* Short visible area (keyboard open on a small phone): tighten dialog padding so content is not clipped. */
+.ether-overlay-frame { container-type: size; }
+@container (max-height: 460px) {
+  .ether-overlay-frame > [role="dialog"] {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    gap: 0.5rem;
+  }
+}
+
+@container (max-height: 340px) {
+  .new-chat-hint { display: none; }
+  .ether-overlay-frame > [role="dialog"] { padding-left: 0.75rem; padding-right: 0.75rem; }
+}
+
+/* Add Contact on a very short keyboard viewport: compact the chrome so the focused field and submit both fit. */
+@container (max-height: 340px) {
+  .ether-overlay-frame > .add-contact-dialog > .add-contact-header {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem;
+  }
+  .ether-overlay-frame > .add-contact-dialog > .add-contact-header > p {
+    display: none;
+  }
+  .ether-overlay-frame > .add-contact-dialog > .add-contact-header > button {
+    top: 0.25rem;
+  }
+  .ether-overlay-frame > .add-contact-dialog > form > div:first-of-type {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .ether-overlay-frame > .add-contact-dialog > form > div:last-of-type {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
   }
 }

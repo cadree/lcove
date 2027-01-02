@@ -502,7 +502,7 @@ export function ChatMembersSheet({
                 )}
                 {editing === m.user_id && (
                   <form
-                    className="mt-2 flex gap-2"
+                    className="mt-2 flex flex-wrap gap-2"
                     onSubmit={(e) => {
                       e.preventDefault();
                       submit(m.user_id);
@@ -510,6 +510,7 @@ export function ChatMembersSheet({
                   >
                     <Input
                       autoFocus
+                      className="min-w-[9rem] flex-1 basis-[9rem]"
                       aria-label={mine ? 'Your role in this chat' : `${name}'s role`}
                       placeholder="Photographer, Stylist, PA"
                       value={draft}

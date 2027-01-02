@@ -273,7 +273,7 @@ const Store = () => {
     <PageLayout>
       <div className="min-h-screen overflow-x-hidden">
         {/* Header */}
-        <div className="safe-header sticky top-0 z-10 glass-strong border-b border-border/30">
+        <div className="pt-4 sticky top-0 z-10 glass-strong border-b border-border/30">
           <div className="container mx-auto px-4 py-5">
             {/* Show store header when viewing a specific store */}
             {storeIdParam && viewingStore ? (

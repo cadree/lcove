@@ -202,7 +202,7 @@ export function AddContactDialog({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex min-h-[12rem] flex-1 flex-col">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-6 [&_input]:scroll-my-2 [&_textarea]:scroll-my-2">
           {/* Find Ether User Section */}
           <Section icon={<Users className="w-4 h-4" />} title="Add from Ether">
@@ -217,7 +217,7 @@ export function AddContactDialog({
                     setShowUserSearch(true);
                   }}
                   onFocus={() => setShowUserSearch(true)}
-                  className="pl-9 bg-muted/30 border-border/50"
+                  className="pl-9 bg-muted/30 border-border/50 max-[360px]:placeholder:text-xs"
                 />
               </div>
 

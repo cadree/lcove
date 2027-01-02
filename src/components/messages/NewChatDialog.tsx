@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { X, Search, Users, Check } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -102,6 +102,42 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
     }
   };
 
+  const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // When the keyboard shrinks the dialog, scroll the middle so the search field and
+  // at least two people rows stay in view, letting the mode buttons scroll away.
+  useEffect(() => {
+    if (!open) return;
+    const body = bodyEl;
+    if (!body) return;
+    const fit = () => {
+      const search = searchRef.current;
+      const list = listRef.current;
+      if (!search || !list) return;
+      // Keep the mode buttons intact on full-height screens; move them only for a short keyboard viewport.
+      const visibleHeight = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
+      if (visibleHeight > 500 && !document.documentElement.hasAttribute("data-keyboard-open")) return;
+      const bodyBox = body.getBoundingClientRect();
+      const need = Math.min(list.getBoundingClientRect().height, 136);
+      const listBottom = list.getBoundingClientRect().top + need;
+      const overflow = listBottom - bodyBox.bottom;
+      if (overflow <= 1) return;
+      const room = search.getBoundingClientRect().top - bodyBox.top;
+      body.scrollTop += Math.min(overflow, Math.max(0, room));
+    };
+    const raf = requestAnimationFrame(fit);
+    const ro = new ResizeObserver(fit);
+    ro.observe(body);
+    window.visualViewport?.addEventListener("resize", fit);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.visualViewport?.removeEventListener("resize", fit);
+    };
+  }, [open, bodyEl, isGroup, selectedUsers.length]);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md bg-card border-border flex flex-col overflow-hidden">
@@ -111,14 +147,14 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+        <div ref={setBodyEl} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
           {/* Keep both mode buttons fully visible; the results list takes the remaining space. */}
           <div className="flex shrink-0 flex-col gap-2">
-            <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <div className="flex shrink-0 flex-row gap-2 max-[360px]:gap-1">
             <Button
               variant={!isGroup ? 'default' : 'outline'}
               size="sm"
-              className="w-full sm:flex-1"
+              className="flex-1 !whitespace-nowrap px-2 max-[360px]:flex-auto max-[360px]:px-1 max-[360px]:tracking-normal"
               onClick={() => {
                 setIsGroup(false);
                 if (selectedUsers.length > 1) {
@@ -131,7 +167,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
             <Button
               variant={isGroup ? 'default' : 'outline'}
               size="sm"
-              className="w-full gap-2 sm:flex-1"
+              className="flex-1 gap-2 !whitespace-nowrap px-2 max-[360px]:flex-auto max-[360px]:gap-1 max-[360px]:px-1 max-[360px]:tracking-normal"
               onClick={() => setIsGroup(true)}
             >
               <Users className="w-4 h-4" />
@@ -151,7 +187,7 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
           </div>
 
           {/* Search */}
-          <div className="relative shrink-0">
+          <div ref={searchRef} className="relative shrink-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search users..."
@@ -185,13 +221,14 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
 
           {/* Helper text for group */}
           {isGroup && selectedUsers.length < 2 && (
-            <p className="shrink-0 text-xs text-muted-foreground">
+            <p className="new-chat-hint shrink-0 text-xs text-muted-foreground">
               Select at least 2 people to create a group chat
             </p>
           )}
 
           {/* User List: the only shrinking scroller so a short keyboard viewport still shows a tappable row. */}
-          <div className="min-h-0 flex-1 overflow-y-auto space-y-1" style={{ minHeight: "4.5rem" }}>
+          {/* Never shorter than two rows; when the keyboard leaves less room, the body above scrolls instead. */}
+          <div ref={listRef} className="min-h-[8.5rem] flex-1 overflow-y-auto space-y-1">
             {isLoading ? (
               <div className="py-8 text-center text-muted-foreground">Loading...</div>
             ) : isError ? (
@@ -253,16 +290,16 @@ const NewChatDialog = ({ open, onOpenChange, onConversationCreated }: NewChatDia
         </div>
           {validation && <p role="alert" className="shrink-0 text-sm text-destructive">{validation}</p>}
           {/* Actions */}
-          <div className="shrink-0 flex gap-2 bg-card py-2">
+          <div className="shrink-0 flex gap-2 bg-card py-2 max-sm:gap-1">
             <Button
               variant="outline"
-              className="flex-1"
+              className="flex-1 !whitespace-nowrap max-sm:px-3"
               onClick={() => onOpenChange(false)}
             >
               Cancel
             </Button>
             <Button
-              className="flex-1"
+              className="flex-1 !whitespace-nowrap max-sm:px-3"
               onClick={handleCreate}
               disabled={
                 createDirectConversation.isPending || 

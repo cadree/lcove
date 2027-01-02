@@ -185,8 +185,8 @@ export const NotificationList: React.FC = () => {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-w-0 flex-1 flex-col">
-        <div className="w-full min-w-0 overflow-x-auto border-b border-border scrollbar-hide">
-          <TabsList className="h-auto w-max justify-start rounded-none border-0 bg-transparent px-4 py-2">
+        <div className="w-full min-w-0 border-b border-border">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-none border-0 bg-transparent px-4 py-2">
             {NOTIFICATION_TYPES.map(type => (
               <TabsTrigger
                 key={type.value}

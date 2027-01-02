@@ -72,7 +72,7 @@ const Explore = () => {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="SEARCH PEOPLE, CITIES, STORES"
             aria-label="Search people, cities, stores"
-            className="h-11 rounded-[14px] pl-10 pr-11 font-mono text-[11px] uppercase tracking-[0.14em]"
+            className="h-11 rounded-[14px] pl-10 pr-11 font-mono text-[11px] uppercase tracking-[0.14em] max-[360px]:tracking-normal"
           />
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2">
             <VoiceMicButton
